@@ -1555,11 +1555,12 @@ function loadMore(tk=stoken){
 }
 let moreIO=null,drT=0,resN=36,resTk=-1,chunkIO=null,resList=null;
 /* رسم النتائج على دفعات: ٣٦ كتاباً أولاً ثم دفعة كلما اقتربت من الأسفل، وتجميع التحديثات المتتالية من المصادر في رسمة واحدة */
-function drawResults(){if(drT)return;drT=setTimeout(()=>{drT=0;drawResultsNow()},80)}
+function drawResults(){if(drT)return;const f=()=>{const nv=$('#nav');if(nv&&nv.classList.contains('scr')){drT=setTimeout(f,220);return}drT=0;drawResultsNow()};drT=setTimeout(f,80)}
+let resShown=[],resFKey='';
 function drawResultsNow(){
  const el=$('#res');if(!el)return;if(resTk!==stoken){resTk=stoken;resN=36}
  const pending=Object.values(rstat).some(v=>v==='…');
- setTimeout(()=>{const gm=$('#gmore');if(chunkIO)chunkIO.disconnect();if(gm&&'IntersectionObserver' in window){chunkIO=new IntersectionObserver(en=>{if(!en[0].isIntersecting)return;const g=el.querySelector('.grid');if(!g||!resList){chunkIO.disconnect();return}const nx=resList.slice(resN,resN+36);nx.forEach(b=>seenCards.add(b.id));g.insertAdjacentHTML('beforeend',nx.map(b=>card(b,null)).join(''));resN+=36;if(resN>=resList.length){chunkIO.disconnect();const v=$('#view'),y=v.scrollTop;drawResultsNow();v.scrollTop=y}},{root:$('#view'),rootMargin:'900px'});chunkIO.observe(gm)}},60);
+ setTimeout(()=>{const gm=$('#gmore');if(chunkIO)chunkIO.disconnect();if(gm&&'IntersectionObserver' in window){chunkIO=new IntersectionObserver(en=>{if(!en[0].isIntersecting)return;const g=el.querySelector('.grid');if(!g||!resList){chunkIO.disconnect();return}const nx=resList.slice(resShown.length,resShown.length+36);nx.forEach(b=>seenCards.add(b.id));g.insertAdjacentHTML('beforeend',nx.map(b=>card(b,null)).join(''));resShown.push(...nx.map(b=>b.id));resN=Math.max(resN,resShown.length);if(resShown.length>=resList.length){chunkIO.disconnect();const v=$('#view'),y=v.scrollTop;drawResultsNow();v.scrollTop=y}},{root:$('#view'),rootMargin:'900px'});chunkIO.observe(gm)}},60);
  setTimeout(()=>{const mb=el.querySelector('[data-act=more]');if(moreIO)moreIO.disconnect();if(mb&&'IntersectionObserver' in window){moreIO=new IntersectionObserver(en=>{if(en[0].isIntersecting){moreIO.disconnect();loadMore()}},{root:$('#view'),rootMargin:'500px'});moreIO.observe(mb)}},50);
  let r=results.filter(b=>!S.empty[b.id]&&(fLang==='all'||b.lang===fLang)&&(fSrc==='all'||b.src===fSrc));
  r=q&&!curSec&&!curTitle?rankRes(r,q):ordered(r);
@@ -1569,12 +1570,21 @@ function drawResultsNow(){
  if(more&&r.length>gc)r=r.slice(0,r.length-r.length%gc);
  const ent=Object.entries(rstat),bad=ent.filter(([,v])=>v==='x'||v===0).length;
  const st=`<div class="sstat">${ent.filter(([,v])=>v!=='x'&&v!==0).map(([id,v])=>{const s=srcOf(id);return s?`<span class="${v==='…'?'':'ok'}"><bdi>${esc(s.n)}</bdi>: ${v==='…'?'<span class="spin">◌</span>':ar(v)}</span>`:''}).join('')}${bad?`<span>${bad===1?'مصدر واحد':ar(bad)+(bad<11?' مصادر':' مصدراً')} بدون نتائج</span>`:''}</div>`;
- resList=r;const shown=r.length>resN?r.slice(0,resN):r,hasChunk=r.length>resN;
+ /* تحديث ثابت: إذا المستخدم نازل بالنتائج ووصلت كتب جديدة من مصدر، نضيفها بالأسفل بدون إعادة رسم أو إعادة ترتيب اللي يشوفه */
+ const fk=[fLang,fSrc,fSort,fOpen,q,curTitle,curSec&&curSec.k].join('|');const gridEl=el.querySelector('.grid'),rtail=$('#rtail');
+ if(fk===resFKey&&gridEl&&rtail&&resShown.length&&$('#view').scrollTop>120){const ids=new Set(r.map(b=>b.id));
+  if(resShown.every(id=>ids.has(id))){const byId=new Map(r.map(b=>[b.id,b])),ss=new Set(resShown);r=[...resShown.map(id=>byId.get(id)),...r.filter(b=>!ss.has(b.id))];resList=r;
+   const add=r.slice(resShown.length,Math.max(resShown.length,Math.min(resN,r.length)));if(add.length){add.forEach(b=>seenCards.add(b.id));gridEl.insertAdjacentHTML('beforeend',add.map(b=>card(b,null)).join(''));resShown.push(...add.map(b=>b.id))}
+   const hc=r.length>resShown.length;const rh=el.querySelector('.rhead b');if(rh)rh.textContent=ar(r.length);
+   rtail.innerHTML=hc?`<div class="grid" id="gmore">${'<div class="skel-c"></div>'.repeat(3)}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(3)}</div>`:more?`<button class="btn alt full" style="margin-top:18px" data-act="more"><i class="ph-bold ph-plus-circle"></i> تحميل المزيد</button>`:`<p class="mut" style="text-align:center;margin-top:18px">وصلت لنهاية النتائج</p>`;
+   const fst2=$('#fstat');if(fst2)fst2.innerHTML=ent.length?`<div class="fsec"><span class="flab"><i class="ph-duotone ph-chart-bar"></i> النتائج حسب المصدر</span>${st}</div>`:'';
+   return}}
+ resList=r;const shown=r.length>resN?r.slice(0,resN):r,hasChunk=r.length>resN;resShown=shown.map(b=>b.id);resFKey=fk;
  let ni=0;const rc=shown.map(b=>{const fresh=!seenCards.has(b.id);seenCards.add(b.id);return card(b,fresh?ni++:null)}).join('');
  const tot=curJobs?curJobs.reduce((n,j)=>n+(j.total||0),0):0,nsrc=curJobs?new Set(curJobs.filter(j=>j.total).map(j=>j.src)).size:0;
  const fst=$('#fstat');if(fst)fst.innerHTML=ent.length?`<div class="fsec"><span class="flab"><i class="ph-duotone ph-chart-bar"></i> النتائج حسب المصدر</span>${st}</div>`:'';
  const sm=$('#secmeta');if(sm)sm.innerHTML=`<span><i class="ph-fill ph-books"></i> ${tot?`نحو <b>${ar(tot)}</b> كتاب`:`<b>${ar(r.length)}</b> كتاب`}</span><span><i class="ph-fill ph-stack"></i> ${ar(nsrc||ent.filter(([,v])=>v!=='x'&&v!==0).length)} ${nsrc>2&&nsrc<11?'مصادر':'مصدر'}</span>${pending?'<span class="spn"><i class="ph-bold ph-circle-notch"></i> يُحمَّل</span>':''}`;
- el.innerHTML=(fst?'':st)+(curTitle&&!sm&&tot>100?`<div class="avail"><i class="ph-duotone ph-books"></i><span>يتوفر بهذا القسم تقريباً <b>${ar(tot)}</b> كتاب من ${ar(nsrc)} ${nsrc>2&&nsrc<11?'مصادر':'مصدر'} — مرّر للأسفل حتى تتحمّل تلقائياً</span></div>`:'')+(r.length?`<div class="rhead"><span><b>${ar(r.length)}</b> كتاب معروض</span>${fSort!=='rel'?`<span class="rsort"><i class="ph-bold ph-sort-ascending"></i>${{title:'العنوان',new:'الأحدث',old:'الأقدم'}[fSort]}</span>`:''}</div><div class="grid">${rc}</div>${hasChunk?`<div class="grid" id="gmore">${'<div class="skel-c"></div>'.repeat(3)}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(3)}</div>`:more?`<button class="btn alt full" style="margin-top:18px" data-act="more"><i class="ph-bold ph-plus-circle"></i> تحميل المزيد</button>`:`<p class="mut" style="text-align:center;margin-top:18px">وصلت لنهاية النتائج</p>`}`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(6)}</div>`:`<div class="empty"><i class="ph-duotone ph-binoculars"></i><b>ما لگينا نتائج</b>جرّب كلمة ثانية، أو فعّل مصادر أكثر، أو جرّب بالإنجليزي</div>`);
+ el.innerHTML=(fst?'':st)+(curTitle&&!sm&&tot>100?`<div class="avail"><i class="ph-duotone ph-books"></i><span>يتوفر بهذا القسم تقريباً <b>${ar(tot)}</b> كتاب من ${ar(nsrc)} ${nsrc>2&&nsrc<11?'مصادر':'مصدر'} — مرّر للأسفل حتى تتحمّل تلقائياً</span></div>`:'')+(r.length?`<div class="rhead"><span><b>${ar(r.length)}</b> كتاب معروض</span>${fSort!=='rel'?`<span class="rsort"><i class="ph-bold ph-sort-ascending"></i>${{title:'العنوان',new:'الأحدث',old:'الأقدم'}[fSort]}</span>`:''}</div><div class="grid">${rc}</div><div id="rtail">${hasChunk?`<div class="grid" id="gmore">${'<div class="skel-c"></div>'.repeat(3)}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(3)}</div>`:more?`<button class="btn alt full" style="margin-top:18px" data-act="more"><i class="ph-bold ph-plus-circle"></i> تحميل المزيد</button>`:`<p class="mut" style="text-align:center;margin-top:18px">وصلت لنهاية النتائج</p>`}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(6)}</div>`:`<div class="empty"><i class="ph-duotone ph-binoculars"></i><b>ما لگينا نتائج</b>جرّب كلمة ثانية، أو فعّل مصادر أكثر، أو جرّب بالإنجليزي</div>`);
 }
 
 /* ---------- الشاشات ---------- */

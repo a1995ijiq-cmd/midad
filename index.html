@@ -1287,6 +1287,8 @@ mark.mff.cur{background:var(--gold);color:#1a1000;box-shadow:0 0 0 2px color-mix
 /* النصوص الطويلة: الفقرات البعيدة عن الشاشة ما تنحسب ولا تنرسم.
    هذا يخلي الرجوع للتطبيق سريع لأن الآيفون عند الرجوع يعيد حساب خطوط الصفحة، وبهذا يحسب الظاهر فقط */
 .mfdua p,.mfn,.mfsu,.mhq,.mhp,.qtb p,.qtafx p,.njc,.mfrow,.mfhits button,.grid .bk{content-visibility:auto;contain-intrinsic-size:auto 110px}
+
+.credits{margin:22px 4px 8px;font-size:12px;color:var(--mute)}.credits summary{cursor:pointer;list-style:none;text-align:center;opacity:.7}.credits summary::-webkit-details-marker{display:none}.credits p{margin:8px 0 0;line-height:1.8;text-align:center}
 </style>
 <link rel="stylesheet" href="fonts/ph.css">
 </head>
@@ -1807,8 +1809,7 @@ function nahj(){
   <div class="njb"><div><h4><i class="ph-duotone ph-info"></i> ماذا يشرح؟</h4><p>${esc(x.w)}</p><h4><i class="ph-duotone ph-list-checks"></i> أبرز المحتويات</h4><ul>${x.c.map(c=>`<li><i class="ph-fill ph-check-circle"></i>${esc(c)}</li>`).join('')}</ul>
   ${x.eds?`<h4><i class="ph-duotone ph-books"></i> اقرأ النص الكامل</h4><div class="njeds">${[['intro','مقدمة الشريف الرضي','feather'],['khutab','الخطب والأوامر','megaphone'],['kutub','الكتب والرسائل','envelope-simple-open'],['hikam','الحِكَم والمواعظ','sparkle']].map(([k,t,ic])=>`<button data-njgo="${k}"><em><i class="ph-fill ph-${ic}"></i></em><span><b>${t}</b><small>نص إلكتروني مرتّب · يعمل بدون نت بعد أول فتح</small></span><i class="ph-bold ph-caret-left"></i></button>`).join('')}</div>`:''}<div class="njbtn"><button class="btn ${x.eds?'alt':''}" data-njq="${esc(x.q)}"><i class="ph-bold ph-magnifying-glass"></i> ابحث عنه في المكتبات</button></div></div></div></article>`).join('')}</div>
  <section><h2 style="margin-top:26px"><span><i class="ph-duotone ph-cloud-arrow-down" style="color:var(--gold)"></i> من المكتبات المتاحة</span><button data-act="njall">عرض الكل<i class="ph-bold ph-caret-left"></i></button></h2>
- <div id="sh-nahj">${'<div class="skel-c"></div>'.repeat(3)}</div></section>
- <p class="mut njnote">النص الإلكتروني لنهج البلاغة: نص الشريف الرضي من مشروع OpenITI (رخصة CC BY-NC-SA 4.0) مأخوذ عن طبعة الشيخ محمد عبده بعد حذف شرحه. الأوصاف أعلاه تعريف موجز بكل كتاب، وتوفّر نسخ الشروح يعتمد على المصادر المفتوحة.</p>`;
+ <div id="sh-nahj">${'<div class="skel-c"></div>'.repeat(3)}</div></section>`;
 }
 
 /* ---------- مفاتيح الجنان (نص الشيخ عباس القمي، مقسّم حسب أبوابه) ---------- */
@@ -1862,7 +1863,6 @@ function mafatih(){
  <div class="stseg mfseg"><button class="chip ${mfG==='m'?'on':''}" data-mfg="m"><i class="ph-duotone ph-key"></i>مفاتيح الجنان</button><button class="chip ${mfG==='b'?'on':''}" data-mfg="b"><i class="ph-duotone ph-flower-lotus"></i>الباقيات الصالحات</button></div>
  <div class="mfparts">${groups[mfG].map((p,n)=>{const [lb,ds]=mfSplit(p.t);const nIt=p.ch.reduce((a,c)=>a+c.it.length,0);return `<button class="mfpc" style="--d:${n*40}ms" data-mfpart="${p.id}"><span class="mfnum"><em>${ar(n+1)}</em></span><span><small>${esc(lb||(p.g===ds?'تمهيد الكتاب':p.g))}</small><b>${esc(ds)}</b><i>${ar(p.ch.length)} فصول · ${ar(nIt)} عنواناً</i></span><i class="ph-bold ph-caret-left"></i></button>`}).join('')}</div></section>
  <button class="mfdl" data-mfdl="1" ${M.dl?'disabled':''}><i class="ph-duotone ph-${M.dl?'check-circle':'cloud-arrow-down'}"></i><span><b>${M.dl?'الكتاب محفوظ بجهازك':'احفظ الكتاب كاملاً بالجهاز'}</b><small id="mfdls">${M.dl?'يشتغل بدون إنترنت، والبحث بكل النصوص فوري':'للقراءة والبحث بدون إنترنت (حوالي ٧٠٠ ك.ب)'}</small></span></button>
- <p class="mut njnote">النص: مفاتيح الجنان والباقيات الصالحات للشيخ عباس القمي (ت ١٣٥٩هـ)، من قاعدة بيانات مفتوحة على GitHub (WWGTX/mafatih)، بعد حذف هوامش التحقيق الحديثة. قد توجد أخطاء طباعية موروثة من المصدر.</p>
  </div>`}
 function mfHook(){if(tab!=='mafatih'||mfPart||!MFI)return;const qi=$('#mfq');if(!qi)return;
  qi.oninput=()=>{mfQ=qi.value;const x=document.querySelector('[data-mfqx]');if(x)x.hidden=!mfQ;clearTimeout(mfQT);mfQT=setTimeout(()=>mfSearch(mfQ),280)};
@@ -1979,7 +1979,6 @@ function minhaj(){
  <section id="mhidx"><h2><span><i class="ph-duotone ph-books" style="color:var(--gold)"></i> كتب ${P.t}</span></h2>
  <div class="mfparts">${T.groups.map((g,n)=>`<button class="mfpc mhpc" data-mhg="${n}"><span class="mfnum"><em>${ar(n+1)}</em></span><span><small>${P.t}</small><b>${esc(g.t)}</b><i>${ar(g.it.length)} عنواناً</i></span><i class="ph-bold ph-caret-left"></i></button>`).join('')}</div></section>
  <button class="mfdl" data-mhdl="1" ${M.dl[mhB]?'disabled':''}><i class="ph-duotone ph-${M.dl[mhB]?'check-circle':'cloud-arrow-down'}"></i><span><b>${M.dl[mhB]?P.t+' محفوظ بجهازك':'احفظ '+P.t+' بالجهاز'}</b><small id="mhdls">${M.dl[mhB]?'يشتغل بدون إنترنت والبحث فوري':'للقراءة بدون إنترنت والبحث السريع بكل المسائل'}</small></span></button>
- <p class="mut njnote">النص من الموقع الرسمي لمكتب سماحة السيد السيستاني (sistani.org)، يُعرض كما هو ويُحفظ على جهازك فقط. للاطلاع على الطبعة الرسمية: <a href="${T.src}" target="_blank" rel="noopener">صفحة الكتاب بالموقع</a>.</p>
  </div>`}
 function mhHook(){if(tab!=='minhaj'||mhG>=0||!MHT[mhB])return;const qi=$('#mhq');if(!qi)return;
  qi.oninput=()=>{mhQ=qi.value;const x=document.querySelector('[data-mhqx]');if(x)x.hidden=!mhQ;clearTimeout(mhQT);mhQT=setTimeout(()=>mhSearch(mhQ),300)};
@@ -2015,8 +2014,7 @@ async function mhRead(b,n,j,hl){let T;try{T=await mhToc(b)}catch(e){toast('تع�
  <header class="mfhead"><span class="mfchip mfk-sal"><i class="ph-duotone ph-scales"></i>${P.t}${segs.length>1?' · '+esc(segs[0]):''}</span><h1>${esc(segs[segs.length-1])}</h1><p>منهاج الصالحين · السيد السيستاني</p><div class="mfsep"><i></i><i class="ph-fill ph-star-four"></i><i></i></div></header>
  <article class="mfart mhart">${body||'<p class="mhp">هذا العنوان مدخل لما بعده، انتقل للتالي.</p>'}</article>
  <div class="mfsep end"><i></i><i class="ph-fill ph-star-four"></i><i></i></div>
- <nav class="mfnav">${next?`<button data-mhopen="${next.n}" data-mhb="${b}"><small>التالي</small><b>${esc(next.t.split('»').pop().trim())}</b><i class="ph-bold ph-caret-left"></i></button>`:'<span></span>'}${prev?`<button data-mhopen="${prev.n}" data-mhb="${b}"><i class="ph-bold ph-caret-right"></i><small>السابق</small><b>${esc(prev.t.split('»').pop().trim())}</b></button>`:'<span></span>'}</nav>
- <p class="mut" style="text-align:center;font-size:12px;margin:0 0 20px">المصدر: <a href="https://www.sistani.org/arabic/book/${b}/${n}/" target="_blank" rel="noopener">موقع مكتب سماحة السيد السيستاني</a></p></div>`;
+ <nav class="mfnav">${next?`<button data-mhopen="${next.n}" data-mhb="${b}"><small>التالي</small><b>${esc(next.t.split('»').pop().trim())}</b><i class="ph-bold ph-caret-left"></i></button>`:'<span></span>'}${prev?`<button data-mhopen="${prev.n}" data-mhb="${b}"><i class="ph-bold ph-caret-right"></i><small>السابق</small><b>${esc(prev.t.split('»').pop().trim())}</b></button>`:'<span></span>'}</nav></div>`;
  const v=$('#mfv');v.scrollTop=0;
  if(j>0||hl){const el=v.querySelector(`[data-j="${j||0}"]`);if(el)requestAnimationFrame(()=>{v.scrollTop+=el.getBoundingClientRect().top-v.getBoundingClientRect().top-v.querySelector('.mfbar').offsetHeight-14;el.classList.add('mfhit');setTimeout(()=>el.classList.remove('mfhit'),2200)})}
  v.onscroll=()=>{const pb=$('#mfpb');if(pb)pb.style.transform=`scaleX(${Math.min(1,v.scrollTop/Math.max(1,v.scrollHeight-v.clientHeight))})`;clearTimeout(mhST);mhST=setTimeout(mhSavePos,350)};
@@ -2150,7 +2148,7 @@ function profile(){
  <div class="set"><div><label for="goal">الهدف اليومي</label><div class="mut" id="gv">${ar(S.set.goal)} دقيقة</div></div><input type="range" id="goal" min="5" max="120" step="5" value="${S.set.goal}"></div>
  <div class="set"><div><label for="yg">هدف السنة</label><div class="mut" id="ygv">${ar(S.set.yearGoal)} كتاباً</div></div><input type="range" id="yg" min="4" max="100" step="2" value="${S.set.yearGoal}"></div>
  <div class="set"><div><label>مظهر القارئ</label><div class="mut">فاتح، سيبيا، أو ليلي</div></div><div class="thm">${thm()}</div></div>
- <div class="set" style="border:0"><div><label>مسح بياناتي</label><div class="mut">يمسح المكتبة والتقدم من هذا الجهاز</div></div><button class="btn alt" data-act="reset">مسح</button></div>`;
+ <div class="set" style="border:0"><div><label>مسح بياناتي</label><div class="mut">يمسح المكتبة والتقدم من هذا الجهاز</div></div><button class="btn alt" data-act="reset">مسح</button></div><details class="credits"><summary>مصادر النصوص</summary><p>نهج البلاغة: OpenITI (CC BY-NC-SA 4.0) · مفاتيح الجنان: WWGTX/mafatih · منهاج الصالحين: sistani.org</p></details>`;
 }
 const TH={light:'#fff',sepia:'#f4ecd8',night:'#0f0c13'},THN={light:'فاتح',sepia:'سيبيا',night:'ليلي'};
 const thm=()=>Object.keys(TH).map(k=>`<button class="${S.set.theme===k?'on':''}" style="background:${TH[k]}" data-th="${k}" aria-label="${THN[k]}"></button>`).join('');
@@ -2229,8 +2227,7 @@ function openBook(id,keep){
   `<button class="btn alt" data-dl="${esc(id)}"><i class="ph-bold ph-download-simple"></i> ${txt||b.kind==='ia'?'تحميل بدون نت':'تحميل PDF'}</button>${txt?`<button class="btn alt" data-pdfx="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> PDF</button>`:''}`}</div>`})()}
  ${e&&e.marks&&e.marks.length?`<h2 style="font-size:18px">العلامات</h2><div class="shelf">${marksOf(e).map(m=>{const [pt,p]=m.k.split(':');return `<button class="chip" data-hj="${esc(id)}" data-part="${pt}" data-p="${p}"><i class="ph-fill ph-bookmark-simple"></i> ${m.n?esc(m.n.slice(0,28))+' · ':''}${+pt?`ج${ar(+pt+1)} · `:''}ص ${ar(p)}</button>`}).join('')}</div>`:''}
  <div class="links">${b.a?`<button class="ext" data-rq2="${esc(b.a)}"><i class="ph-duotone ph-user-list"></i><span>المزيد من ${esc(b.a)}</span><i class="ph-bold ph-caret-left lgo"></i></button>`:''}
- <a class="ext" href="${esc(extUrl(b))}" target="_blank" rel="noopener"><i class="ph-duotone ph-arrow-square-out"></i><span>فتح في ${esc(s?s.n:'المصدر')}</span><i class="ph-bold ph-caret-left lgo"></i></a></div>
- <p class="mut" style="font-size:12px;margin-top:10px">المصدر: ${esc(s?s.n:'')} · ${esc(s?s.lic||'':'')}</p>`);
+ <a class="ext" href="${esc(extUrl(b))}" target="_blank" rel="noopener"><i class="ph-duotone ph-arrow-square-out"></i><span>فتح في ${esc(s?s.n:'المصدر')}</span><i class="ph-bold ph-caret-left lgo"></i></a></div>`);
  $('#sheet').scrollTop=keep?sc:0;
 }
 

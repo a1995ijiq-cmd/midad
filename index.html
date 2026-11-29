@@ -1603,10 +1603,10 @@ function drawResultsNow(){
  setTimeout(()=>{const mb=el.querySelector('[data-act=more]');if(moreIO)moreIO.disconnect();if(mb&&'IntersectionObserver' in window){moreIO=new IntersectionObserver(en=>{if(en[0].isIntersecting){moreIO.disconnect();loadMore()}},{root:$('#view'),rootMargin:'500px'});moreIO.observe(mb)}},50);
  let r=results.filter(b=>!S.empty[b.id]&&(fLang==='all'||b.lang===fLang)&&(fSrc==='all'||b.src===fSrc));
  r=q&&!curSec&&!curTitle?rankRes(r,q):ordered(r);
- let weakN=0;const isQ=q&&!curSec&&!curTitle&&fSort==='rel';if(isQ){const st0=r.filter(b=>!b._weak);weakN=r.length-st0.length;if(st0.length&&!showWeak)r=st0;else if(!st0.length&&r.length)weakN=-1;else weakN=0}
- const wtail=weakN>0&&!more?`<button class="btn alt full wkb" data-act="weak"><i class="ph-bold ph-funnel-simple"></i> عرض ${ar(weakN)} نتيجة أقل صلة</button>`:'',wnote=weakN===-1&&!pending?`<div class="wnote"><i class="ph-duotone ph-magnifying-glass"></i><span>ما لگينا تطابق دقيق لـ «${esc(q)}» — هاي أقرب النتائج. جرّب كلمات أدق أو اكتب اسم المؤلف بعد كلمة «تأليف».</span></div>`:'';
  if(fSort!=='rel'){const yr=b=>{const m=String(b.year||'').match(/\d{3,4}/);return m?+m[0]:null};r=[...r].sort((x,y)=>{if(fSort==='title')return String(x.t||'').localeCompare(String(y.t||''),'ar');const a=yr(x),c=yr(y);if(a==null&&c==null)return 0;if(a==null)return 1;if(c==null)return -1;return fSort==='new'?c-a:a-c})}
  const more=curJobs&&curJobs.some(j=>j.more);
+ let weakN=0;const isQ=q&&!curSec&&!curTitle&&fSort==='rel';if(isQ){const st0=r.filter(b=>!b._weak);weakN=r.length-st0.length;if(st0.length&&!showWeak)r=st0;else if(!st0.length&&r.length)weakN=-1;else weakN=0}
+ const wtail=weakN>0&&!more?`<button class="btn alt full wkb" data-act="weak"><i class="ph-bold ph-funnel-simple"></i> عرض ${ar(weakN)} نتيجة أقل صلة</button>`:'',wnote=weakN===-1&&!pending?`<div class="wnote"><i class="ph-duotone ph-magnifying-glass"></i><span>ما لگينا تطابق دقيق لـ «${esc(q)}» — هاي أقرب النتائج. جرّب كلمات أدق أو اكتب اسم المؤلف بعد كلمة «تأليف».</span></div>`:'';
  const gc=(()=>{const g=document.querySelector('#res .grid');if(!g)return 3;const n=getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length;return Math.max(1,n||3)})();
  if(more&&r.length>gc)r=r.slice(0,r.length-r.length%gc);
  const ent=Object.entries(rstat),bad=ent.filter(([,v])=>v==='x'||v===0).length;

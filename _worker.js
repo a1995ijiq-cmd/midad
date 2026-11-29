@@ -247,7 +247,7 @@ function hwList(h) {
     const hh = (c.match(/<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/) || [])[1];
     const au = [...c.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => hwT(m[1])).filter(Boolean);
     const d = hwT((c.match(/<p[^>]*>([\s\S]*?)<\/p>/) || [])[1]).slice(0, 220);
-    out.push({ id, t: hwT(hh) || hwT(alt), a: [...new Set(au)].join('، '), cover: img ? (img.startsWith('http') ? img : HW + img) : '', d });
+    out.push({ id, t: (hwT(hh) || hwT(alt)).replace(/^كتاب بعنوان\s*/, ''), a: [...new Set(au)].join('، '), cover: img ? (img.startsWith('http') ? img : HW + img) : '', d });
   }
   return out;
 }
@@ -255,19 +255,19 @@ async function hindawiApi(url) {
   const id = url.searchParams.get('id'), q = (url.searchParams.get('q') || '').trim(), cat = url.searchParams.get('cat') || 'novels', page = Math.max(1, Math.min(200, +url.searchParams.get('page') || 1));
   const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
   try {
-    if (url.searchParams.get('dbg')) { const h = await hwGet(url.searchParams.get('dbg'), 600); const cls = {}; for (const m of h.matchAll(/<(div|section|article|main|p|h[1-6])[^>]*class=["']([^"']+)["']/g)) { const k = m[1] + '.' + m[2]; cls[k] = (cls[k] || 0) + 1 } return J({ len: h.length, cls, ps: [...h.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].slice(0, 12).map(m => hwT(m[1]).slice(0, 90)), hs: [...h.matchAll(/<h([1-4])[^>]*>([\s\S]*?)<\/h\1>/g)].slice(0, 15).map(m => m[1] + ':' + hwT(m[2]).slice(0, 80)), links: [...new Set([...h.matchAll(/href=["'](\/books\/[^"']+)["']/g)].map(m => m[1]))].slice(0, 40) }, 60) }
+    if (url.searchParams.get('dbg')) { const h = await hwGet(url.searchParams.get('dbg'), 600); const cls = {}; for (const m of h.matchAll(/<(div|section|article|main|p|h[1-6])[^>]*class=["']([^"']+)["']/g)) { const k = m[1] + '.' + m[2]; cls[k] = (cls[k] || 0) + 1 } return J({ len: h.length, cls, ps: [...h.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].slice(0, 12).map(m => hwT(m[1]).slice(0, 90)), hs: [...h.matchAll(/<h([1-4])[^>]*>([\s\S]*?)<\/h\1>/g)].slice(0, 15).map(m => m[1] + ':' + hwT(m[2]).slice(0, 80)), links: [...new Set([...h.matchAll(/href=["'](\/books\/[^"']+)["']/g)].map(m => m[1]))].slice(0, 40), cats: [...new Set([...h.matchAll(/href=["']([^"']*categories\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => m[1] + ' ' + hwT(m[2])))], forms: [...h.matchAll(/<form[\s\S]*?<\/form>/g)].map(m => (m[0].match(/action=["']([^"']*)/) || [])[1] + ' | ' + [...m[0].matchAll(/name=["']([^"']+)/g)].map(x => x[1]).join(',')), srch: [...new Set([...h.matchAll(/href=["']([^"']*search[^"']*)["']/g)].map(m => m[1]))].slice(0, 10) }, 60) }
     if (!id) {
       if (!/^[a-z-]{2,30}$/.test(cat)) return err('bad cat', 400);
       const path = q ? `/search/keyword/${encodeURIComponent(q)}/${page > 1 ? page + '/' : ''}` : `/books/categories/${cat}/${page > 1 ? page + '/' : ''}`;
       const h = await hwGet(path, q ? 21600 : 86400);
-      const books = hwList(h); const total = +((h.match(/aria-label="عدد الكتب (\d+)"/) || [])[1] || 0);
+      const books = hwList(h); const total = +((hwT(h).match(/من\s+([\d٬,]+)\s+كتاب/) || [])[1] || '0').replace(/\D/g, '');
       return J({ ok: true, page, more: new RegExp(`rel=["']next["']`).test(h) || books.length >= 10, total, books }, q ? 21600 : 86400);
     }
     if (!/^\d{5,12}$/.test(id)) return err('bad id', 400);
     const h = await hwGet(`/books/${id}/`, 604800);
     const meta = k => decEnt(((h.match(new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]+content=["']([^"']*)["']`)) || [])[1] || ''));
     const t = meta('og:title').replace(/\s*\|.*$/, '') || hwT((h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]);
-    const au = [...new Set([...h.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => hwT(m[1])).filter(Boolean))];
+    const au = [...new Set([...h.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => hwT(m[1])).filter(x => x && !/^(المساهمون|المؤلف|المترجم)$/.test(x)))];
     const seen = new Set(), ch = [];
     for (const m of h.matchAll(new RegExp(`<a[^>]+href=["'](?:${HW})?/books/${id}/(\\d+)/["'][^>]*>([\\s\\S]*?)</a>`, 'g'))) { if (seen.has(m[1])) continue; seen.add(m[1]); const tt = hwT(m[2]); if (tt) ch.push({ n: +m[1], t: tt }) }
     ch.sort((a, b) => a.n - b.n);
@@ -279,10 +279,10 @@ async function hindawiApi(url) {
   } catch (e) { return err('hindawi failed', 502); }
 }
 function hwChap(h) {
-  let b = h; const i = b.search(/<div[^>]+class=["'][^"']*(?:reader|chapter|bookContent|content-body|book-content)[^"']*["'][^>]*>/i);
-  if (i >= 0) { b = b.slice(i); const re = /<(\/?)div\b[^>]*>/gi; let d = 0, m; while ((m = re.exec(b))) { d += m[1] ? -1 : 1; if (d === 0) { b = b.slice(0, m.index); break } } }
+  let b = h; const mm = b.match(/<(article|section|div)[^>]+class=["'][^"']*(?:chapterContent|bookSectionContent)[^"']*["'][^>]*>/i);
+  if (mm) { b = b.slice(mm.index); const tg = mm[1]; const re = new RegExp(`<(\\/?)${tg}\\b[^>]*>`, 'gi'); let d = 0, m; while ((m = re.exec(b))) { d += m[1] ? -1 : 1; if (d === 0) { b = b.slice(0, m.index); break } } }
   const out = [];
-  for (const m of b.matchAll(/<(p|h[2-5]|blockquote)[^>]*>([\s\S]*?)<\/\1>/g)) { const t = hwT(m[2]); if (!t || /مؤسسة هنداوي|جميع الحقوق|هذا الكتاب متاح/.test(t)) continue; out.push((m[1][0] === 'h' ? '#' : '') + t) }
+  for (const m of b.matchAll(/<(p|h[2-5]|blockquote)[^>]*>([\s\S]*?)<\/\1>/g)) { const t = hwT(m[2]); if (!t || /^(زائر|لديك حساب|تسجيل دخول)/.test(t) || /مؤسسة هنداوي|جميع الحقوق|هذا الكتاب متاح/.test(t)) continue; out.push((m[1][0] === 'h' ? '#' : '') + t) }
   return out;
 }
 /* rafed.net (كتب شيعية رقمية): استخراج الفهرس ونص الصفحة من حمولة Next.js */

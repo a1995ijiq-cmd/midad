@@ -257,11 +257,11 @@ async function hindawiApi(url) {
   try {
     if (url.searchParams.get('dbg')) { const h = await hwGet(url.searchParams.get('dbg'), 600); const cls = {}; for (const m of h.matchAll(/<(div|section|article|main|p|h[1-6])[^>]*class=["']([^"']+)["']/g)) { const k = m[1] + '.' + m[2]; cls[k] = (cls[k] || 0) + 1 } return J({ len: h.length, cls, ps: [...h.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].slice(0, 12).map(m => hwT(m[1]).slice(0, 90)), hs: [...h.matchAll(/<h([1-4])[^>]*>([\s\S]*?)<\/h\1>/g)].slice(0, 15).map(m => m[1] + ':' + hwT(m[2]).slice(0, 80)), links: [...new Set([...h.matchAll(/href=["'](\/books\/[^"']+)["']/g)].map(m => m[1]))].slice(0, 40), cats: [...new Set([...h.matchAll(/href=["']([^"']*categories\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => m[1] + ' ' + hwT(m[2])))], forms: [...h.matchAll(/<form[\s\S]*?<\/form>/g)].map(m => (m[0].match(/action=["']([^"']*)/) || [])[1] + ' | ' + [...m[0].matchAll(/name=["']([^"']+)/g)].map(x => x[1]).join(',')), srch: [...new Set([...h.matchAll(/href=["']([^"']*search[^"']*)["']/g)].map(m => m[1]))].slice(0, 10) }, 60) }
     if (!id) {
-      if (!/^[a-z-]{2,30}$/.test(cat)) return err('bad cat', 400);
-      const path = q ? `/search/keyword/${encodeURIComponent(q)}/${page > 1 ? page + '/' : ''}` : `/books/categories/${cat}/${page > 1 ? page + '/' : ''}`;
+      if (!/^[a-z.-]{2,30}$/.test(cat)) return err('bad cat', 400);
+      const path = q ? `/layout/search/?keyword=${encodeURIComponent(q)}${page > 1 ? '&page=' + page : ''}` : `/books/categories/${cat}/${page > 1 ? page + '/' : ''}`;
       const h = await hwGet(path, q ? 21600 : 86400);
-      const books = hwList(h); const total = +((hwT(h).match(/من\s+([\d٬,]+)\s+كتاب/) || [])[1] || '0').replace(/\D/g, '');
-      return J({ ok: true, page, more: new RegExp(`rel=["']next["']`).test(h) || books.length >= 10, total, books }, q ? 21600 : 86400);
+      const books = hwList(h); const total = +((hwT(h).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).match(/من\s+([\d٬,]+)\s+كتاب/) || [])[1] || '0').replace(/\D/g, '');
+      return J({ ok: true, page, more: books.length >= 10 && (!total || page * books.length < total), total, books }, q ? 21600 : 86400);
     }
     if (!/^\d{5,12}$/.test(id)) return err('bad id', 400);
     const h = await hwGet(`/books/${id}/`, 604800);

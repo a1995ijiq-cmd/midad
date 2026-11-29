@@ -232,6 +232,59 @@ async function sistaniApi(url) {
     return sisJ({ ok: true, b, items: out }, 604800);
   } catch (e) { return err('fetch failed', 502); }
 }
+
+/* مؤسسة هنداوي (صفحات): كتب عربية مجانية — روايات عربية وعالمية مترجمة. تُجلب عند الطلب */
+const HW = 'https://www.safahat.org';
+const hwHdr = { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', 'accept-language': 'ar' };
+const hwT = h => decEnt(String(h || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+async function hwGet(path, ttl) { const r = await fetch(HW + path, { headers: hwHdr, cf: { cacheTtl: ttl || 86400, cacheEverything: true } }); if (!r.ok) throw new Error('hw ' + r.status); return r.text(); }
+function hwList(h) {
+  const out = []; const parts = h.split(/<li class="bookCover">/).slice(1);
+  for (const c0 of parts) {
+    const c = c0.slice(0, 5000); const id = (c.match(/\/books\/(\d{5,})\//) || [])[1]; if (!id || out.some(x => x.id === id)) continue;
+    const img = (c.match(/<img[^>]+(?:data-src|src)=["']([^"']+)["']/) || [])[1] || '';
+    const alt = (c.match(/<img[^>]+alt=["']([^"']*)["']/) || [])[1] || '';
+    const hh = (c.match(/<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/) || [])[1];
+    const au = [...c.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => hwT(m[1])).filter(Boolean);
+    const d = hwT((c.match(/<p[^>]*>([\s\S]*?)<\/p>/) || [])[1]).slice(0, 220);
+    out.push({ id, t: hwT(hh) || hwT(alt), a: [...new Set(au)].join('، '), cover: img ? (img.startsWith('http') ? img : HW + img) : '', d });
+  }
+  return out;
+}
+async function hindawiApi(url) {
+  const id = url.searchParams.get('id'), q = (url.searchParams.get('q') || '').trim(), cat = url.searchParams.get('cat') || 'novels', page = Math.max(1, Math.min(200, +url.searchParams.get('page') || 1));
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+  try {
+    if (url.searchParams.get('dbg')) { const h = await hwGet(url.searchParams.get('dbg'), 600); const cls = {}; for (const m of h.matchAll(/<(div|section|article|main|p|h[1-6])[^>]*class=["']([^"']+)["']/g)) { const k = m[1] + '.' + m[2]; cls[k] = (cls[k] || 0) + 1 } return J({ len: h.length, cls, ps: [...h.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].slice(0, 12).map(m => hwT(m[1]).slice(0, 90)), hs: [...h.matchAll(/<h([1-4])[^>]*>([\s\S]*?)<\/h\1>/g)].slice(0, 15).map(m => m[1] + ':' + hwT(m[2]).slice(0, 80)), links: [...new Set([...h.matchAll(/href=["'](\/books\/[^"']+)["']/g)].map(m => m[1]))].slice(0, 40) }, 60) }
+    if (!id) {
+      if (!/^[a-z-]{2,30}$/.test(cat)) return err('bad cat', 400);
+      const path = q ? `/search/keyword/${encodeURIComponent(q)}/${page > 1 ? page + '/' : ''}` : `/books/categories/${cat}/${page > 1 ? page + '/' : ''}`;
+      const h = await hwGet(path, q ? 21600 : 86400);
+      const books = hwList(h); const total = +((h.match(/aria-label="عدد الكتب (\d+)"/) || [])[1] || 0);
+      return J({ ok: true, page, more: new RegExp(`rel=["']next["']`).test(h) || books.length >= 10, total, books }, q ? 21600 : 86400);
+    }
+    if (!/^\d{5,12}$/.test(id)) return err('bad id', 400);
+    const h = await hwGet(`/books/${id}/`, 604800);
+    const meta = k => decEnt(((h.match(new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]+content=["']([^"']*)["']`)) || [])[1] || ''));
+    const t = meta('og:title').replace(/\s*\|.*$/, '') || hwT((h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]);
+    const au = [...new Set([...h.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => hwT(m[1])).filter(Boolean))];
+    const seen = new Set(), ch = [];
+    for (const m of h.matchAll(new RegExp(`<a[^>]+href=["'](?:${HW})?/books/${id}/(\\d+)/["'][^>]*>([\\s\\S]*?)</a>`, 'g'))) { if (seen.has(m[1])) continue; seen.add(m[1]); const tt = hwT(m[2]); if (tt) ch.push({ n: +m[1], t: tt }) }
+    ch.sort((a, b) => a.n - b.n);
+    if (!url.searchParams.get('full')) return J({ ok: true, id, t, a: au.join('، '), cover: meta('og:image'), d: meta('description') || meta('og:description'), ch }, 604800);
+    const out = []; const qq = ch.slice(0, 45).map(x => x.n);
+    await Promise.all(Array.from({ length: 6 }, async () => { while (qq.length) { const n = qq.shift(); try { const c = await hwGet(`/books/${id}/${n}/`, 2592000); out.push({ n, p: hwChap(c) }) } catch (e) { out.push({ n, p: [], e: 1 }) } } }));
+    out.sort((a, b) => a.n - b.n);
+    return J({ ok: true, id, t, a: au.join('، '), ch: out.map(o => ({ n: o.n, t: (ch.find(x => x.n === o.n) || {}).t || '', p: o.p, e: o.e })) }, 2592000);
+  } catch (e) { return err('hindawi failed', 502); }
+}
+function hwChap(h) {
+  let b = h; const i = b.search(/<div[^>]+class=["'][^"']*(?:reader|chapter|bookContent|content-body|book-content)[^"']*["'][^>]*>/i);
+  if (i >= 0) { b = b.slice(i); const re = /<(\/?)div\b[^>]*>/gi; let d = 0, m; while ((m = re.exec(b))) { d += m[1] ? -1 : 1; if (d === 0) { b = b.slice(0, m.index); break } } }
+  const out = [];
+  for (const m of b.matchAll(/<(p|h[2-5]|blockquote)[^>]*>([\s\S]*?)<\/\1>/g)) { const t = hwT(m[2]); if (!t || /مؤسسة هنداوي|جميع الحقوق|هذا الكتاب متاح/.test(t)) continue; out.push((m[1][0] === 'h' ? '#' : '') + t) }
+  return out;
+}
 /* rafed.net (كتب شيعية رقمية): استخراج الفهرس ونص الصفحة من حمولة Next.js */
 function rfDecode(h) {
   let out = ''; const re = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g; let m;
@@ -322,6 +375,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/rafed') return rafedApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/amthal') return amthalApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/sistani') return sistaniApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {
       const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9_]/gi, '');

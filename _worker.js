@@ -251,6 +251,17 @@ function hwList(h) {
   }
   return out;
 }
+function hwSList(h) {
+  const i = h.search(/class=["'][^"']*searchResults/); if (i < 0) return []; let b = h.slice(i); const e = b.search(/<footer|class=["']footerWrapper/); if (e > 0) b = b.slice(0, e);
+  const out = [];
+  for (const li of b.split(/<li[\s>]/).slice(1)) {
+    const m = li.match(/<a[^>]+href=["'](?:https?:\/\/[^/]+)?\/books\/(\d{5,})\/["'][^>]*>([\s\S]*?)<\/a>/); if (!m || out.some(x => x.id === m[1])) continue;
+    const t = hwT(m[2]).replace(/^كتاب بعنوان\s*/, ''); if (!t) continue;
+    const au = [...new Set([...li.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(x => hwT(x[1])).filter(Boolean))];
+    out.push({ id: m[1], t, a: au.join('، '), cover: `https://downloads.hindawi.org/covers/svg/270x360/${m[1]}.svg?v=2`, d: '' });
+  }
+  return out;
+}
 async function hindawiApi(url) {
   const id = url.searchParams.get('id'), q = (url.searchParams.get('q') || '').trim(), cat = url.searchParams.get('cat') || 'novels', page = Math.max(1, Math.min(200, +url.searchParams.get('page') || 1));
   const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
@@ -258,9 +269,9 @@ async function hindawiApi(url) {
     if (url.searchParams.get('dbg')) { const rr = await fetch(HW + url.searchParams.get('dbg'), { headers: hwHdr, redirect: 'follow' }); if (!rr.ok) return J({ status: rr.status, final: rr.url, loc: rr.headers.get('location') }, 30); const h = await rr.text(); const cls = {}; for (const m of h.matchAll(/<(div|section|article|main|p|h[1-6])[^>]*class=["']([^"']+)["']/g)) { const k = m[1] + '.' + m[2]; cls[k] = (cls[k] || 0) + 1 } const si = h.search(/class=["'][^"']*searchResults/); return J({ final: rr.url, len: h.length, ids: [...new Set([...h.matchAll(/\/books\/(\d{5,})\//g)].map(m => m[1]))].length, skel: si < 0 ? '' : h.slice(si, si + 2500).replace(/>[^<]+</g, '>T<').replace(/\s+/g, ' '), cls, ps: [...h.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].slice(0, 12).map(m => hwT(m[1]).slice(0, 90)), hs: [...h.matchAll(/<h([1-4])[^>]*>([\s\S]*?)<\/h\1>/g)].slice(0, 15).map(m => m[1] + ':' + hwT(m[2]).slice(0, 80)), links: [...new Set([...h.matchAll(/href=["'](\/books\/[^"']+)["']/g)].map(m => m[1]))].slice(0, 40), cats: [...new Set([...h.matchAll(/href=["']([^"']*categories\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => m[1] + ' ' + hwT(m[2])))], forms: [...h.matchAll(/<form[\s\S]*?<\/form>/g)].map(m => (m[0].match(/action=["']([^"']*)/) || [])[1] + ' | ' + [...m[0].matchAll(/name=["']([^"']+)/g)].map(x => x[1]).join(',')), srch: [...new Set([...h.matchAll(/href=["']([^"']*search[^"']*)["']/g)].map(m => m[1]))].slice(0, 10) }, 60) }
     if (!id) {
       if (!/^[a-z.-]{2,30}$/.test(cat)) return err('bad cat', 400);
-      const path = q ? `/layout/search/?keyword=${encodeURIComponent(q)}${page > 1 ? '&page=' + page : ''}` : `/books/categories/${cat}/${page > 1 ? page + '/' : ''}`;
+      const path = q ? `/search/keyword/${encodeURIComponent(q)}/${page > 1 ? page + '/' : ''}` : `/books/categories/${cat}/${page > 1 ? page + '/' : ''}`;
       const h = await hwGet(path, q ? 21600 : 86400);
-      const books = hwList(h); const total = +((hwT(h).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).match(/من\s+(?:أصل\s+)?([\d٬,]+)\s+كتاب/) || [])[1] || '0').replace(/\D/g, '');
+      const books = q ? hwSList(h) : hwList(h); const total = +((hwT(h).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).match(/من\s+(?:أصل\s+)?([\d٬,]+)\s+كتاب/) || [])[1] || '0').replace(/\D/g, '');
       return J({ ok: true, page, more: books.length >= 10 && (!total || page * books.length < total), total, books }, q ? 21600 : 86400);
     }
     if (!/^\d{5,12}$/.test(id)) return err('bad id', 400);

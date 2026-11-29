@@ -1322,6 +1322,7 @@ mark.mff.cur{background:var(--gold);color:#1a1000;box-shadow:0 0 0 2px color-mix
 .afo small{font-size:11.5px;color:var(--mute);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
 .afo.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--card))}
 .afo.on small{color:var(--gold);font-weight:700}
+.bk.best{position:relative}.bk.best::before{content:'أدق تطابق';position:absolute;top:6px;inset-inline-start:6px;z-index:3;background:var(--gold);color:#1a1206;font-size:10.5px;font-weight:700;line-height:1;padding:5px 8px;border-radius:99px;box-shadow:0 2px 8px #0004}.wnote{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin:0 0 12px;border-radius:14px;background:color-mix(in srgb,var(--gold) 10%,transparent);border:1px solid color-mix(in srgb,var(--gold) 28%,transparent);font-size:13.5px;line-height:1.7}.wnote i{font-size:20px;color:var(--gold);flex:none;margin-top:2px}.wkb{margin-top:18px}
 </style>
 <link rel="stylesheet" href="fonts/ph.css">
 </head>
@@ -1420,6 +1421,7 @@ const BUILTIN={
  sw:{n:'StoryWeaver للأطفال',u:'storyweaver.org.in',type:'StoryWeaver API',c:'#d0662a',lic:'قصص أطفال بترخيص مفتوح',hosts:['storyweaver.org.in']},
  tr:{n:'تراث (المكتبة الشاملة)',u:'turath.io',type:'Turath API',c:'#5a3a1a',lic:'كتب التراث الإسلامي والعربي المنشورة مجاناً',hosts:['turath.io','shamela.ws']},
  aco:{n:'المجموعات العربية ACO',u:'aco.dlib.nyu.edu',type:'ACO (NYU)',c:'#57068c',lic:'كتب عربية ملكية عامة من جامعات نيويورك والقاهرة والأمريكية ببيروت',hosts:['dlib.nyu.edu']},
+ hw:{n:'مؤسسة هنداوي',u:'hindawi.org',type:'Hindawi',c:'#b4442b',lic:'كتب عربية مجانية (روايات عربية وعالمية مترجمة) تتيحها مؤسسة هنداوي للقراءة',hosts:['hindawi.org','safahat.org']},
  lv:{n:'LibriVox كتب صوتية',u:'librivox.org',type:'LibriVox API',c:'#6b4fa0',lic:'تسجيلات صوتية ملكية عامة',hosts:['librivox.org']}};
 const BLOCK=['welib','annas-archive','annas-','libgen','library.lol','z-lib','zlib','1lib','pdfdrive','sci-hub','b-ok','singlelogin'];
 const SUGG=[['https://standardebooks.org/feeds/opds','Standard Ebooks (OPDS)'],['https://m.gutenberg.org/ebooks.opds/','Gutenberg OPDS'],['https://bookserver.archive.org/catalog/','أرشيف الإنترنت OPDS']];
@@ -1480,6 +1482,11 @@ async function trPage(id,p){const k=`tr:${id}:${p}`;const c=await IDB.get(k).cat
  const g=await getVia(`${TRB}/page?book_id=${id}&pg=${p}&ver=3`,20000);const j=await g.r.json();if(!j||typeof j.text!=='string')throw new Error('end');
  const blocks=[];j.text.split('\n').forEach(line=>{const isH=/data-type="title"/.test(line);const t=strip(line).trim();if(!t)return;if(/^_{5,}$/.test(t)){blocks.push({k:'h',t:'الهوامش'});return}blocks.push({k:isH?'h':'p',t})});
  const out=blocks.length?blocks:[{k:'p',t:'—'}];IDB.set(k,out).catch(()=>{});return out}
+/* مؤسسة هنداوي: كتب عربية مجانية، روايات عربية وعالمية مترجمة، نص كامل داخل مداد */
+A.hw={async search(q,o){const pg=o.page||1,cat=o.cat||(!q?'novels':'');const r=await fetch(`/api/hindawi?${cat?'cat='+cat:'q='+enc(q)}&page=${pg}`);if(!r.ok)throw new Error('hw');const j=await r.json();
+ const out=(j.books||[]).filter(x=>x.id&&x.t).map(x=>mkB({src:'hw',key:x.id,t:x.t,a:x.a||'',lang:'ar',kind:'hw',ref:x.id,cover:x.cover||'',d:x.d||''}));out.more=!!j.more&&out.length>0;if(j.total)out.total=j.total;return out}};
+async function hwBook(b){let d=await IDB.get('hw:'+b.ref).catch(()=>null);if(!d){const r=await fetch(`/api/hindawi?id=${b.ref}&full=1`);if(!r.ok)throw new Error('net');d=await r.json();if(!d.ok||!(d.ch||[]).some(c=>c.p&&c.p.length))throw new Error('empty');IDB.set('hw:'+b.ref,d).catch(()=>{})}
+ if(!b.a&&d.a){b.a=d.a.slice(0,80);remember(b)}const blocks=[];(d.ch||[]).forEach(c=>{if(d.ch.length>1&&c.t)blocks.push({k:'h',t:c.t});(c.p||[]).forEach(x=>blocks.push(x[0]==='#'?{k:'h',t:x.slice(1)}:{k:'p',t:x}))});return blocks}
 /* LibriVox: كتب صوتية ملكية عامة */
 A.lv={async search(q,o){const pg=o.page||1;
  const g=await getVia(`https://librivox.org/api/feed/audiobooks?format=json&extended=1&limit=20&offset=${(pg-1)*20}${q?'&title='+enc('^'+q):''}`,25000);const j=await g.r.json();
@@ -1503,7 +1510,7 @@ A.libiq={async search(q,o){const pg=o.page||1,c=await lqLoad();
  if(pg===1)out=Object.values(c.b).filter(hit);
  for(let k=0;k<3&&!c.end;k++){const got=await lqBlock();got.forEach(x=>{if(hit(x))out.push(c.b[x.id])})}
  const l=out.map(lqBook);l.more=!c.end;return l}};
-const extUrl=b=>b.kind==='scribd'?b.link:b.kind==='nahj'?'https://github.com/OpenITI/0425AH/tree/master/data/0406SharifRadi/0406SharifRadi.NahjBalagha':b.kind==='aco'?`https://aco.dlib.nyu.edu/book/${b.ref}/1?lang=ar`:b.kind==='tr'?`https://app.turath.io/book/${b.ref}`:b.kind==='gb'?`https://books.google.com/books?id=${enc(b.ref)}`:b.kind==='sw'?`https://storyweaver.org.in/stories/${b.ref}`:b.kind==='audio'?(b.lvurl||'https://librivox.org'):b.kind==='libiq'?`https://reader.lib.iq/?bookId=${b.ref}&page=1&volume=1&section=1&lang=ar`:b.kind==='wiki'?`https://ar.wikisource.org/wiki/${enc(b.key)}`:b.kind==='ia'?`https://archive.org/details/${enc(b.ref)}`:b.kind==='gut'?`https://www.gutenberg.org/ebooks/${b.ref}`:(b.link||b.html||'#');
+const extUrl=b=>b.kind==='scribd'?b.link:b.kind==='nahj'?'https://github.com/OpenITI/0425AH/tree/master/data/0406SharifRadi/0406SharifRadi.NahjBalagha':b.kind==='aco'?`https://aco.dlib.nyu.edu/book/${b.ref}/1?lang=ar`:b.kind==='tr'?`https://app.turath.io/book/${b.ref}`:b.kind==='gb'?`https://books.google.com/books?id=${enc(b.ref)}`:b.kind==='sw'?`https://storyweaver.org.in/stories/${b.ref}`:b.kind==='audio'?(b.lvurl||'https://librivox.org'):b.kind==='libiq'?`https://reader.lib.iq/?bookId=${b.ref}&page=1&volume=1&section=1&lang=ar`:b.kind==='wiki'?`https://ar.wikisource.org/wiki/${enc(b.key)}`:b.kind==='ia'?`https://archive.org/details/${enc(b.ref)}`:b.kind==='gut'?`https://www.gutenberg.org/ebooks/${b.ref}`:b.kind==='hw'?`https://www.hindawi.org/books/${b.ref}/`:(b.link||b.html||'#');
 
 /* ---------- الحالة ---------- */
 const seed=()=>({lib:{},books:{},hl:[],recent:[],cust:{},stat:{pages:0},
@@ -1512,7 +1519,7 @@ const seed=()=>({lib:{},books:{},hl:[],recent:[],cust:{},stat:{pages:0},
 let S;try{S=JSON.parse(localStorage.getItem('midad4'))||seed()}catch(e){S=seed()}
 if(!S.empty)S.empty={};if(!S.fontMig3){if(!S.fontMig2||S.set.font==='Amiri')S.set.font='eKalem';S.fontMig=S.fontMig2=S.fontMig3=1}if(!S.fav)S.fav={};if(!S.lists)S.lists=[];if(!S.hist)S.hist=[];if(!S.secHit)S.secHit={};
 if(!S.src.some(s=>s.id==='libiq'))S.src.splice(0,0,{id:'libiq',on:true,sync:0});
-['gb','sw','lv','tr','aco'].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:true,sync:0})});
+['gb','sw','lv','tr','aco','hw'].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:true,sync:0})});
 const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('midad4',JSON.stringify(S))}catch(e){try{S.cust={};localStorage.setItem('midad4',JSON.stringify(S))}catch(_){}}};
 let saveT=0;const save=()=>{if(!saveT)saveT=setTimeout(saveNow,600)};
 addEventListener('pagehide',()=>{if(saveT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)saveNow()});
@@ -1528,16 +1535,32 @@ let results=[],rstat={},stoken=0,shelfCache={};
 const cover=b=>{const c=b.c||pal(b.t);return `<div class="cv ${b.cover?'img':''} ${b.lang==='en'?'en':''}" style="--c1:${c[0]};--c2:${c[1]}"><b>${esc(String(b.t).slice(0,60))}</b><i>${esc(b.a)}</i>${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()">`:''}</div>`};
 const sbadge=b=>{const s=srcOf(b.src);return s?`<span class="sb" style="background:${s.c}">${esc(s.n)}</span>`:''};
 const card=(b,i)=>`<button class="bk${i!=null?' pop':''}" ${i!=null?`style="--d:${Math.min(i,11)*45}ms"`:''} data-open="${esc(b.id)}">${cover(b)}<p>${esc(b.t)}</p>${b.a?`<span>${esc(b.a)}</span>`:''}${sbadge(b)}</button>`;
-/* ترتيب ذكي حسب الصلة بكلمة البحث: العنوان المطابق أولاً ثم المؤلف ثم الباقي */
-const qToks=q=>{const n=norm(q).replace(/[^\p{L}\p{N}\s]+/gu,' ').trim();const st=new Set(['في','من','على','عن','الى','و','او','ما','the','of','and','a','to','in']);return {n,t:n.split(/\s+/).filter(w=>w&&!st.has(w)).map(w=>w.replace(/^(وال|بال|فال|كال|لل|ال)(?=..)/,''))}};
-function relScore(b,Q){if(!Q.n)return 0;const T=norm(b.t||''),A=norm(b.a||''),D=norm(b.d||''),Tc=T.replace(/[^\p{L}\p{N}\s]+/gu,' ').replace(/\s+/g,' ').trim();
- let s=0;if(Tc===Q.n)s+=120;else if(Tc.startsWith(Q.n))s+=90;else if(Tc.includes(Q.n))s+=70;
- if(Tc.includes(Q.n))s+=20*Q.n.length/Math.max(Tc.length,1);if(A.includes(Q.n))s+=55;
- const n=Q.t.length||1;let it=0,ia=0,id=0;Q.t.forEach(w=>{if(T.includes(w))it++;else if(A.includes(w))ia++;else if(D.includes(w))id++});
- s+=40*it/n+25*ia/n+8*id/n;if(it+ia===n)s+=20;
- if(!it&&!ia&&!id&&s===0)return -1;
- if(S.set.arFirst&&b.lang==='ar')s+=10;if(b.cover)s+=2;s-=Math.min(10,Math.max(0,T.length-60)/12);return s}
-function rankRes(l,query){const Q=qToks(query);const sc=new Map(l.map(b=>[b,relScore(b,Q)]));return l.sort((x,y)=>(x._bk||1)-(y._bk||1)||sc.get(y)-sc.get(x))}
+/* البحث الذكي: تحليل الاستعلام (عبارة، مؤلف، نوع)، تطبيع عربي كامل، تجذيع خفيف، مطابقة تقريبية للأخطاء الإملائية، ووزن حسب الحقل والترتيب والتغطية */
+const AN=s=>norm(s||'').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ء/g,'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[ٰ‌‏ٱ]/g,m=>m==='ٱ'?'ا':'').replace(/[^\p{L}\p{N}\s]+/gu,' ').replace(/\s+/g,' ').trim();
+const QSTOP=new Set(['في','من','على','علي','عن','الى','الي','و','او','ما','مع','هو','هي','ذلك','هذا','the','of','and','a','an','to','in','by']);
+const QSOFT=new Set(['كتاب','كتب','الكتاب','روايه','روايات','الروايه','قصه','قصص','ديوان','مؤلفات','اعمال','الاعمال','مجموعه','كامل','كامله','الكامله','pdf','تحميل','قراءه','اقرا','نسخه','book','books','novel','ebook']);
+const qStem=w=>{let x=w.replace(/^(وال|بال|فال|كال|لل|ال)(?=...)/,'');if(x.length>5)x=x.replace(/(ات|ون|ين|يه|ها|هم|كم)$/,'');else if(x.length>4)x=x.replace(/[هي]$/,'');return x};
+const qWords=s=>AN(s).split(' ').filter(w=>w&&!QSTOP.has(w));
+function lev(a,b,mx){if(Math.abs(a.length-b.length)>mx)return mx+1;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<lo)lo=c[j]}if(lo>mx)return mx+1;p=c}return p[b.length]}
+function qToks(q){const raw=String(q||'').trim();const exact=/^["«].+["»]$/.test(raw);let tq=raw.replace(/^["«]|["»]$/g,''),aq='';
+ const m=tq.match(/^(.*?)\s+(?:تاليف|تأليف|للكاتب|للمؤلف|للاديب|للأديب|بقلم|by)\s+(.+)$/i);if(m){tq=m[1];aq=m[2]}
+ const n=AN(tq),ws=qWords(tq),hard=ws.filter(w=>!QSOFT.has(w)),t=(hard.length?hard:ws).map(qStem);
+ return {n,t,soft:ws.length-hard.length,exact,au:qWords(aq).map(qStem),novel:/روايه|روايات|قصه|قصص|novel/.test(n)}}
+const IXC=new WeakMap();
+function bIx(b){let x=IXC.get(b);if(x&&x.k===b.t+'|'+b.a)return x;const T=AN(b.t),A=AN(b.a),D=AN((b.d||'').slice(0,300));x={k:b.t+'|'+b.a,T,A,D,tw:T.split(' ').filter(Boolean).map(qStem),aw:A.split(' ').filter(Boolean).map(qStem),dw:new Set(D.split(' ').filter(Boolean).map(qStem))};IXC.set(b,x);return x}
+function wMatch(w,ws){let best=0,pos=-1;for(let i=0;i<ws.length;i++){const v=ws[i];let m=0;if(v===w)m=1;else if(w.length>=3&&v.startsWith(w))m=.85;else if(v.length>=4&&w.startsWith(v))m=.75;else if(w.length===3&&v.length===4&&v[0]===w[0]&&lev(w,v,1)<=1)m=.55;else if(w.length>=4&&v.length>=3){const d=lev(w,v,w.length>=7?2:1);if(d<=(w.length>=7?2:1))m=d===1?.7:.55;else if(w.length>=5&&v.includes(w))m=.5}if(m>best){best=m;pos=i;if(m===1)break}}return [best,pos]}
+function relScore(b,Q){if(!Q.n&&!Q.au.length)return 0;const X=bIx(b);let s=0;
+ if(Q.n){if(X.T===Q.n)s+=160;else if(X.T.startsWith(Q.n+' ')||X.T.startsWith(Q.n))s+=115;else if((' '+X.T+' ').includes(' '+Q.n+' '))s+=95;else if(X.T.includes(Q.n))s+=70;if(Q.n.length>3&&X.A===Q.n)s+=120;else if(Q.n.length>3&&X.A.includes(Q.n))s+=70}
+ const n=Q.t.length;let cov=0,tHit=0,last=-1,inOrd=0;
+ Q.t.forEach(w=>{const [mt,pt]=wMatch(w,X.tw),[ma]=wMatch(w,X.aw),md=X.dw.has(w)?.6:0;const best=Math.max(mt,ma*.95,md*.6);cov+=best;
+  s+=45*mt/n+32*ma/n+8*md/n;if(mt>=.7){tHit++;if(pt>last)inOrd++;last=pt}});
+ cov=n?cov/n:1;if(n>1&&inOrd===n)s+=18;if(cov>=.99)s+=25;else if(cov>=.8)s+=10;
+ let auBad=false;if(Q.au.length){let ac=0;Q.au.forEach(w=>{ac+=wMatch(w,X.aw)[0]});ac/=Q.au.length;s+=ac*90;if(ac<.5){s-=60;auBad=true}}
+ if(Q.exact&&!X.T.includes(Q.n))s-=80;
+ if(Q.novel&&b.src==='hw')s+=6;if(b.lang==='ar')s+=S.set.arFirst?10:3;if(b.cover)s+=2;if(['tr','wiki','hw','nahj'].includes(b.kind)||(b.kind==='gut'&&b.txt))s+=4;
+ s-=Math.min(14,Math.max(0,X.tw.length-Math.max(4,n*2))*1.4);
+ b._cov=cov;b._weak=auBad||((n>=2?cov<.6:cov<.5)&&s<90&&!(Q.au.length&&s>40));return s}
+function rankRes(l,query){const Q=qToks(query);const sc=new Map(l.map(b=>[b,relScore(b,Q)]));const ix=new Map(l.map((b,i)=>[b,i]));return l.sort((x,y)=>(sc.get(y)-sc.get(x))||(ix.get(x)-ix.get(y))).map(b=>{b._sc=sc.get(b);return b})}
 const ordered=l=>S.set.arFirst?[...l].sort((a,b)=>(a.lang==='ar'?0:1)-(b.lang==='ar'?0:1)):l;
 const skel=n=>`<div class="skel">${'<i></i>'.repeat(n)}</div>`;
 const streak=()=>{let n=0;for(let i=0;i<365;i++){if((S.days[dayKey(i)]||0)>0)n++;else if(i>0)break}return n};
@@ -1547,7 +1570,8 @@ const enabled=()=>S.src.filter(s=>s.on);
 let curJobs=null,curTitle='';
 const runJob=(j,page)=>BUILTIN[j.src]?A[j.src].search(j.q,{...j.o,page}):Promise.resolve((()=>{const all=(S.cust[j.src]||[]).filter(b=>!j.q||norm(b.t+' '+b.a).includes(norm(j.q)));const l=all.slice((page-1)*30,page*30).map(b=>{MEM[b.id]=b;return b});l.more=all.length>page*30;return l})());
 let seenCards=new Set();
-function searchAll(query,opt={}){seenCards=new Set();
+let showWeak=false;
+function searchAll(query,opt={}){seenCards=new Set();showWeak=false;
  const ar=opt.ar||fLang==='ar';
  const jobs=opt.jobs||enabled().map(s=>({src:s.id,q:query,o:{ar,ts:s.id==='ia'}}));
  curJobs=jobs.filter(j=>S.src.some(s=>s.id===j.src&&s.on)).map(j=>({...j,page:0,more:true}));
@@ -1579,6 +1603,8 @@ function drawResultsNow(){
  setTimeout(()=>{const mb=el.querySelector('[data-act=more]');if(moreIO)moreIO.disconnect();if(mb&&'IntersectionObserver' in window){moreIO=new IntersectionObserver(en=>{if(en[0].isIntersecting){moreIO.disconnect();loadMore()}},{root:$('#view'),rootMargin:'500px'});moreIO.observe(mb)}},50);
  let r=results.filter(b=>!S.empty[b.id]&&(fLang==='all'||b.lang===fLang)&&(fSrc==='all'||b.src===fSrc));
  r=q&&!curSec&&!curTitle?rankRes(r,q):ordered(r);
+ let weakN=0;const isQ=q&&!curSec&&!curTitle&&fSort==='rel';if(isQ){const st0=r.filter(b=>!b._weak);weakN=r.length-st0.length;if(st0.length&&!showWeak)r=st0;else if(!st0.length&&r.length)weakN=-1;else weakN=0}
+ const wtail=weakN>0&&!more?`<button class="btn alt full wkb" data-act="weak"><i class="ph-bold ph-funnel-simple"></i> عرض ${ar(weakN)} نتيجة أقل صلة</button>`:'',wnote=weakN===-1&&!pending?`<div class="wnote"><i class="ph-duotone ph-magnifying-glass"></i><span>ما لگينا تطابق دقيق لـ «${esc(q)}» — هاي أقرب النتائج. جرّب كلمات أدق أو اكتب اسم المؤلف بعد كلمة «تأليف».</span></div>`:'';
  if(fSort!=='rel'){const yr=b=>{const m=String(b.year||'').match(/\d{3,4}/);return m?+m[0]:null};r=[...r].sort((x,y)=>{if(fSort==='title')return String(x.t||'').localeCompare(String(y.t||''),'ar');const a=yr(x),c=yr(y);if(a==null&&c==null)return 0;if(a==null)return 1;if(c==null)return -1;return fSort==='new'?c-a:a-c})}
  const more=curJobs&&curJobs.some(j=>j.more);
  const gc=(()=>{const g=document.querySelector('#res .grid');if(!g)return 3;const n=getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length;return Math.max(1,n||3)})();
@@ -1591,15 +1617,16 @@ function drawResultsNow(){
   if(resShown.every(id=>ids.has(id))){const byId=new Map(r.map(b=>[b.id,b])),ss=new Set(resShown);r=[...resShown.map(id=>byId.get(id)),...r.filter(b=>!ss.has(b.id))];resList=r;
    const add=r.slice(resShown.length,Math.max(resShown.length,Math.min(resN,r.length)));if(add.length){add.forEach(b=>seenCards.add(b.id));gridEl.insertAdjacentHTML('beforeend',add.map(b=>card(b,null)).join(''));resShown.push(...add.map(b=>b.id))}
    const hc=r.length>resShown.length;const rh=el.querySelector('.rhead b');if(rh)rh.textContent=ar(r.length);
-   rtail.innerHTML=hc?`<div class="grid" id="gmore">${'<div class="skel-c"></div>'.repeat(3)}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(3)}</div>`:more?`<button class="btn alt full" style="margin-top:18px" data-act="more"><i class="ph-bold ph-plus-circle"></i> تحميل المزيد</button>`:`<p class="mut" style="text-align:center;margin-top:18px">وصلت لنهاية النتائج</p>`;
+   rtail.innerHTML=hc?`<div class="grid" id="gmore">${'<div class="skel-c"></div>'.repeat(3)}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(3)}</div>`:more?`<button class="btn alt full" style="margin-top:18px" data-act="more"><i class="ph-bold ph-plus-circle"></i> تحميل المزيد</button>`:wtail+`<p class="mut" style="text-align:center;margin-top:18px">وصلت لنهاية النتائج</p>`;
    const fst2=$('#fstat');if(fst2)fst2.innerHTML=ent.length?`<div class="fsec"><span class="flab"><i class="ph-duotone ph-chart-bar"></i> النتائج حسب المصدر</span>${st}</div>`:'';
    return}}
  resList=r;const shown=r.length>resN?r.slice(0,resN):r,hasChunk=r.length>resN;resShown=shown.map(b=>b.id);resFKey=fk;
  let ni=0;const rc=shown.map(b=>{const fresh=!seenCards.has(b.id);seenCards.add(b.id);return card(b,fresh?ni++:null)}).join('');
+ const rcB=isQ&&weakN>=0&&shown[0]&&shown[0]._sc>=110?rc.replace('class="bk','class="bk best'):rc;
  const tot=curJobs?curJobs.reduce((n,j)=>n+(j.total||0),0):0,nsrc=curJobs?new Set(curJobs.filter(j=>j.total).map(j=>j.src)).size:0;
  const fst=$('#fstat');if(fst)fst.innerHTML=ent.length?`<div class="fsec"><span class="flab"><i class="ph-duotone ph-chart-bar"></i> النتائج حسب المصدر</span>${st}</div>`:'';
  const sm=$('#secmeta');if(sm)sm.innerHTML=`<span><i class="ph-fill ph-books"></i> ${tot?`نحو <b>${ar(tot)}</b> كتاب`:`<b>${ar(r.length)}</b> كتاب`}</span><span><i class="ph-fill ph-stack"></i> ${ar(nsrc||ent.filter(([,v])=>v!=='x'&&v!==0).length)} ${nsrc>2&&nsrc<11?'مصادر':'مصدر'}</span>${pending?'<span class="spn"><i class="ph-bold ph-circle-notch"></i> يُحمَّل</span>':''}`;
- el.innerHTML=(fst?'':st)+(curTitle&&!sm&&tot>100?`<div class="avail"><i class="ph-duotone ph-books"></i><span>يتوفر بهذا القسم تقريباً <b>${ar(tot)}</b> كتاب من ${ar(nsrc)} ${nsrc>2&&nsrc<11?'مصادر':'مصدر'} — مرّر للأسفل حتى تتحمّل تلقائياً</span></div>`:'')+(r.length?`<div class="rhead"><span><b>${ar(r.length)}</b> كتاب معروض</span>${fSort!=='rel'?`<span class="rsort"><i class="ph-bold ph-sort-ascending"></i>${{title:'العنوان',new:'الأحدث',old:'الأقدم'}[fSort]}</span>`:''}</div><div class="grid">${rc}</div><div id="rtail">${hasChunk?`<div class="grid" id="gmore">${'<div class="skel-c"></div>'.repeat(3)}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(3)}</div>`:more?`<button class="btn alt full" style="margin-top:18px" data-act="more"><i class="ph-bold ph-plus-circle"></i> تحميل المزيد</button>`:`<p class="mut" style="text-align:center;margin-top:18px">وصلت لنهاية النتائج</p>`}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(6)}</div>`:`<div class="empty"><i class="ph-duotone ph-binoculars"></i><b>ما لگينا نتائج</b>جرّب كلمة ثانية، أو فعّل مصادر أكثر، أو جرّب بالإنجليزي</div>`);
+ el.innerHTML=(fst?'':st)+(curTitle&&!sm&&tot>100?`<div class="avail"><i class="ph-duotone ph-books"></i><span>يتوفر بهذا القسم تقريباً <b>${ar(tot)}</b> كتاب من ${ar(nsrc)} ${nsrc>2&&nsrc<11?'مصادر':'مصدر'} — مرّر للأسفل حتى تتحمّل تلقائياً</span></div>`:'')+(r.length?wnote+`<div class="rhead"><span><b>${ar(r.length)}</b> ${isQ&&weakN>=0?'نتيجة مطابقة':'كتاب معروض'}</span>${isQ&&weakN>=0?'<span class="rsort"><i class="ph-bold ph-target"></i>الأدق أولاً</span>':''}${fSort!=='rel'?`<span class="rsort"><i class="ph-bold ph-sort-ascending"></i>${{title:'العنوان',new:'الأحدث',old:'الأقدم'}[fSort]}</span>`:''}</div><div class="grid">${rcB}</div><div id="rtail">${hasChunk?`<div class="grid" id="gmore">${'<div class="skel-c"></div>'.repeat(3)}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(3)}</div>`:more?`<button class="btn alt full" style="margin-top:18px" data-act="more"><i class="ph-bold ph-plus-circle"></i> تحميل المزيد</button>`:wtail+`<p class="mut" style="text-align:center;margin-top:18px">وصلت لنهاية النتائج</p>`}</div>`:pending?`<div class="grid">${'<div class="skel-c"></div>'.repeat(6)}</div>`:`<div class="empty"><i class="ph-duotone ph-binoculars"></i><b>ما لگينا نتائج</b>جرّب كلمة ثانية، أو فعّل مصادر أكثر، أو جرّب بالإنجليزي</div>`);
 }
 
 /* ---------- الشاشات ---------- */
@@ -1620,6 +1647,7 @@ function njItem(){return DAILY?pick(DAILY.nahj,njOff):[NJ_HIKAM[0][0],81]}
 function njPaint(anim=true){const p=$('#njh');if(!p)return;const x=njItem(),set=()=>{p.textContent=x[0];const r=$('#njhr');if(r)r.textContent=`الحكمة ${ar(x[1])}`;const t=$('#njhtd');if(t)t.hidden=!njOff;p.style.opacity=1};if(anim){p.style.opacity=0;setTimeout(set,200)}else set()}
 /* الأقسام: كل قسم يجمع كتب مرخّصة أو ملكية عامة من أكثر من مصدر */
 const L=(q)=>({src:'libiq',q,o:{},tr:1}),W=(q)=>({src:'wiki',q,o:{}}),I=(q)=>({src:'ia',q,o:{ar:true,ts:true}}),IE=(q)=>({src:'ia',q,o:{}}),G=(q,topic)=>({src:'gut',q,o:topic?{topic}:{},tr:topic?1:0}),O=(q)=>({src:'ol',q,o:{}}),OS=(subj)=>({src:'ol',q:subj,o:{subj},tr:1}),GB=(q,ar)=>({src:'gb',q:/:/.test(q)?q:(ar?'intitle:'+q:'subject:'+q),o:{ar:!!ar}}),AC=(q)=>({src:'aco',q,o:{}}),SW=(q,lang)=>({src:'sw',q,o:{lang},tr:1}),LV=(q)=>({src:'lv',q,o:{},tr:1});
+const HWC=(cat)=>({src:'hw',q:'',o:{cat},tr:1}),HWQ=(q)=>({src:'hw',q,o:{},tr:1});
 const T=(q)=>({src:'tr',q,o:{},tr:1}),IA_A=(q)=>({src:'ia',q,o:{media:'audio',ts:true},tr:1});
 const SECTIONS=[
  {k:'iraq',g:'عام',t:'من العراق',ic:'tree-palm',c:'#1f6b4f',d:'المكتبة الرقمية العراقية، والمتنبي، والجاحظ، والرصافي، والزهاوي…',jobs:[L(''),W('الرصافي'),W('الزهاوي'),W('أبو نواس'),W('ديوان المتنبي'),W('الجاحظ'),I('العراق'),I('بغداد'),I('الموصل'),I('البصرة'),T('تاريخ بغداد'),GB('العراق',1),AC('بغداد'),AC('العراق'),AC('الموصل'),L('العراق'),I('النجف'),I('كربلاء'),I('الشعر العراقي'),T('تاريخ واسط')]},
@@ -1627,7 +1655,9 @@ const SECTIONS=[
  {k:'audio',g:'عام',t:'كتب صوتية',ic:'headphones',c:'#6b4fa0',d:'استمع لروائع الأدب بأصوات القرّاء',jobs:[LV(''),IA_A('كتاب مسموع'),IA_A('كتب صوتية'),LV('poetry'),LV('history'),IA_A('أدعية'),IA_A('زيارة'),IA_A('محاضرات'),IA_A('قصص صوتية'),IA_A('دعاء كميل'),IA_A('زيارة عاشوراء'),IA_A('رواية مسموعة'),IA_A('قصص الأطفال')]},
  {k:'poetry',g:'الأدب واللغة',t:'الشعر',ic:'feather',c:'#3b2157',d:'دواوين ومعلقات وقصائد من الجاهلية حتى العصر الحديث',jobs:[W('intitle:ديوان'),W('معلقة'),W('قصيدة'),T('ديوان'),T('شرح المعلقات'),I('ديوان'),I('شعر'),I('الشعر العربي'),GB('ديوان',1),OS('arabic_poetry'),OS('poetry'),G('','poetry'),AC('ديوان'),AC('شعر'),AC('قصيدة'),T('شرح ديوان'),I('الشعر الشعبي'),I('الشعر الحر'),OS('arabic_poetry_collections')]},
  {k:'heritage',g:'الأدب واللغة',t:'الأدب',ic:'scroll',c:'#8a5a12',d:'أمهات كتب الأدب العربي والنثر والمقامات',jobs:[W('intitle:كتاب'),W('أدب'),T('الأدب'),T('المقامات'),T('الأغاني'),I('الأدب العربي'),I('أدب'),I('مقامات'),GB('أدب عربي',1),OS('arabic_literature'),O('classic literature'),AC('أدب'),AC('المقامات'),AC('رسائل'),T('العقد الفريد'),T('البيان والتبيين'),I('النقد الأدبي'),OS('literary_criticism')]},
- {k:'novels',g:'الأدب واللغة',t:'روايات وقصص',ic:'book-open-text',c:'#7a2e4f',d:'روايات وقصص عربية وعالمية',jobs:[I('رواية'),I('قصص'),W('قصة'),G('','fiction'),GB('رواية',1),OS('fiction'),OS('short_stories'),AC('رواية'),AC('قصة'),I('روايات عربية'),I('القصة القصيرة'),I('روايات مترجمة'),OS('arabic_fiction'),OS('historical_fiction'),OS('detective_and_mystery_stories'),G('','detective')]},
+ {k:'novels',g:'الأدب واللغة',t:'روايات وقصص',ic:'book-open-text',c:'#7a2e4f',d:'روايات وقصص بالعربية: عربية وعالمية مترجمة، بوليسية وخيال علمي ومسرحيات',arOnly:1,jobs:[HWC('novels'),I('رواية'),HWC('detective.fiction'),W('رواية'),HWC('science.fiction'),I('روايات عربية'),I('روايات مترجمة'),AC('رواية'),HWC('plays'),I('القصة القصيرة'),W('قصة'),AC('قصة'),GB('رواية',1),L('رواية'),I('قصص'),HWC('children.stories')]},
+ {k:'anovels',g:'الأدب واللغة',t:'روايات عربية',ic:'book-bookmark',c:'#8c3b1f',d:'جرجي زيدان، طه حسين، توفيق الحكيم، المنفلوطي، محمود تيمور، المازني…',arOnly:1,jobs:[HWQ('جرجي زيدان'),HWQ('طه حسين'),HWQ('توفيق الحكيم'),HWQ('مصطفى لطفي المنفلوطي'),HWQ('محمود تيمور'),HWQ('إبراهيم عبد القادر المازني'),HWQ('محمد حسين هيكل'),HWQ('يحيى حقي'),HWQ('عباس محمود العقاد'),HWQ('نجيب الكيلاني'),I('رواية عربية'),I('جرجي زيدان'),W('جرجي زيدان'),I('المنفلوطي'),AC('جرجي زيدان'),W('زينب')]},
+ {k:'wnovels',g:'الأدب واللغة',t:'روايات عالمية مترجمة',ic:'globe-hemisphere-east',c:'#2b4a7a',d:'تولستوي، دوستويفسكي، هوجو، ديكنز، جول فيرن، شكسبير، كونان دويل… بالعربية',arOnly:1,jobs:[HWQ('تولستوي'),HWQ('دوستويفسكي'),HWQ('فيكتور هوجو'),HWQ('تشارلز ديكنز'),HWQ('جول فيرن'),HWQ('أجاثا كريستي'),HWQ('شكسبير'),HWQ('آرثر كونان دويل'),HWQ('أنطون تشيخوف'),HWQ('ألكسندر دوما'),HWQ('مارك توين'),HWQ('جين أوستن'),HWQ('إتش جي ويلز'),HWQ('فرانز كافكا'),HWQ('ألبير كامو'),HWQ('إرنست همنجواي'),HWQ('أوسكار وايلد'),HWQ('إدجار آلان بو'),I('روايات مترجمة'),I('رواية مترجمة'),I('روايات عالمية')]},
  {k:'lang',g:'الأدب واللغة',t:'اللغة وإعرابها وشرحها',ic:'translate',c:'#5a3a8a',d:'النحو والصرف والإعراب والبلاغة والمعاجم وتعلّم اللغات',jobs:[T('إعراب القرآن'),T('شرح ابن عقيل'),T('النحو'),T('الصرف'),T('البلاغة'),T('لسان العرب'),I('قواعد اللغة العربية'),I('إعراب'),I('النحو'),I('البلاغة'),W('نحو'),OS('arabic_language'),OS('english_language'),I('تعلم اللغة الإنجليزية'),AC('النحو'),AC('الصرف'),AC('البلاغة'),AC('معجم'),T('الكتاب لسيبويه'),T('مغني اللبيب'),T('الأجرومية'),T('ألفية ابن مالك'),T('شذور الذهب'),I('الإملاء'),I('العروض'),OS('arabic_language_grammar')]},
  {k:'callig',g:'الأدب واللغة',t:'الخط العربي',ic:'pen-nib',c:'#a0522d',d:'كراسات الخط، أنواعه (النسخ، الثلث، الرقعة، الديواني) وتاريخه',jobs:[I('الخط العربي'),I('كراسة خط'),I('خط الرقعة'),I('خط النسخ'),I('خط الثلث'),T('الخط'),OS('calligraphy'),OS('arabic_calligraphy'),GB('الخط العربي',1),AC('الخط العربي'),AC('خط'),I('خط الديواني'),I('خط الكوفي'),I('تعليم الخط'),I('أمشق'),I('الزخرفة'),T('صبح الأعشى'),OS('calligraphy_arabic'),OS('lettering')]},
  {k:'history',g:'المعرفة والمجتمع',t:'التاريخ',ic:'globe-hemisphere-east',c:'#1f4e6b',d:'تاريخ العرب والإسلام والعالم، والحضارات والرحلات',jobs:[W('تاريخ'),W('رحلة'),T('تاريخ'),T('البداية والنهاية'),T('الكامل في التاريخ'),I('تاريخ'),I('تاريخ الإسلام'),I('الحضارة'),I('رحلة'),GB('تاريخ',1),OS('history'),OS('world_history'),G('','history'),AC('تاريخ'),AC('رحلة'),AC('الدولة العثمانية'),T('تاريخ الطبري'),T('مروج الذهب'),T('المقدمة'),I('تاريخ العراق'),I('الحروب الصليبية'),I('الأندلس'),OS('middle_east_history'),OS('archaeology')]},
@@ -1723,7 +1753,7 @@ function kwRe(src){const P='(?:^|[^\\p{L}\\p{N}])(?:[وف])?(?:[بل])?(?:ال|�
   return P+w});
  return new RegExp(alts.join('|'),'iu')}
 SECTIONS.forEach(s=>{const lz=(f,src)=>{let v;Object.defineProperty(s,f,{configurable:true,get(){return v||(v=kwRe(src))}})};if(KW[s.k])lz('re',KW[s.k]);if(NX[s.k])lz('nx',NX[s.k])});
-const fits=(sec,b,j)=>{const isAud=b.kind==='audio'||b.media==='audio';if(sec&&sec.k==='audio')return isAud;if(isAud)return false;if(sec&&sec.strict&&sec.re){const tt=norm(b.t||'');if(sec.k==='nahj'&&b.src==='aco'&&/^"?نهج البلاغه"?\s*(:|v\.|للامام|للإمام|$)/.test(tt))return false;return sec.re.test(tt)&&!(sec.nx&&sec.nx.test(tt))}if(!sec)return true;
+const fits=(sec,b,j)=>{if(sec&&sec.arOnly&&(b.lang!=='ar'||!/[\u0600-\u06FF]/.test(b.t||'')))return false;const isAud=b.kind==='audio'||b.media==='audio';if(sec&&sec.k==='audio')return isAud;if(isAud)return false;if(sec&&sec.strict&&sec.re){const tt=norm(b.t||'');if(sec.k==='nahj'&&b.src==='aco'&&/^"?نهج البلاغه"?\s*(:|v\.|للامام|للإمام|$)/.test(tt))return false;return sec.re.test(tt)&&!(sec.nx&&sec.nx.test(tt))}if(!sec)return true;
  /* تراث والمكتبة العراقية يبحثان داخل نص الكتاب: نقبل الكتاب فقط إذا عنوانه/مؤلفه يحتوي عبارة البحث أو كلمات القسم */
  if(j&&(j.src==='tr'||(j.src==='libiq'&&sec.k!=='iraq'))){const tt=norm((b.t||'')+' '+(b.a||''));if(sec.nx&&sec.nx.test(tt))return false;if(titleQ(tt,j.q))return true;return !!(sec.re&&sec.re.test(tt))}
  if(!sec.re||(j&&j.tr))return true;const t=norm([b.t,b.a,b.src==='tr'||b.src==='libiq'?'':b.d].join(' '));return sec.re.test(t)&&!(sec.nx&&sec.nx.test(t))};
@@ -2262,14 +2292,14 @@ function openBook(id,keep){
  const b=getB(id);if(!b)return;if(curSec&&!keep){S.secHit[curSec.k]=(S.secHit[curSec.k]||0)+1}const e=S.lib[id],s=srcOf(b.src);
  const sb=(st,l,ic)=>`<button class="chip ${e&&e.s===st?'on':''}" data-shelf="${st}" data-id="${esc(id)}"><i class="ph${e&&e.s===st?'-fill':''} ph-${ic}"></i>${l}</button>`;
  const sc=$('#sheet').scrollTop;
- const how=b.kind==='tr'?'نص كامل داخل قارئ مداد، مع فهرس الأبواب':b.kind==='gb'?'قارئ كتب Google داخل التطبيق':b.kind==='sw'?'قصة مصوّرة بقارئ StoryWeaver':b.kind==='audio'?'كتاب صوتي بمشغّل مداد':b.kind==='libiq'?'قارئ المكتبة الرقمية العراقية الرسمي':b.kind==='wiki'?'نص كامل داخل قارئ مداد':b.kind==='gut'?'نص كامل، أو صفحة Gutenberg':b.kind==='ia'?'قارئ أرشيف الإنترنت داخل التطبيق':'من المصدر';
+ const how=b.kind==='tr'?'نص كامل داخل قارئ مداد، مع فهرس الأبواب':b.kind==='gb'?'قارئ كتب Google داخل التطبيق':b.kind==='sw'?'قصة مصوّرة بقارئ StoryWeaver':b.kind==='audio'?'كتاب صوتي بمشغّل مداد':b.kind==='libiq'?'قارئ المكتبة الرقمية العراقية الرسمي':b.kind==='wiki'?'نص كامل داخل قارئ مداد':b.kind==='gut'?'نص كامل، أو صفحة Gutenberg':b.kind==='hw'?'نص كامل داخل قارئ مداد، مع الفهرس':b.kind==='ia'?'قارئ أرشيف الإنترنت داخل التطبيق':'من المصدر';
  sheetOn(`<div class="dhead">${cover(b)}<div>${sbadge(b)}<h3>${esc(b.t)}</h3><div class="mut">${esc(b.a)}</div></div></div>
  <div class="meta"><div><b>${b.lang==='ar'?'عربي':'أجنبي'}</b><span>اللغة</span></div><div><b>${b.year?esc(b.year):'—'}</b><span>السنة</span></div><div><b>${e&&e.pages?ar(e.pages):'—'}</b><span>صفحة</span></div><div><b>${e&&e.s==='reading'&&e.pages?ar(pctOf(id))+'٪':'—'}</b><span>التقدم</span></div></div>
  ${b.d?`<p style="margin:0 0 14px">${esc(b.d)}</p>`:''}
  <p class="how"><i class="ph-duotone ph-book-open-text"></i><span>طريقة القراءة: ${how}</span></p>
  <div class="acts"><button class="btn full" data-read="${esc(id)}"><i class="ph-fill ph-book-open-text"></i>${e&&e.s==='reading'?'تابع القراءة':e&&e.s==='done'?'اقرأ مرة أخرى':'ابدأ القراءة'}</button><button class="btn alt" data-act="close" aria-label="إغلاق"><i class="ph-bold ph-x"></i></button></div>
  <div class="stseg">${sb('want','أريدها','bookmark-simple')}${sb('reading','أقرأها','book-open')}${sb('done','قرأتها','check-circle')}</div><div class="shelf sh2"><button class="chip ${S.fav[id]?'on fav':''}" data-fav="${esc(id)}"><i class="ph-${S.fav[id]?'fill':'bold'} ph-heart"></i> ${S.fav[id]?'بالمفضلة':'المفضلة'}</button><button class="chip" data-tolist="${esc(id)}"><i class="ph-bold ph-list-plus"></i> ${(()=>{const n=S.lists.filter(l=>l.books.includes(id)).length;return n?`بـ${ar(n)} قائمة`:'أضف لقائمة'})()}</button></div>
- ${(()=>{const d=S.dl[id],txt=b.kind==='wiki'||(b.kind==='gut'&&b.txt),canPdf=(b.kind==='gb'&&b.pdf)||b.kind==='ia'||b.kind==='aco'||(b.kind==='link'&&/pdf/i.test((b.ltype||'')+(b.link||'')));if(!txt&&!canPdf)return b.kind==='libiq'?'<p class="mut" style="font-size:13px;margin:12px 0 0">التحميل غير متاح لكتب هذا المصدر، تُقرأ بقارئه الرسمي.</p>':'';
+ ${(()=>{const d=S.dl[id],txt=b.kind==='wiki'||b.kind==='hw'||(b.kind==='gut'&&b.txt),canPdf=(b.kind==='gb'&&b.pdf)||b.kind==='ia'||b.kind==='aco'||(b.kind==='link'&&/pdf/i.test((b.ltype||'')+(b.link||'')));if(!txt&&!canPdf)return b.kind==='libiq'?'<p class="mut" style="font-size:13px;margin:12px 0 0">التحميل غير متاح لكتب هذا المصدر، تُقرأ بقارئه الرسمي.</p>':'';
   return `<div class="dlrow">${busy[id]?`<span class="mut" style="flex:1"><span style="display:flex;justify-content:space-between"><span id="dlt-${cssId(id)}">${esc((dlProg[id]||{}).label||'جارٍ التحميل…')}</span><b>${ar(Math.round((dlProg[id]||{}).pct||0))}٪</b></span><div class="prog"><b id="dlp-${cssId(id)}" style="width:${(dlProg[id]||{}).pct||3}%"></b></div></span>`:
   d?`${d.kind==='pages'?`<button class="btn" data-pgo="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ بدون نت</button><button class="btn alt" data-${d.pdf?'pdfs':'pgpdf'}="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> حفظ PDF</button>`:''}${d.kind==='text'?`<span class="tag" style="align-self:center"><i class="ph-fill ph-check-circle"></i> محفوظ بدون نت</span>`:''}${(d.kind==='pdf'||d.pdf)&&d.kind!=='pages'?`<button class="btn" data-pdfo="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> فتح PDF</button><button class="btn alt" data-pdfs="${esc(id)}"><i class="ph-bold ph-share-network"></i> حفظ/مشاركة</button>`:''}${txt?`<button class="btn alt" data-pdfx="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> ${d.pdf?'تحديث PDF':'إنشاء PDF بملاحظاتي'}</button>`:''}<button class="btn alt" data-dlx="${esc(id)}" aria-label="حذف التحميل"><i class="ph-bold ph-trash"></i></button>`:
   `<button class="btn alt" data-dl="${esc(id)}"><i class="ph-bold ph-download-simple"></i> ${txt||b.kind==='ia'?'تحميل بدون نت':'تحميل PDF'}</button>${txt?`<button class="btn alt" data-pdfx="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> PDF</button>`:''}`}</div>`})()}
@@ -2390,6 +2420,7 @@ const fmtSize=n=>n>1048576?ar((n/1048576).toFixed(1))+' م.ب':ar(Math.max(1,Mat
 
 /* ---------- تجميع نص الكتاب كاملاً (من الكاش أو الشبكة) ---------- */
 async function bookParts(b,onp){
+ if(b.kind==='hw')return [{t:b.t,blocks:await hwBook(b)}];
  if(b.kind==='gut'){let txt=await IDB.get('g:'+b.ref).catch(()=>null);if(!txt){const g=await getVia(b.txt,30000);txt=await g.r.text();IDB.set('g:'+b.ref,txt).catch(()=>{})}return [{t:b.t,blocks:gutText(txt)}]}
  const root=await wikiParse(b.key);const len=root.blocks.reduce((s,x)=>s+x.t.length,0);
  if(!(root.parts.length&&len<1500))return [{t:b.t,blocks:root.blocks}];
@@ -2429,7 +2460,7 @@ async function downloadBook(id){
  if(document.querySelector('#sheet.on'))openBook(id,1);pr(1,'جارٍ التحضير…');
  const fileProg=(got,tot)=>pr(tot?Math.min(99,got/tot*100):Math.min(95,got/1048576*4),tot?`${fmtSize(got)} من ${fmtSize(tot)}`:fmtSize(got));
  try{
-  if(b.kind==='wiki'||(b.kind==='gut'&&b.txt)){const parts=await bookParts(b,(i,n)=>pr(i/n*100,`الجزء ${ar(i+1)} من ${ar(n)}`));S.dl[id]={kind:'text',at:Date.now(),parts:parts.length,size:JSON.stringify(parts).length};toast('حُفظ الكتاب للقراءة بدون إنترنت ✓')}
+  if(b.kind==='wiki'||b.kind==='hw'||(b.kind==='gut'&&b.txt)){const parts=await bookParts(b,(i,n)=>pr(i/n*100,`الجزء ${ar(i+1)} من ${ar(n)}`));S.dl[id]={kind:'text',at:Date.now(),parts:parts.length,size:JSON.stringify(parts).length};toast('حُفظ الكتاب للقراءة بدون إنترنت ✓')}
   else if(b.kind==='ia'&&await (async()=>{pr(3,'قراءة معلومات الكتاب…');const m=await(await getVia(`https://archive.org/metadata/${enc(b.ref)}`,20000)).r.json();b._meta=m;const n=Math.min(1200,+((m.metadata||{}).imagecount)||0);if(n<2)return false;
     /* صور الصفحات الأصلية: الكتابة تطلع مثل الكتاب الحقيقي بالضبط */
     const url=i=>`https://archive.org/download/${enc(b.ref)}/page/n${i}_w800.jpg`;let direct=true;
@@ -2909,6 +2940,10 @@ async function openReader(id,jump){
    if(root.parts.length>=2&&txtLen<1500){R.parts=root.parts;e.parts=root.parts.length}else{R.parts=[{t:b.t,ref:b.key}];R.root=root;e.parts=1}
    if(e.parts===1&&txtLen<1300){markEmpty(id);return}
    await loadPart(e.part||0,e.p||1);
+  }else if(b.kind==='hw'){
+   const blocks=await hwBook(b);$('#rtitle').textContent=b.t;R.parts=[{t:b.t}];e.parts=1;R.pages=paginate(blocks);e.pages=R.pages.length;
+   const pos=new Map();R.pages.forEach((pg,i)=>pg.forEach(x=>pos.set(x,i+1)));const hs=blocks.filter(x=>x.k==='h');if(hs.length>1)R.toc=hs.map(x=>({title:x.t,page:pos.get(x)})).filter(x=>x.page);
+   e.p=Math.max(1,Math.min(e.p||1,e.pages));save();drawPage(0);
   }else if(b.kind==='gut'){
    let txt=await IDB.get('g:'+b.ref).catch(()=>null);if(!txt){const g=await getVia(b.txt,20000);txt=await g.r.text();IDB.set('g:'+b.ref,txt).catch(()=>{})}const blocks=gutText(txt);
    R.parts=[{t:b.t}];e.parts=1;R.pages=paginate(blocks);e.pages=R.pages.length;e.p=Math.min(e.p||1,e.pages);save();drawPage(0);
@@ -3189,9 +3224,10 @@ document.addEventListener('click',async ev=>{
  if(a==='rmcancel'){rmCb=null;$('#rmodal').classList.remove('on');$('#rmta').style.display='';$('[data-act=rmsave]').style.display='';const qb=$('#qtaf');if(qb)qb.remove();return}
  if(a==='fs'){const rd=$('#reader');const on=!rd.classList.contains('imm');try{if(!on&&document.fullscreenElement)document.exitFullscreen();else if(on&&rd.requestFullscreen)rd.requestFullscreen().catch(()=>{})}catch(e){}rd.classList.toggle('imm',on);immIdle();document.querySelectorAll('.pnl').forEach(x=>x.classList.remove('on'));closeAnn();return}
  if(a==='rdl'){if(R)downloadBook(R.id);$('#rsetp').classList.remove('on');return}
- if(a==='rpdf'){if(R){if(R.b.kind==='wiki'||R.b.kind==='gut')exportPDF(R.id);else downloadBook(R.id)}$('#rsetp').classList.remove('on');return}
+ if(a==='rpdf'){if(R){if(R.b.kind==='wiki'||R.b.kind==='gut'||R.b.kind==='hw')exportPDF(R.id);else downloadBook(R.id)}$('#rsetp').classList.remove('on');return}
  if(a==='close'){closeSheet()}
  else if(a==='more'){loadMore()}
+ else if(a==='weak'){showWeak=true;resFKey='';const v=$('#view'),y=v.scrollTop;drawResultsNow();v.scrollTop=y}
  else if(a==='clrsec'){curTitle='';curSec=null;curJobs=null;results=[];rstat={};render()}
  else if(a==='secback'){curTitle='';curSec=null;curJobs=null;results=[];rstat={};const to=secFrom||'home',y=secScroll;secFrom=null;tab=to;render();requestAnimationFrame(()=>{$('#view').scrollTop=y})}
  else if(a==='ftog'){fOpen=!fOpen;const fp=$('.fpanel');if(fp)fp.classList.toggle('on',fOpen);const fb=$('.fbtn');if(fb)fb.classList.toggle('on',fOpen)}

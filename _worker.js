@@ -233,6 +233,20 @@ async function sistaniApi(url) {
   } catch (e) { return err('fetch failed', 502); }
 }
 
+
+/* دار الإسلام (IslamHouse): أكثر من ٥٠٠٠ كتاب عربي مجاني للتوزيع، فهرس مضغوط على دفعات ومخزّن بالحافة */
+async function ihApi(url) {
+  const p = Math.max(1, Math.min(60, +url.searchParams.get('p') || 1));
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+  try {
+    const r = await fetch(`https://api3.islamhouse.com/v3/paV29H2gm56kvLPy/main/books/ar/ar/${p}/200/json`, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', accept: 'application/json' }, cf: { cacheTtl: 259200, cacheEverything: true } });
+    if (!r.ok) return err('ih ' + r.status, 502);
+    const j = await r.json();
+    const b = (j.data || []).map(x => { const at = (x.attachments || []).find(a => /pdf/i.test(a.extension_type || a.url || '')) || (x.attachments || [])[0] || {}; return { id: x.id, t: String(x.title || '').trim(), a: (x.prepared_by || []).filter(y => /author|مؤلف/i.test(y.kind || y.type || 'author')).map(y => y.title).filter(Boolean).slice(0, 2).join('، ') || (x.prepared_by || []).map(y => y.title).slice(0, 1).join(''), d: String(x.description || '').replace(/\s+/g, ' ').slice(0, 160), u: at.url || '', z: at.size || '', y: x.add_date ? new Date(x.add_date * 1000).getFullYear() : '' } }).filter(x => x.t && x.u);
+    const L = j.links || {};
+    return J({ ok: true, p, pages: +(L.pages_number || L.last_page || 0) || 0, total: +(L.total_items || L.total || 0) || 0, b }, 259200);
+  } catch (e) { return err('ih failed', 502); }
+}
 /* مؤسسة هنداوي (صفحات): كتب عربية مجانية — روايات عربية وعالمية مترجمة. تُجلب عند الطلب */
 const HW = 'https://www.safahat.org';
 const hwHdr = { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', 'accept-language': 'ar' };
@@ -387,6 +401,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/amthal') return amthalApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/sistani') return sistaniApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/ih') return ihApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {
       const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9_]/gi, '');

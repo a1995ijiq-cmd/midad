@@ -1382,6 +1382,7 @@ mark.mff.cur{background:var(--gold);color:#1a1000;box-shadow:0 0 0 2px color-mix
 .augo{display:inline-flex;align-items:center;gap:5px;margin-top:2px;font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:99px;background:var(--soft);color:var(--plum)}.augo i{font-size:12px}
 .augrid.cur+.rhead{margin-top:26px}
 #view{overflow-x:hidden}.row>div{min-width:0}.row h4,.row .mut{overflow-wrap:anywhere;word-break:break-word}.row h4{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#view .row{content-visibility:auto;contain-intrinsic-size:auto 112px}
+.comicv{position:absolute;inset:0;overflow-y:auto;background:#111;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.cmhd{padding:calc(70px + env(safe-area-inset-top)) 16px 12px;color:#fff;text-align:center;display:flex;flex-direction:column;gap:4px}.cmhd b{font:700 18px/1.5 eKalem,Amiri,serif}.cmhd small{color:#999;font-size:11px}.cmpgs img{display:block;width:100%;max-width:900px;margin:0 auto 6px;background:#222;min-height:200px}.cmend{color:#888;text-align:center;padding:24px 0 calc(40px + env(safe-area-inset-bottom));font-size:13px}
 </style>
 <link rel="stylesheet" href="fonts/ph.css">
 </head>
@@ -1481,6 +1482,7 @@ const BUILTIN={
  tr:{n:'تراث (المكتبة الشاملة)',u:'turath.io',type:'Turath API',c:'#5a3a1a',lic:'كتب التراث الإسلامي والعربي المنشورة مجاناً',hosts:['turath.io','shamela.ws']},
  aco:{n:'المجموعات العربية ACO',u:'aco.dlib.nyu.edu',type:'ACO (NYU)',c:'#57068c',lic:'كتب عربية ملكية عامة من جامعات نيويورك والقاهرة والأمريكية ببيروت',hosts:['dlib.nyu.edu']},
  hw:{n:'مؤسسة هنداوي',u:'hindawi.org',type:'Hindawi',c:'#b4442b',lic:'كتب عربية مجانية (روايات عربية وعالمية مترجمة) تتيحها مؤسسة هنداوي للقراءة',hosts:['hindawi.org','safahat.org']},
+ pc:{n:'Pepper&Carrot (مانجا مفتوحة)',u:'peppercarrot.com',type:'Webcomic CC-BY',c:'#d4702a',lic:'قصة مصوّرة بأسلوب الأنمي بترخيص مفتوح (Creative Commons) مترجمة للعربية',hosts:['peppercarrot.com']},
  lv:{n:'LibriVox كتب صوتية',u:'librivox.org',type:'LibriVox API',c:'#6b4fa0',lic:'تسجيلات صوتية ملكية عامة',hosts:['librivox.org']}};
 const BLOCK=['welib','annas-archive','annas-','libgen','library.lol','z-lib','zlib','1lib','pdfdrive','sci-hub','b-ok','singlelogin'];
 const SUGG=[['https://standardebooks.org/feeds/opds','Standard Ebooks (OPDS)'],['https://m.gutenberg.org/ebooks.opds/','Gutenberg OPDS'],['https://bookserver.archive.org/catalog/','أرشيف الإنترنت OPDS']];
@@ -1563,6 +1565,11 @@ async function lqBlock(){const c=await lqLoad();if(c.end)return [];const ids=[];
  const j=await getJSON('/api/libiq?ids='+ids.join(','),25000);c.cur+=40;
  (j.books||[]).forEach(x=>{c.b[x.id]={id:x.id,t:x.t,a:x.a,cover:x.cover,year:x.year,subj:(x.subj||'').slice(0,60),pub:(x.pub||'').slice(0,50)}});
  c.dead=(j.books||[]).length?0:c.dead+1;if(c.dead>=3)c.end=true;lqSave();return j.books||[]}
+/* Pepper&Carrot: مانجا/قصة مصوّرة بأسلوب الأنمي بترخيص مفتوح، الحلقات المترجمة للعربية، تُقرأ صوراً داخل مداد */
+const PC_EP=[['ep01_Potion-of-Flight','جرعة الطيران'],['ep02_Rainbow-potions','جرعات قوس قزح'],['ep03_The-secret-ingredients','المكونات السرية'],['ep04_Stroke-of-genius','ضربة عبقرية'],['ep05_Special-holiday-episode','حلقة العطلة الخاصة'],['ep06_The-Potion-Contest','مسابقة الجرعات'],['ep07_The-Wish','الأمنية'],['ep08_Pepper-s-Birthday-Party','حفلة عيد ميلاد بيبر']];
+const pcImg=(slug,n,p)=>`https://www.peppercarrot.com/0_sources/${slug}/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E${String(n).padStart(2,'0')}P${String(p).padStart(2,'0')}.jpg`;
+A.pc={async search(q,o){if((o.page||1)>1){const l=[];l.more=false;return l}const l=PC_EP.map(([slug,t],i)=>mkB({src:'pc',key:slug,t:`بيبر وكاروت ${ar(i+1)}: ${t}`,a:'ديفيد ريفوي',lang:'ar',kind:'comic',ref:slug,n:i+1,cover:pcImg(slug,i+1,1),d:'قصة مصوّرة بأسلوب الأنمي عن الساحرة الصغيرة بيبر وقطّها كاروت · ترخيص مفتوح CC-BY'}));
+ const out=q?l.filter(b=>AN(b.t+' '+b.a+' مانجا انمي قصص مصوره كوميك بيبر كاروت').includes(AN(q).split(' ')[0])):l;out.more=false;return out}};
 A.libiq={async search(q,o){const pg=o.page||1,c=await lqLoad();
  if(!q){while(c.cur<pg*40&&!c.end)await lqBlock();const l=Object.values(c.b).filter(x=>x.id>(pg-1)*40&&x.id<=pg*40).map(lqBook);l.more=!c.end;return l}
  const nq=norm(q),hit=x=>norm(x.t+' '+x.a+' '+x.subj).includes(nq);let out=[];
@@ -1580,7 +1587,7 @@ if(!S.empty)S.empty={};if(!S.fontMig3){if(!S.fontMig2||S.set.font==='Amiri')S.se
 if(!S.src.some(s=>s.id==='libiq'))S.src.splice(0,0,{id:'libiq',on:true,sync:0});
 Object.values(S.books||{}).forEach(b=>{if(b&&b.t&&b.t.indexOf('_')>=0)b.t=b.t.replace(/_+/g,' ').replace(/\s+/g,' ').trim()});
 if(S.src.some(x=>x.id==='ih')){S.src=S.src.filter(x=>x.id!=='ih');try{IDB.del('ih:v1').catch(()=>{})}catch(e){}}
-['gb','sw','lv','tr','aco','hw'].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:!(BUILTIN[k]&&BUILTIN[k].off),sync:0})});
+['gb','sw','lv','tr','aco','hw','pc'].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:!(BUILTIN[k]&&BUILTIN[k].off),sync:0})});
 const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('midad4',JSON.stringify(S))}catch(e){try{S.cust={};localStorage.setItem('midad4',JSON.stringify(S))}catch(_){}}};
 let saveT=0;const save=()=>{if(!saveT)saveT=setTimeout(saveNow,600)};
 addEventListener('pagehide',()=>{if(saveT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)saveNow()});
@@ -1719,6 +1726,7 @@ const HWC=(cat)=>({src:'hw',q:'',o:{cat},tr:1}),HWQ=(q)=>({src:'hw',q,o:{},tr:1}
 const T=(q)=>({src:'tr',q,o:{},tr:1}),IA_A=(q)=>({src:'ia',q,o:{media:'audio',ts:true},tr:1});
 const SECTIONS=[
  {k:'iraq',g:'عام',t:'من العراق',ic:'tree-palm',c:'#1f6b4f',d:'المكتبة الرقمية العراقية، والمتنبي، والجاحظ، والرصافي، والزهاوي…',jobs:[L(''),W('الرصافي'),W('الزهاوي'),W('أبو نواس'),W('ديوان المتنبي'),W('الجاحظ'),I('العراق'),I('بغداد'),I('الموصل'),I('البصرة'),T('تاريخ بغداد'),GB('العراق',1),AC('بغداد'),AC('العراق'),AC('الموصل'),L('العراق'),I('النجف'),I('كربلاء'),I('الشعر العراقي'),T('تاريخ واسط')]},
+ {k:'comics',g:'عام',t:'مانجا وقصص مصوّرة',ic:'paint-brush-broad',c:'#c2410c',d:'قصص مصوّرة بأسلوب الأنمي وكتب مصوّرة بالعربي، بتراخيص مفتوحة',arOnly:1,jobs:[{src:'pc',q:'',o:{},tr:1},{src:'sw',q:'',o:{},tr:1},{src:'sw',q:'مغامرة',o:{},tr:1},{src:'sw',q:'خيال',o:{},tr:1},W('قصة مصورة')]},
  {k:'kids',g:'عام',t:'للأطفال',ic:'balloon',c:'#d0662a',d:'قصص مصوّرة عربية وإنجليزية، وحكايات للصغار',jobs:[HWC('children.stories'),SW('','Arabic'),SW('','English'),I('قصص الأطفال'),I('حكايات'),OS('children'),OS('fairy_tales'),OS('picture_books'),G('','children'),GB('قصص أطفال',1),SW('حيوانات','Arabic'),SW('مغامرة','Arabic'),SW('علوم','Arabic'),SW('أصدقاء','Arabic'),I('قصص مصورة للأطفال'),I('حكايات للأطفال'),I('قصص الأنبياء للأطفال'),I('كليلة ودمنة'),I('أناشيد الأطفال'),I('تعليم الحروف'),I('كتاب تلوين'),I('قصص قبل النوم'),W('حكاية'),OS('juvenile_fiction'),OS('fables'),OS('nursery_rhymes'),OS('picture_books_for_children'),G('','fairy tales'),G('','fables'),GB('حكايات',1),GB('subject:juvenile fiction'),AC('الأطفال'),AC('حكايات')]},
  {k:'audio',g:'عام',t:'كتب صوتية',ic:'headphones',c:'#6b4fa0',d:'استمع لروائع الأدب بأصوات القرّاء',jobs:[LV(''),IA_A('كتاب مسموع'),IA_A('كتب صوتية'),LV('poetry'),LV('history'),IA_A('أدعية'),IA_A('زيارة'),IA_A('محاضرات'),IA_A('قصص صوتية'),IA_A('دعاء كميل'),IA_A('زيارة عاشوراء'),IA_A('رواية مسموعة'),IA_A('قصص الأطفال')]},
  {k:'hindawi',g:'الأدب واللغة',t:'مكتبة هنداوي',ic:'books',c:'#b4442b',d:'أكثر من ٣٣٠٠ كتاب عربي مجاني ومرخّص: أدب حديث وكلاسيكي، فكر، تاريخ، علوم، وترجمات عالمية',arOnly:1,jobs:[HWC('all')]},
@@ -2316,7 +2324,7 @@ function sources(){
  return `<header class="phd"><h1><em><i class="ph-fill ph-plugs-connected"></i></em><span>المصادر</span></h1><p>مداد يبحث في كل المصادر المفعّلة بنفس الوقت. أضف مكتبة رقمية برابطها، وإذا كانت تسمح بالاتصال المباشر تُجلب كتبها فوراً.</p></header>
  <button class="addsrc" data-act="addsrc"><i><i class="ph-bold ph-plus"></i></i><span><b>إضافة مصدر جديد</b><br><span class="mut">رابط OPDS أو JSON أو API</span></span></button>
  <h2>المصادر <small>${ar(enabled().length)} نشط</small></h2>
- ${S.src.map(x=>{const s=srcMeta(x);const n=s.id==='libiq'?ar(Object.keys(LQ().b).length):BUILTIN[s.id]?'∞':ar((S.cust[s.id]||[]).length);const wait=s.custom&&(s.wait||!(S.cust[s.id]||[]).length);return `<div class="src"><header><em style="background:${s.c}"><i class="ph-duotone ph-${{hw:'book-open-text',aco:'bank',wiki:'scroll',ia:'archive',ol:'book-bookmark',gut:'books',libiq:'tree-palm',gb:'google-logo',sw:'balloon',lv:'headphones',tr:'book-bookmark'}[s.id]||'link'}"></i></em><div style="flex:1"><h4>${esc(s.n)}</h4><div class="u">${esc(s.u)}</div></div><button class="sw ${s.on?'on':''}" data-tog="${s.id}" role="switch" aria-checked="${s.on}" aria-label="تفعيل ${esc(s.n)}"></button></header>
+ ${S.src.map(x=>{const s=srcMeta(x);const n=s.id==='libiq'?ar(Object.keys(LQ().b).length):BUILTIN[s.id]?'∞':ar((S.cust[s.id]||[]).length);const wait=s.custom&&(s.wait||!(S.cust[s.id]||[]).length);return `<div class="src"><header><em style="background:${s.c}"><i class="ph-duotone ph-${{pc:'paint-brush-broad',hw:'book-open-text',aco:'bank',wiki:'scroll',ia:'archive',ol:'book-bookmark',gut:'books',libiq:'tree-palm',gb:'google-logo',sw:'balloon',lv:'headphones',tr:'book-bookmark'}[s.id]||'link'}"></i></em><div style="flex:1"><h4>${esc(s.n)}</h4><div class="u">${esc(s.u)}</div></div><button class="sw ${s.on?'on':''}" data-tog="${s.id}" role="switch" aria-checked="${s.on}" aria-label="تفعيل ${esc(s.n)}"></button></header>
  <footer><span class="live ${!s.on?'off':wait?'wait':''}" id="lv-${s.id}">${!s.on?'متوقف':wait?(s.wait?'غير متصل':'بلا فهرس'):'متصل'}</span><span>·</span><span>${s.id==='libiq'?n+' كتاب محفوظ':BUILTIN[s.id]?'بحث مباشر':n+' كتاب'}</span><span>·</span><span class="tag" style="margin:0">${esc(s.type)}</span><span class="sp"></span><span id="sy-${s.id}">${BUILTIN[s.id]&&!s.sync?'':ago(s.sync)}</span>
  <button data-sync="${s.id}"><i class="ph-bold ph-arrows-clockwise"></i> فحص</button>${s.custom?`<button data-del="${s.id}" style="color:var(--bad)">حذف</button>`:''}</footer>${wait?`<p class="hint">${s.wait?'تعذّر الوصول للمصدر. اضغط «فحص» للمحاولة مرة ثانية.':'الموقع اشتغل بس ما بيه فهرس كتب يقرأه التطبيق (OPDS أو JSON). جرّب رابط الفهرس بدل الصفحة الرئيسية.'}</p>`:''}</div>`}).join('')}`;
 }
@@ -3054,7 +3062,7 @@ async function openReader(id,jump){
  $('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
  applyR();rd.classList.add('on');rStart=Date.now();
  if(b.kind==='audio'){openAudio(b);return}
- if(b.kind==='ia'||b.kind==='libiq'||b.kind==='gb'||b.kind==='sw'||b.kind==='aco'||b.kind==='scribd'||b.kind==='link'||(b.kind==='gut'&&!b.txt)){openFrame(b);return}
+ if(b.kind==='ia'||b.kind==='comic'||b.kind==='libiq'||b.kind==='gb'||b.kind==='sw'||b.kind==='aco'||b.kind==='scribd'||b.kind==='link'||(b.kind==='gut'&&!b.txt)){openFrame(b);return}
  $('#page').innerHTML=`<div class="pw skl">${'<i></i>'.repeat(14)}</div>`;
  try{
   if(b.kind==='tr'){
@@ -3095,6 +3103,11 @@ async function loadPart(i,p){
  if(R.parts.length>1&&i+1<R.parts.length)wikiParse(R.parts[i+1].ref).catch(()=>{});
 }
 function openFrame(b){
+ if(b.kind==='comic'){$('#reader').classList.add('fr');const e=S.lib[b.id];if(e){e.pages=0;save()}
+  const slug=b.ref,n=b.n||(PC_EP.findIndex(x=>x[0]===slug)+1);let p=1;const fr=$('#frame');
+  fr.innerHTML=`<div class="comicv" dir="ltr"><div class="cmhd"><b>${esc(b.t)}</b><small>Pepper&amp;Carrot · David Revoy · CC-BY 4.0</small></div><div class="cmpgs"></div><div class="cmend">نهاية الحلقة</div></div>`;
+  const box=fr.querySelector('.cmpgs');const add=()=>{const im=new Image();im.decoding='async';im.alt='';im.src=pcImg(slug,n,p);const k=p;im.onload=()=>{if(k===p-1&&k<30)add()};im.onerror=()=>{im.remove();if(k===1)box.innerHTML='<div class="lstate" style="color:#999"><b>تعذّر تحميل الصفحات</b><span>تأكد من الإنترنت</span></div>'};box.appendChild(im);p++};add();
+  return}
  if(b.kind==='aco'||(b.kind==='ia'&&b.media!=='audio'&&!b.noscan)){openScan(b);return}
  if(b.kind==='scribd'){/* Scribd يضع تحقّقاً من المتصفح يمنع عرضه داخل التطبيقات على آيفون: يُفتح في موقعه */
   const rd=$('#reader');rd.classList.add('fr');const paid=/book|audiobook/.test(b.stype||'');

@@ -99,7 +99,7 @@ h2 button,h2 small{font:500 13px "eKalem","IBM Plex Sans Arabic";color:var(--plu
 .chip{flex:none;min-height:38px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px;white-space:nowrap}
 .chip.on{background:var(--plumbg);color:#f5eefb;border-color:transparent}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px;margin-top:14px}
-.row{display:grid;grid-template-columns:62px 1fr auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);text-align:start;width:100%}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);text-align:start;width:100%}
 .row .cv{font-size:9px;padding:8%}
 .row h4{margin:0;font-size:15px}
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--plum);margin-top:4px}
@@ -1381,6 +1381,7 @@ mark.mff.cur{background:var(--gold);color:#1a1000;box-shadow:0 0 0 2px color-mix
 .auc.cur::before{height:50px}.auc.cur .auav{width:58px;height:58px;font-size:21px;margin-top:6px}.auc.cur small{background:none;color:var(--mute);padding:0;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.2em}
 .augo{display:inline-flex;align-items:center;gap:5px;margin-top:2px;font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:99px;background:var(--soft);color:var(--plum)}.augo i{font-size:12px}
 .augrid.cur+.rhead{margin-top:26px}
+#view{overflow-x:hidden}.row>div{min-width:0}.row h4,.row .mut{overflow-wrap:anywhere;word-break:break-word}.row h4{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#view .row{content-visibility:auto;contain-intrinsic-size:auto 112px}
 </style>
 <link rel="stylesheet" href="fonts/ph.css">
 </head>
@@ -1485,7 +1486,7 @@ const BLOCK=['welib','annas-archive','annas-','libgen','library.lol','z-lib','zl
 const SUGG=[['https://standardebooks.org/feeds/opds','Standard Ebooks (OPDS)'],['https://m.gutenberg.org/ebooks.opds/','Gutenberg OPDS'],['https://bookserver.archive.org/catalog/','أرشيف الإنترنت OPDS']];
 
 const MEM={};
-const mkB=o=>{o.id=o.src+':'+o.key;if(!o.lang)o.lang=isAr(o.t)?'ar':'en';o.c=pal(o.t);MEM[o.id]=o;return o};
+const mkB=o=>{o.id=o.src+':'+o.key;if(o.t&&o.t.indexOf('_')>=0)o.t=o.t.replace(/_+/g,' ').replace(/\s+/g,' ').trim();if(!o.lang)o.lang=isAr(o.t)?'ar':'en';o.c=pal(o.t);MEM[o.id]=o;return o};
 const getB=id=>MEM[id]||S.books[id];
 const A={
  wiki:{async search(q,o){const pg=o.page||1;
@@ -1577,6 +1578,7 @@ const seed=()=>({lib:{},books:{},hl:[],recent:[],cust:{},stat:{pages:0},
 let S;try{S=JSON.parse(localStorage.getItem('midad4'))||seed()}catch(e){S=seed()}
 if(!S.empty)S.empty={};if(!S.fontMig3){if(!S.fontMig2||S.set.font==='Amiri')S.set.font='eKalem';S.fontMig=S.fontMig2=S.fontMig3=1}if(!S.fav)S.fav={};if(!S.lists)S.lists=[];if(!S.hist)S.hist=[];if(!S.secHit)S.secHit={};
 if(!S.src.some(s=>s.id==='libiq'))S.src.splice(0,0,{id:'libiq',on:true,sync:0});
+Object.values(S.books||{}).forEach(b=>{if(b&&b.t&&b.t.indexOf('_')>=0)b.t=b.t.replace(/_+/g,' ').replace(/\s+/g,' ').trim()});
 if(S.src.some(x=>x.id==='ih')){S.src=S.src.filter(x=>x.id!=='ih');try{IDB.del('ih:v1').catch(()=>{})}catch(e){}}
 ['gb','sw','lv','tr','aco','hw'].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:!(BUILTIN[k]&&BUILTIN[k].off),sync:0})});
 const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('midad4',JSON.stringify(S))}catch(e){try{S.cust={};localStorage.setItem('midad4',JSON.stringify(S))}catch(_){}}};
@@ -2299,7 +2301,7 @@ function library(){
  else if(libTab==='lists')body=`<button class="addsrc" data-lnew="-" style="margin-top:0"><i><i class="ph-bold ph-plus"></i></i><span><b>قائمة قراءة جديدة</b><br><span class="mut">رتّب كتبك بقوائم تسمّيها بنفسك</span></span></button>`+(S.lists.length?S.lists.map(L=>{const bs=L.books.filter(x=>S.books[x]);const open=libList===L.id;return `<div class="lcard${open?' open':''}"><button class="lhead" data-lopen="${L.id}"><span class="lcov">${bs.slice(0,3).map(x=>cover(S.books[x])).join('')||'<i class="ph-duotone ph-list-bullets"></i>'}</span><span><b>${esc(L.n)}</b><small class="mut">${ar(bs.length)} كتاب · ${ago(L.at)}</small></span><i class="ph-bold ph-caret-down"></i></button>${open?`<div class="lbody">${bs.map(x=>`<div class="lbk">${brow(x)}<button class="ib" data-lrm="${L.id}|${esc(x)}" aria-label="إزالة"><i class="ph-bold ph-x"></i></button></div>`).join('')||'<p class="mut">القائمة فارغة. افتح أي كتاب واضغط «أضف لقائمة».</p>'}<div class="lacts"><button class="chip" data-lren="${L.id}"><i class="ph-bold ph-pencil-simple"></i> إعادة تسمية</button><button class="chip" data-ldel="${L.id}" style="color:var(--bad)"><i class="ph-bold ph-trash"></i> حذف</button></div></div>`:''}</div>`}).join(''):'');
  else if(libTab==='hist')body=histList.length?histList.slice(0,80).map(h=>brow(h.id,`<div class="mut" style="font-size:12px"><i class="ph-duotone ph-clock-counter-clockwise"></i> ${ago(h.at)}</div>`)).join('')+`<button class="chip" data-hclr="1" style="margin:14px auto;display:flex"><i class="ph-bold ph-trash"></i> مسح السجل</button>`:`<div class="empty"><i class="ph-duotone ph-clock-counter-clockwise"></i><b>السجل فارغ</b>الكتب اللي تفتحها تظهر هنا</div>`;
  else if(libTab==='hl')body=annList.length?annList.map(({id,k,a})=>{const b=S.books[id];const [pt,pp]=k.split(':');return `<button class="row" style="grid-template-columns:1fr" data-annj="${esc(id)}|${pt}|${pp}"><div><p style="margin:0;font:16px/1.8 eKalem,Amiri;border-radius:8px;padding:6px 10px;background:${a.c?`color-mix(in srgb,${CL[a.c]} 45%,transparent)`:'var(--soft)'}">${esc(a.s||'')}</p>${a.note?`<p style="margin:6px 0 0;font-size:14px"><i class="ph-fill ph-note" style="color:var(--gold)"></i> ${esc(a.note)}</p>`:''}${a.add?`<p style="margin:6px 0 0;font-size:14px;color:var(--plum)">✎ ${esc(a.add.slice(0,160))}</p>`:''}<div class="mut" style="margin-top:6px">${esc(b.t)} · صفحة ${ar(pp)}${a.text!=null?' · نص معدّل':''}</div></div></button>`}).join(''):`<div class="empty"><i class="ph-duotone ph-note-pencil"></i><b>لا توجد ملاحظات</b>افتح كتاباً واضغط زر القلم، وبعدها اضغط على أي فقرة لتظليلها أو كتابة ملاحظة أو تعديلها</div>`;
- else if(libTab==='dl')body=dlList.length?dlList.map(([id,d])=>{const b=S.books[id];const hasPdf=d.kind==='pdf'||d.pdf;return `<div class="row" style="grid-template-columns:62px 1fr">${cover(b)}<div><h4>${esc(b.t)}</h4><div class="mut">${d.kind==='pages'?`${ar(d.n)} صفحة أصلية · ${fmtSize(d.size||0)}`:d.kind==='pdf'?'PDF من المصدر · '+fmtSize(d.size||0):'نص كامل بدون نت'+(d.pdf?' · PDF '+fmtSize(d.pdfSize||0):'')}</div>
+ else if(libTab==='dl')body=dlList.length?dlList.map(([id,d])=>{const b=S.books[id];const hasPdf=d.kind==='pdf'||d.pdf;return `<div class="row" style="grid-template-columns:62px minmax(0,1fr)">${cover(b)}<div><h4>${esc(b.t)}</h4><div class="mut">${d.kind==='pages'?`${ar(d.n)} صفحة أصلية · ${fmtSize(d.size||0)}`:d.kind==='pdf'?'PDF من المصدر · '+fmtSize(d.size||0):'نص كامل بدون نت'+(d.pdf?' · PDF '+fmtSize(d.pdfSize||0):'')}</div>
   <div class="dlrow">${d.kind==='pages'?`<button class="btn" data-pgo="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ</button><button class="btn alt" data-${d.pdf?'pdfs':'pgpdf'}="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> حفظ PDF</button>`:''}${d.kind==='text'?`<button class="btn" data-read="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ</button>`:''}${hasPdf&&d.kind!=='pages'?`<button class="btn ${d.kind==='text'?'alt':''}" data-pdfo="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> فتح PDF</button><button class="btn alt" data-pdfs="${esc(id)}"><i class="ph-bold ph-share-network"></i> حفظ/مشاركة</button>`:''}<button class="btn alt" data-dlx="${esc(id)}" aria-label="حذف"><i class="ph-bold ph-trash"></i></button></div></div></div>`}).join(''):`<div class="empty"><i class="ph-duotone ph-download-simple"></i><b>لا توجد تحميلات</b>من صفحة أي كتاب اضغط «تحميل» حتى تقرأه بدون إنترنت أو تحفظه PDF</div>`;
  else{const list=ents.filter(([,e])=>(libTab==='want'?(e.want||e.s==='want'):e.s===libTab)).sort((a,b)=>(b[1].last||0)-(a[1].last||0));
  body=list.length?list.map(([id,e])=>{const b=S.books[id];return `<button class="row" data-open="${esc(id)}">${cover(b)}<div><h4>${esc(b.t)}</h4><div class="mut">${esc(b.a)}</div>${sbadge(b)}

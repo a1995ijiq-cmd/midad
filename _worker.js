@@ -234,6 +234,26 @@ async function sistaniApi(url) {
 }
 
 
+
+/* منظمة الصحة العالمية (IRIS): أكثر من ١٦ ألف منشور عربي مفتوح (CC BY-NC-SA) في الصحة والطب والتغذية */
+async function whoApi(url) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 120), page = Math.max(1, Math.min(100, +url.searchParams.get('page') || 1));
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+  const H = { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', accept: 'application/json' };
+  try {
+    const su = `https://iris.who.int/server/api/discover/search/objects?query=${encodeURIComponent(q || '*')}&f.language=ar,equals&dsoType=ITEM&size=20&page=${page - 1}${q ? '' : '&sort=dc.date.issued,DESC'}`;
+    const r = await fetch(su, { headers: H, cf: { cacheTtl: 43200, cacheEverything: true } }); if (!r.ok) return err('who ' + r.status, 502);
+    const j = await r.json(); const sr = (j._embedded || {}).searchResult || {}; const objs = ((sr._embedded || {}).objects || []).map(o => (o._embedded || {}).indexableObject).filter(Boolean);
+    const mv = (m, k) => ((m[k] || [])[0] || {}).value || '';
+    const books = await Promise.all(objs.map(async o => {
+      const m = o.metadata || {}; let pdf = '', cover = '';
+      try { const br = await fetch(`https://iris.who.int/server/api/core/items/${o.uuid}/bundles?embed=bitstreams`, { headers: H, cf: { cacheTtl: 2592000, cacheEverything: true } }); if (br.ok) { const bj = await br.json(); for (const b of ((bj._embedded || {}).bundles || [])) { const bs = ((b._embedded || {}).bitstreams || {})._embedded?.bitstreams || []; if (b.name === 'ORIGINAL') { const f = bs.find(x => /\.pdf$/i.test(x.name || '')) || bs[0]; if (f) pdf = f._links.content.href } else if (b.name === 'THUMBNAIL' && bs[0]) cover = bs[0]._links.content.href } } } catch (e) {}
+      return { id: o.uuid, t: mv(m, 'dc.title'), a: mv(m, 'dc.contributor.author') || 'منظمة الصحة العالمية', y: mv(m, 'dc.date.issued').slice(0, 4), d: (mv(m, 'dc.description.abstract') || mv(m, 'dc.description')).replace(/\s+/g, ' ').slice(0, 240), h: o.handle || '', pdf, cover };
+    }));
+    const tot = (sr.page || {}).totalElements || 0;
+    return J({ ok: true, page, total: tot, more: page * 20 < tot, books: books.filter(b => b.t && b.pdf) }, q ? 43200 : 21600);
+  } catch (e) { return err('who failed', 502); }
+}
 /* مؤسسة هنداوي (صفحات): كتب عربية مجانية — روايات عربية وعالمية مترجمة. تُجلب عند الطلب */
 const HW = 'https://www.safahat.org';
 const hwHdr = { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', 'accept-language': 'ar' };
@@ -388,6 +408,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/amthal') return amthalApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/sistani') return sistaniApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {
       const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9_]/gi, '');

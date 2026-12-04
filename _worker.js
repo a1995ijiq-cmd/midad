@@ -248,7 +248,7 @@ async function whoApi(url) {
     const books = await Promise.all(objs.map(async o => {
       const m = o.metadata || {}; let pdf = '', cover = '';
       try { const br = await fetch(`https://iris.who.int/server/api/core/items/${o.uuid}/bundles?embed=bitstreams`, { headers: H, cf: { cacheTtl: 2592000, cacheEverything: true } }); if (br.ok) { const bj = await br.json(); for (const b of ((bj._embedded || {}).bundles || [])) { const bs = ((b._embedded || {}).bitstreams || {})._embedded?.bitstreams || []; if (b.name === 'ORIGINAL') { const f = bs.find(x => /\.pdf$/i.test(x.name || '')) || bs[0]; if (f) pdf = f._links.content.href } else if (b.name === 'THUMBNAIL' && bs[0]) cover = bs[0]._links.content.href } } } catch (e) {}
-      return { id: o.uuid, t: mv(m, 'dc.title'), a: mv(m, 'dc.contributor.author') || 'منظمة الصحة العالمية', y: mv(m, 'dc.date.issued').slice(0, 4), d: (mv(m, 'dc.description.abstract') || mv(m, 'dc.description')).replace(/\s+/g, ' ').slice(0, 240), h: o.handle || '', pdf, cover };
+      return { id: o.uuid, t: mv(m, 'dc.title'), a: (mv(m, 'dc.contributor.author') || 'منظمة الصحة العالمية').replace(/^World Health Organization\.?\s*Regional Office for the Eastern Mediterranean.*/i, 'منظمة الصحة العالمية · إقليم شرق المتوسط').replace(/^World Health Organization.*/i, 'منظمة الصحة العالمية'), y: mv(m, 'dc.date.issued').slice(0, 4), d: (mv(m, 'dc.description.abstract') || mv(m, 'dc.description')).replace(/\s+/g, ' ').slice(0, 240), h: o.handle || '', pdf, cover };
     }));
     const tot = (sr.page || {}).totalElements || 0;
     return J({ ok: true, page, total: tot, more: page * 20 < tot, books: books.filter(b => b.t && b.pdf) }, q ? 43200 : 21600);

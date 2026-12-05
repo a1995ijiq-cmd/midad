@@ -275,6 +275,10 @@ async function alfekerApi(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 100), sec = (url.searchParams.get('sec') || '').slice(0, 300), page = Math.max(1, Math.min(300, +url.searchParams.get('page') || 1)), id = url.searchParams.get('id');
   try {
     if (url.searchParams.get('dbg')) { const h = await afGet(url.searchParams.get('dbg'), 300); const i = h.search(/fk-hcard(?![-\w])/); return J({ len: h.length, skel: i < 0 ? '' : h.slice(Math.max(0, i - 200), i + 2500).replace(/>[^<]{3,}</g, '>T<').replace(/\s+/g, ' '), pages: [...new Set([...h.matchAll(/href=["']([^"']*\/page\/\d+\/[^"']*)["']/g)].map(m => m[1]))].slice(0, 5) }, 30) }
+    const dl = url.searchParams.get('dl');
+    if (dl) { if (!/^\d{1,7}$/.test(dl)) return err('bad dl', 400); let gid = '';
+      for (let i = 1; i >= 0 && !gid; i--) { try { const r = await fetch(`${AF}/?fk_dl=${dl}&i=${i}`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0' } }); const loc = r.headers.get('location') || ''; gid = (loc.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]{20,})/) || [])[1] || '' } catch (e) {} }
+      return J({ ok: !!gid, u: gid ? `https://drive.usercontent.google.com/download?id=${gid}&export=download&confirm=t` : '' }, gid ? 2592000 : 300) }
     if (id) {
       if (!/^\d{1,7}$/.test(id)) return err('bad id', 400);
       const h = await afGet(`/b/${id}/`, 604800);
@@ -283,10 +287,10 @@ async function alfekerApi(url) {
       const d = decEnt(((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/) || [])[1] || '')).slice(0, 300);
       return J({ ok: true, id, t, d, cover: `${AF}/uploads/pictures/b${id}.jpg`, dls }, 604800);
     }
-    const path = q ? `/page/${page}/?s=${encodeURIComponent(q)}`.replace('/page/1/', '/') : sec ? `/section/${sec.replace(/^\/+|\/+$/g, '')}/${page > 1 ? 'page/' + page + '/' : ''}` : `/books/${page > 1 ? 'page/' + page + '/' : ''}`;
+    const pg = page > 1 ? 'pg=' + page : ''; const path = q ? `/?s=${encodeURIComponent(q)}${pg ? '&' + pg : ''}` : sec ? `/section/${sec.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/${pg ? '?' + pg : ''}` : `/books/${pg ? '?' + pg : ''}`;
     const h = await afGet(path, q ? 21600 : 43200);
     const books = afList(h);
-    return J({ ok: true, page, more: books.length >= 8 && new RegExp(`/page/${page + 1}/`).test(h), books }, q ? 21600 : 43200);
+    return J({ ok: true, page, more: books.length >= 8 && new RegExp(`[?&](?:amp;|#038;)?pg=${page + 1}\\b`).test(h), books }, q ? 21600 : 43200);
   } catch (e) { return err('alfeker failed', 502); }
 }
 /* مؤسسة هنداوي (صفحات): كتب عربية مجانية — روايات عربية وعالمية مترجمة. تُجلب عند الطلب */

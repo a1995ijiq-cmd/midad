@@ -40,7 +40,8 @@ async function onRequestGet({ request }) {
   if (!RAW && /pdf|epub|octet-stream|^image\//i.test(ct)) {
     if (!r.ok) return err('upstream ' + r.status, 502);
     if (r.status !== 206 && +(r.headers.get('content-length') || 0) > 60 * 1024 * 1024) return err('too large', 413);
-    const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, x-final-url' };
+    const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
+    if (/bytes/i.test(r.headers.get('accept-ranges') || '') || r.status === 206) h['accept-ranges'] = 'bytes';
     if (r.headers.get('content-length')) h['content-length'] = r.headers.get('content-length');
     if (r.status === 206 && r.headers.get('content-range')) h['content-range'] = r.headers.get('content-range');
     return new Response(r.body, { status: r.status === 206 ? 206 : 200, headers: h });

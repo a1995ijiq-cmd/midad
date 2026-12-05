@@ -2605,6 +2605,7 @@ function showProg(id,pct,label){dlProg[id]={pct,label};const b=getB(id)||{};
  pill.innerHTML=`<i class="ph-bold ph-download-simple"></i><span><b>${esc(String(b.t||'').slice(0,28))}</b><small>${esc(label)}</small></span><em>${ar(Math.round(pct))}٪</em><i class="bar" style="width:${pct}%"></i>`;pill.classList.add('on')}
 function hideProg(id){delete dlProg[id];if(!Object.keys(dlProg).length){const p=$('#dlpill');if(p)p.classList.remove('on')}}
 async function downloadBook(id){
+ const b0=getB(id);if(b0&&b0.src==='af'&&!/drive\.usercontent/.test(b0.link||'')){try{const u=await afResolve(b0);const bb={...b0,link:u};MEM[id]=bb;S.books[id]=bb}catch(e){toast('تعذّر تحميل الكتاب');return}}
  const b=getB(id);if(!b||busy[id])return;remember(b);busy[id]=1;const pr=(p,l)=>showProg(id,p,l||'جارٍ التحميل…');
  if(document.querySelector('#sheet.on'))openBook(id,1);pr(1,'جارٍ التحضير…');
  const fileProg=(got,tot)=>pr(tot?Math.min(99,got/tot*100):Math.min(95,got/1048576*4),tot?`${fmtSize(got)} من ${fmtSize(tot)}`:fmtSize(got));
@@ -2694,8 +2695,8 @@ async function exportPDF(id){
 
 /* ---------- عارض PDF داخل التطبيق (pdf.js) ---------- */
 let pdfIO=null;
-async function openPDF(id,vk){
- const b=S.books[id]||getB(id);const vols=(S.dl[id]||{}).vols;if(vk==null&&S.lib[id]&&S.lib[id].pdfv!=null)vk=S.lib[id].pdfv;if(vk==null&&vols&&vols.length>1&&vols[0].l==='الغلاف')vk=1;vk=+vk||0;const blob=await IDB.get(vk?`pdf:${id}:${vk}`:'pdf:'+id).catch(()=>null);if(!blob){toast('ملف PDF غير موجود');return}
+async function openPDF(id,vk,src){
+ const b=S.books[id]||getB(id);const vols=(S.dl[id]||{}).vols;if(vk==null&&S.lib[id]&&S.lib[id].pdfv!=null)vk=S.lib[id].pdfv;if(vk==null&&vols&&vols.length>1&&vols[0].l==='الغلاف')vk=1;vk=+vk||0;const blob=src?null:await IDB.get(vk?`pdf:${id}:${vk}`:'pdf:'+id).catch(()=>null);if(!blob&&!src){toast('ملف PDF غير موجود');return}
  closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
  $('#frame').innerHTML='<div class="pdfv" id="pdfv"><div class="lstate" style="color:#eee"><span class="spin">◌</span><b style="color:#fff">جارٍ فتح الملف…</b></div></div><div class="pdfbar" id="pdfbar"><span id="pdfpos"></span>'+(vols?`<select id="pdfvol" aria-label="اختر الجزء">${vols.map((v,k)=>`<option value="${k}" ${k===vk?'selected':''}>${esc(v.l)}</option>`).join('')}</select>`:'')+'</div>';
@@ -2703,7 +2704,7 @@ async function openPDF(id,vk){
  try{
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const doc=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:false}).promise;
+  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const doc=await pdfjsLib.getDocument({...(src?{url:location.origin+PROXY+encodeURIComponent(src),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}:{data:new Uint8Array(await blob.arrayBuffer())}),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:false}).promise;
   const v=$('#pdfv');if(!v)return;v.innerHTML='';const p1=await doc.getPage(1);const vp1=p1.getViewport({scale:1});
   for(let i=1;i<=doc.numPages;i++){const d=document.createElement('div');d.className='pp';d.dataset.n=i;d.style.aspectRatio=`${vp1.width}/${vp1.height}`;d.innerHTML=`<span class="pn">${ar(i)}</span>`;v.appendChild(d)}
   const draw=async el=>{if(el.dataset.done)return;el.dataset.done=1;const pg=await doc.getPage(+el.dataset.n);const sc=el.clientWidth*(window.devicePixelRatio||1)/pg.getViewport({scale:1}).width;let vp=pg.getViewport({scale:Math.min(sc,2)});if(vp.width*vp.height>3e6)vp=pg.getViewport({scale:Math.min(sc,2)*Math.sqrt(3e6/(vp.width*vp.height))});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;keepPlace(v,el,()=>{el.style.aspectRatio=`${vp.width}/${vp.height}`;el.prepend(c)});try{await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(e){}finally{try{pg.cleanup()}catch(e){}}};
@@ -2713,7 +2714,7 @@ async function openPDF(id,vk){
   memGuard(v);
   v.querySelectorAll('.pp').forEach(el=>pdfIO.observe(el));
   const E0=S.lib[id]||{},last=(E0.pdfv==null||E0.pdfv===vk)?E0.pdfp:1;setTimeout(()=>{if(last>1)goPage(v,last-1);trk();setTimeout(()=>{if(last>1)goPage(v,last-1);ready=true;curp=0;trk()},400)},120);
- }catch(e){const url=URL.createObjectURL(blob);$('#frame').innerHTML=`<iframe src="${url}" title="PDF"></iframe>`}
+ }catch(e){if(src){$('#frame').innerHTML=`<div class="lstate" style="color:#eee"><b style="color:#fff">تعذّر فتح الكتاب</b><span>جرّب مرة ثانية أو حمّله للقراءة بدون نت</span></div>`;return}const url=URL.createObjectURL(blob);$('#frame').innerHTML=`<iframe src="${url}" title="PDF"></iframe>`}
 }
 async function openPages(id){
  const b=S.books[id]||getB(id),d=S.dl[id];closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
@@ -3062,8 +3063,8 @@ async function openReader(id,jump){
  if(S.dl[id]&&S.dl[id].kind==='pages'&&!jump){openPages(id);return}
  if(S.dl[id]&&S.dl[id].kind==='pdf'&&b.kind==='ia'&&!S.dl[id].vols&&S.dl[id].size<1200000){await removeDownload(id);toast('التنزيل السابق كان ناقصاً (الغلاف فقط) — نزّله من جديد')}
  if(S.dl[id]&&S.dl[id].kind==='pdf'&&!jump){openPDF(id);return}
- if(b.src==='af'&&!jump){try{if(!(S.dl[id]&&S.dl[id].kind==='pdf')){const u=await afResolve(b);const pl=b.link;b.link=u;remember(b);try{await downloadBook(id)}finally{b.link=pl;remember(b)}}if(S.dl[id]&&S.dl[id].kind==='pdf'){openPDF(id);return}}catch(e){}}
- if(b.src==='who'&&!jump){try{if(!(S.dl[id]&&S.dl[id].kind==='pdf'))await downloadBook(id);if(S.dl[id]&&S.dl[id].kind==='pdf'){openPDF(id);return}}catch(e){}}
+ if(b.src==='af'&&!jump){try{toast('جارٍ فتح الكتاب…');const u=await afResolve(b);openPDF(id,null,u);return}catch(e){}}
+ if(b.src==='who'&&!jump){openPDF(id,null,b.link);return}
  ensureEntry(b);closeSheet();
  const e=S.lib[id];if(jump){e.part=jump.part;e.p=jump.p}
  R={id,b,parts:null,pages:null,lazy:false,toc:null,restore:!jump};

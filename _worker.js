@@ -254,6 +254,41 @@ async function whoApi(url) {
     return J({ ok: true, page, total: tot, more: page * 20 < tot, books: books.filter(b => b.t && b.pdf) }, q ? 43200 : 21600);
   } catch (e) { return err('who failed', 502); }
 }
+
+/* شبكة الفكر (alfeker.net): مكتبة إسلامية شيعية — بحث وأقسام وتفاصيل الكتاب */
+const AF = 'https://alfeker.net';
+async function afGet(path, ttl) { const r = await fetch(AF + path, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', 'accept-language': 'ar' }, redirect: 'follow', cf: { cacheTtl: ttl || 43200, cacheEverything: true } }); if (!r.ok) throw new Error('af ' + r.status); return r.text(); }
+function afList(h) {
+  const out = [], seen = new Set();
+  const parts = h.split(/<(?:article|div|li)[^>]+class=["'][^"']*fk-hcard(?![-\w])[^"']*["'][^>]*>/).slice(1);
+  for (const c0 of parts) {
+    const c = c0.slice(0, 4000); const id = (c.match(/\/b\/(\d+)\//) || [])[1]; if (!id || seen.has(id)) continue; seen.add(id);
+    const tA = (c.match(/<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/) || [])[1] || (c.match(/<a[^>]+href=["'][^"']*\/b\/\d+\/["'][^>]*title=["']([^"']+)/) || [])[1] || (c.match(/<img[^>]+alt=["']([^"']+)/) || [])[1] || '';
+    const au = hwT((c.match(/class=["'][^"']*fk-hcard-(?:author|by|auth)[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|span|p|div)>/) || [])[1] || (c.match(/<a[^>]+href=["'][^"']*\/(?:author|writer|authors)\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/) || [])[1] || '');
+    const dl = ((c.match(/\?fk_dl=(\d+)/) || [])[1]) || '';
+    out.push({ id, t: hwT(tA), a: au, cover: `${AF}/uploads/pictures/b${id}.jpg`, dl });
+  }
+  return out;
+}
+async function alfekerApi(url) {
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 100), sec = (url.searchParams.get('sec') || '').slice(0, 300), page = Math.max(1, Math.min(300, +url.searchParams.get('page') || 1)), id = url.searchParams.get('id');
+  try {
+    if (url.searchParams.get('dbg')) { const h = await afGet(url.searchParams.get('dbg'), 300); const i = h.search(/fk-hcard(?![-\w])/); return J({ len: h.length, skel: i < 0 ? '' : h.slice(Math.max(0, i - 200), i + 2500).replace(/>[^<]{3,}</g, '>T<').replace(/\s+/g, ' '), pages: [...new Set([...h.matchAll(/href=["']([^"']*\/page\/\d+\/[^"']*)["']/g)].map(m => m[1]))].slice(0, 5) }, 30) }
+    if (id) {
+      if (!/^\d{1,7}$/.test(id)) return err('bad id', 400);
+      const h = await afGet(`/b/${id}/`, 604800);
+      const t = hwT((h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]);
+      const dls = [...new Set([...h.matchAll(/href=["']([^"']*\?fk_dl=\d+(?:&#0?38;|&amp;|&)i=\d+)["'][^>]*?(?:title=["']([^"']*)["'])?/g)].map(m => m[1].replace(/&#0?38;|&amp;/g, '&') + '|' + (m[2] || '')))].map(x => { const [u, l] = x.split('|'); return { u: u.startsWith('http') ? u : AF + u, l } });
+      const d = decEnt(((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/) || [])[1] || '')).slice(0, 300);
+      return J({ ok: true, id, t, d, cover: `${AF}/uploads/pictures/b${id}.jpg`, dls }, 604800);
+    }
+    const path = q ? `/page/${page}/?s=${encodeURIComponent(q)}`.replace('/page/1/', '/') : sec ? `/section/${sec.replace(/^\/+|\/+$/g, '')}/${page > 1 ? 'page/' + page + '/' : ''}` : `/books/${page > 1 ? 'page/' + page + '/' : ''}`;
+    const h = await afGet(path, q ? 21600 : 43200);
+    const books = afList(h);
+    return J({ ok: true, page, more: books.length >= 8 && new RegExp(`/page/${page + 1}/`).test(h), books }, q ? 21600 : 43200);
+  } catch (e) { return err('alfeker failed', 502); }
+}
 /* مؤسسة هنداوي (صفحات): كتب عربية مجانية — روايات عربية وعالمية مترجمة. تُجلب عند الطلب */
 const HW = 'https://www.safahat.org';
 const hwHdr = { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', 'accept-language': 'ar' };
@@ -408,6 +443,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/amthal') return amthalApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/sistani') return sistaniApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/alfeker') return alfekerApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {

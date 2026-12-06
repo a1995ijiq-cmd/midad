@@ -1383,6 +1383,7 @@ mark.mff.cur{background:var(--gold);color:#1a1000;box-shadow:0 0 0 2px color-mix
 .augrid.cur+.rhead{margin-top:26px}
 #view{overflow-x:hidden}.row>div{min-width:0}.row h4,.row .mut{overflow-wrap:anywhere;word-break:break-word}.row h4{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#view .row{content-visibility:auto;contain-intrinsic-size:auto 112px}
 .comicv{position:absolute;inset:0;overflow-y:auto;background:#111;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.cmhd{padding:calc(70px + env(safe-area-inset-top)) 16px 12px;color:#fff;text-align:center;display:flex;flex-direction:column;gap:4px}.cmhd b{font:700 18px/1.5 eKalem,Amiri,serif}.cmhd small{color:#999;font-size:11px}.cmpgs img{display:block;width:100%;max-width:900px;margin:0 auto 6px;background:#222;min-height:200px}.cmend{color:#888;text-align:center;padding:24px 0 calc(40px + env(safe-area-inset-bottom));font-size:13px}
+@keyframes vin{from{opacity:.35;transform:translate3d(-26px,0,0)}}@keyframes vback{from{opacity:.35;transform:translate3d(26px,0,0)}}#view.vin{animation:vin .28s cubic-bezier(.22,1,.36,1)}#view.vback{animation:vback .28s cubic-bezier(.22,1,.36,1)}
 </style>
 <link rel="stylesheet" href="fonts/ph.css">
 </head>
@@ -1668,14 +1669,16 @@ function loadMore(tk=stoken,manual){
  });
  drawResults();
 }
-let moreIO=null,drT=0,resN=36,resTk=-1,chunkIO=null,resList=null;
+let moreIO=null,drT=0,resN=18,resTk=-1,chunkIO=null,resList=null;
 /* رسم النتائج على دفعات: ٣٦ كتاباً أولاً ثم دفعة كلما اقتربت من الأسفل، وتجميع التحديثات المتتالية من المصادر في رسمة واحدة */
-function drawResults(){if(drT)return;const f=()=>{const nv=$('#nav');if(nv&&nv.classList.contains('scr')){drT=setTimeout(f,220);return}drT=0;drawResultsNow()};drT=setTimeout(f,80)}
+/* انتقال الصفحات: دخول القسم ينزلق من اليسار والرجوع من اليمين (حركة على المعالج الرسومي فقط)، وأثناءها نأجل رسم النتائج حتى ما تتقطع */
+let animUntil=0;function navAnim(dir){const v=$('#view');if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;v.classList.remove('vin','vback');void v.offsetWidth;v.classList.add(dir>0?'vin':'vback');animUntil=performance.now()+300;clearTimeout(navAnim.t);navAnim.t=setTimeout(()=>v.classList.remove('vin','vback'),320)}
+function drawResults(){if(drT)return;const f=()=>{const nv=$('#nav');if(nv&&nv.classList.contains('scr')){drT=setTimeout(f,220);return}const w=animUntil-performance.now();if(w>0){drT=setTimeout(f,w+20);return}drT=0;drawResultsNow()};drT=setTimeout(f,80)}
 let resShown=[],resFKey='';
 function drawResultsNow(){
- const el=$('#res');if(!el)return;if(resTk!==stoken){resTk=stoken;resN=36}
+ const el=$('#res');if(!el)return;if(resTk!==stoken){resTk=stoken;resN=18}
  const pending=Object.values(rstat).some(v=>v==='…');
- setTimeout(()=>{const gm=$('#gmore');if(chunkIO)chunkIO.disconnect();if(gm&&'IntersectionObserver' in window){chunkIO=new IntersectionObserver(en=>{if(!en[0].isIntersecting)return;const g=el.querySelector('.grid');if(!g||!resList){chunkIO.disconnect();return}const nx=resList.slice(resShown.length,resShown.length+36);nx.forEach(b=>seenCards.add(b.id));g.insertAdjacentHTML('beforeend',nx.map(b=>card(b,null)).join(''));resShown.push(...nx.map(b=>b.id));resN=Math.max(resN,resShown.length);if(resShown.length>=resList.length){chunkIO.disconnect();const v=$('#view'),y=v.scrollTop;drawResultsNow();v.scrollTop=y}},{root:$('#view'),rootMargin:'900px'});chunkIO.observe(gm)}},60);
+ setTimeout(()=>{const gm=$('#gmore');if(chunkIO)chunkIO.disconnect();if(gm&&'IntersectionObserver' in window){chunkIO=new IntersectionObserver(en=>{if(!en[0].isIntersecting)return;const g=el.querySelector('.grid');if(!g||!resList){chunkIO.disconnect();return}const nx=resList.slice(resShown.length,resShown.length+24);nx.forEach(b=>seenCards.add(b.id));g.insertAdjacentHTML('beforeend',nx.map(b=>card(b,null)).join(''));resShown.push(...nx.map(b=>b.id));resN=Math.max(resN,resShown.length);if(resShown.length>=resList.length){chunkIO.disconnect();const v=$('#view'),y=v.scrollTop;drawResultsNow();v.scrollTop=y}},{root:$('#view'),rootMargin:'900px'});chunkIO.observe(gm)}},60);
  setTimeout(()=>{const mb=el.querySelector('[data-act=more]');if(moreIO)moreIO.disconnect();if(mb&&autoMore&&'IntersectionObserver' in window){moreIO=new IntersectionObserver(en=>{if(en[0].isIntersecting){moreIO.disconnect();loadMore()}},{root:$('#view'),rootMargin:'500px'});moreIO.observe(mb)}},50);
  let r=results.filter(b=>!S.empty[b.id]&&(fLang==='all'||b.lang===fLang)&&(fSrc==='all'||b.src===fSrc));
  r=q&&!curSec&&!curTitle?rankRes(r,q):ordered(r);
@@ -1868,7 +1871,7 @@ function observeShelves(){
  els.forEach(e=>shelfIO.observe(e));
 }
 let secFrom=null,secScroll=0,fOpen=false;
-function openSection(k){const sec=SECTIONS.find(s=>s.k===k);if(!sec)return;if(tab!=='explore'){secFrom=tab;secScroll=$('#view').scrollTop}q='';fSrc='all';fOpen=false;tab='explore';curTitle=sec.t;curSec=sec;secTab='all';authFrom=null;results=[];rstat={};render();searchAll('',{jobs:secJobs(sec),title:sec.t,sec});$('#view').scrollTop=0}
+function openSection(k){const sec=SECTIONS.find(s=>s.k===k);if(!sec)return;if(tab!=='explore'){secFrom=tab;secScroll=$('#view').scrollTop}q='';fSrc='all';fOpen=false;tab='explore';curTitle=sec.t;curSec=sec;secTab='all';authFrom=null;results=[];rstat={};render();$('#view').scrollTop=0;navAnim(1);requestAnimationFrame(()=>setTimeout(()=>{if(curSec===sec)searchAll('',{jobs:secJobs(sec),title:sec.t,sec})},16))}
 const pctOf=id=>Math.round((S.lib[id]||{}).pct||0);
 
 /* ---------- نهج البلاغة: دليل منسّق للمتن وشروحه ودراساته ---------- */
@@ -2280,8 +2283,8 @@ const auCard=(a,i)=>{const [n,d]=a,c=pal(n);return `<button class="auc cur" data
 function openAuthor(name,qs){const base=curSec&&!curSec.au?curSec:null;authFrom={sec:curSec,title:curTitle,results,rstat,jobs:curJobs,tab:secTab,y:$('#view').scrollTop};
  const c=pal(name);const sec={k:'au:'+AN(name),au:name,t:name,g:base?base.t:'المؤلفون',ic:'feather',c:c[1],d:`كتب ${name} المتوفرة بالعربية من كل المصادر المفتوحة`,arOnly:1,jobs:[]};const al=[...new Set([name,...(qs||[])])];sec.au=al[0];sec.aus=al;
  sec.jobs=auJobs(al);
- q='';fSrc='all';fOpen=false;tab='explore';curTitle=name;curSec=sec;secTab='all';results=[];rstat={};render();searchAll('',{jobs:sec.jobs,title:name,sec});$('#view').scrollTop=0}
-function authBack(){const f=authFrom;authFrom=null;curSec=f.sec;curTitle=f.title;results=f.results;rstat=f.rstat;curJobs=f.jobs;secTab=f.tab;stoken++;render();drawResultsNow();requestAnimationFrame(()=>{$('#view').scrollTop=f.y})}
+ q='';fSrc='all';fOpen=false;tab='explore';curTitle=name;curSec=sec;secTab='all';results=[];rstat={};render();$('#view').scrollTop=0;navAnim(1);requestAnimationFrame(()=>setTimeout(()=>{if(curSec===sec)searchAll('',{jobs:sec.jobs,title:name,sec})},16))}
+function authBack(){const f=authFrom;authFrom=null;curSec=f.sec;curTitle=f.title;results=f.results;rstat=f.rstat;curJobs=f.jobs;secTab=f.tab;stoken++;render();drawResultsNow();navAnim(-1);requestAnimationFrame(()=>{$('#view').scrollTop=f.y})}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-stab],[data-au]');if(!t)return;
  if(t.dataset.au){openAuthor(t.dataset.au,t.dataset.auq?t.dataset.auq.split(';'):null);return}
  const k=t.dataset.stab;if(k===secTab)return;secTab=k;document.querySelectorAll('#stabs button').forEach(b=>{const on=b.dataset.stab===k;b.classList.toggle('on',on);const i=b.firstElementChild;i.className=i.className.replace(/ph-(fill|duotone) /,on?'ph-fill ':'ph-duotone ')});
@@ -3391,7 +3394,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='weak'){showWeak=true;resFKey='';const v=$('#view'),y=v.scrollTop;drawResultsNow();v.scrollTop=y}
  else if(a==='clrsec'){curTitle='';curSec=null;curJobs=null;results=[];rstat={};render()}
  else if(a==='secback'&&authFrom&&curSec&&curSec.au){authBack()}
- else if(a==='secback'){curTitle='';curSec=null;curJobs=null;results=[];rstat={};const to=secFrom||'home',y=secScroll;secFrom=null;tab=to;render();requestAnimationFrame(()=>{$('#view').scrollTop=y})}
+ else if(a==='secback'){curTitle='';curSec=null;curJobs=null;results=[];rstat={};const to=secFrom||'home',y=secScroll;secFrom=null;tab=to;render();navAnim(-1);requestAnimationFrame(()=>{$('#view').scrollTop=y})}
  else if(a==='ftog'){fOpen=!fOpen;const fp=$('.fpanel');if(fp)fp.classList.toggle('on',fOpen);const fb=$('.fbtn');if(fb)fb.classList.toggle('on',fOpen)}
  else if(a==='addsrc'){add={step:'form'};addSheet()}
  else if(a==='scan'){add.u=$('#su').value.trim();add.n=$('#sn').value.trim();add.ok=$('#sok').checked;

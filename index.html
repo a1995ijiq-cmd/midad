@@ -1486,7 +1486,7 @@ body.nt-open .nav{display:none}
 .nbmore{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--mute);flex:none}.nbmore:active{background:var(--soft)}
 .nbadd .nbcv{display:grid;place-items:center;background:var(--card);border:2px dashed color-mix(in srgb,var(--plum) 35%,var(--line));box-shadow:none;color:var(--plum)}.nbadd .nbcv .mi{width:40px;height:40px;stroke-width:1.8}.nbadd b{font-size:14px;color:var(--ink);text-align:center}.nbadd small{font-size:11px;color:var(--mute);text-align:center;margin-top:-6px}
 .nbname{width:100%;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--soft);padding:0 14px;font:600 16px/1 inherit;font-family:inherit;color:var(--ink)}
-.nbl{font-size:12.5px;color:var(--mute);margin:14px 2px 8px}
+.nblab{font-size:12.5px;color:var(--mute);margin:14px 2px 8px}
 .nbcovs{display:flex;gap:10px;flex-wrap:wrap}.nbcvo{width:40px;height:54px;border-radius:4px 10px 10px 4px;background:linear-gradient(150deg,var(--c1),var(--c2));box-shadow:0 4px 10px -4px rgb(0 0 0/.4)}.nbcvo.on{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--gold)}
 .nbtpls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.nbtp{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:14px;border:2px solid var(--line);font-size:12px;font-weight:600;color:var(--ink)}.nbtp.on{border-color:var(--gold)}
 .nbtpv{width:100%;aspect-ratio:3/4;max-height:70px;border-radius:6px;background-color:#fffdf7;box-shadow:inset 0 0 0 1px rgb(0 0 0/.08)}
@@ -1521,7 +1521,7 @@ body.nt-open .nav{display:none}
 .nbpages{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 12px calc(40px + env(safe-area-inset-bottom))}
 .nbpw{max-width:820px;margin:0 auto 22px}
 .nbp{--paper:#fff;position:relative;background-color:var(--paper);border-radius:6px;box-shadow:0 1px 2px rgb(0 0 0/.08),0 12px 30px -16px rgb(30 15 60/.4);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-.nbp canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.nbc{z-index:1}.nbl{z-index:3;pointer-events:none;will-change:transform}
+.nbp canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.nbc{z-index:1}.nbl{z-index:3;pointer-events:none;will-change:transform;margin:0}
 .nbx{position:absolute;inset:0;z-index:2;pointer-events:none}
 .nbtx{position:absolute;pointer-events:auto;min-height:1.4em;line-height:1.55;font-family:eKalem,Amiri,serif;outline:0;border-radius:6px;padding:0 4px;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
 #ntv[data-tool=text] .nbtx{box-shadow:0 0 0 1px rgb(91 58 133/.25)}#ntv[data-tool=text] .nbtx:focus{box-shadow:0 0 0 2px var(--gold);background:rgb(255 255 255/.4)}
@@ -2482,9 +2482,9 @@ function notes(){nbMigrate();const L=[...S.nbs].sort((a,b)=>(b.u||0)-(a.u||0));
  <div class="nbshelf"><button class="nbbook nbadd" data-nbnew="1"><span class="nbcv">${MI('plus')}</span><b>دفتر جديد</b><small>اختر الغلاف والورق</small></button>${L.map(n=>{const c=NB_COVERS[n.cv%NB_COVERS.length];return `<div class="nbbook" style="--c1:${c[0]};--c2:${c[1]}"><button class="nbcv" data-nbopen="${n.id}" aria-label="${esc(n.t)}"><span class="nbspine"></span><span class="nblbl"><b>${esc(n.t||'دفتر')}</b><small>${ar(n.np||1)} ${n.np>2&&n.np<11?'صفحات':'صفحة'}</small></span>${n.th?`<img class="nbth" src="${n.th}" alt="">`:''}</button><div class="nbmeta"><span><b>${esc(n.t||'دفتر')}</b><small>${new Date(n.u||Date.now()).toLocaleDateString('ar-IQ',{day:'numeric',month:'short'})}</small></span><button class="nbmore" data-nbmenu="${n.id}" aria-label="خيارات">${MI('more')}</button></div></div>`}).join('')}</div>`}
 function nbSheet(n){const isNew=!n;n=n||{t:'',cv:(S.nbs.length)%NB_COVERS.length,tp:'lines',pc:'paper'};const sh=$('#sheet');
  sh.innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 14px">${isNew?'دفتر جديد':'تعديل الدفتر'}</h3><input class="nbname" id="nbname" placeholder="اسم الدفتر" value="${esc(n.t||'')}" maxlength="60">
- <div class="nbl">الغلاف</div><div class="nbcovs">${NB_COVERS.map((c,i)=>`<button class="nbcvo ${i===n.cv?'on':''}" data-nbcv="${i}" style="--c1:${c[0]};--c2:${c[1]}"></button>`).join('')}</div>
- <div class="nbl">قالب الورق</div><div class="nbtpls">${NB_TPL.map(([k,l])=>`<button class="nbtp ${k===n.tp?'on':''}" data-nbtp="${k}"><span class="nbtpv tp-${k}"></span>${l}</button>`).join('')}</div>
- <div class="nbl">لون الورق</div><div class="nbpcs">${Object.entries(NB_PAPER).map(([k,c])=>`<button class="ntsw ${k===n.pc?'on':''}" data-nbpc="${k}" style="--c:${c}"></button>`).join('')}</div>
+ <div class="nblab">الغلاف</div><div class="nbcovs">${NB_COVERS.map((c,i)=>`<button class="nbcvo ${i===n.cv?'on':''}" data-nbcv="${i}" style="--c1:${c[0]};--c2:${c[1]}"></button>`).join('')}</div>
+ <div class="nblab">قالب الورق</div><div class="nbtpls">${NB_TPL.map(([k,l])=>`<button class="nbtp ${k===n.tp?'on':''}" data-nbtp="${k}"><span class="nbtpv tp-${k}"></span>${l}</button>`).join('')}</div>
+ <div class="nblab">لون الورق</div><div class="nbpcs">${Object.entries(NB_PAPER).map(([k,c])=>`<button class="ntsw ${k===n.pc?'on':''}" data-nbpc="${k}" style="--c:${c}"></button>`).join('')}</div>
  <button class="btn full" style="margin-top:18px" data-nbsave="${isNew?'':n.id}">${isNew?'إنشاء الدفتر':'حفظ'}</button>${isNew?'':`<button class="btn alt full" style="margin-top:8px;color:var(--bad)" data-nbdel="${n.id}">${MI('trash')} حذف الدفتر</button>`}`;
  sh._nb={cv:n.cv,tp:n.tp,pc:n.pc};($('#sheet').classList.add('on'),$('#scrim').classList.add('on'))}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-nbnew],[data-nbopen],[data-nbmenu],[data-nbcv],[data-nbtp],[data-nbpc],[data-nbsave],[data-nbdel]');if(!t)return;const d=t.dataset,sh=$('#sheet');

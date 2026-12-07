@@ -2502,8 +2502,7 @@ async function nbOpen(id){const n=S.nbs.find(x=>x.id===id);if(!n)return;let d=aw
  v.innerHTML=`<header class="ntbar"><button class="ib" data-nbx="close" aria-label="رجوع">${MI('back')}</button><input class="ntttl" value="${esc(n.t||'')}" maxlength="60" aria-label="اسم الدفتر"><span class="nbpg" id="nbpg">١/١</span><button class="ib" data-nbx="undo" aria-label="تراجع">${MI('undo')}</button><button class="ib" data-nbx="redo" aria-label="إعادة">${MI('redo')}</button><button class="ib" data-nbx="menu" aria-label="المزيد">${MI('more')}</button></header>
  <div class="nbtb"><div class="nbtools">${NB_TOOLS.map(([k,ic,l])=>`<button class="nbt" data-nbt="${k}" aria-label="${l}">${MI(ic)}</button>`).join('')}</div><div class="nbsub" id="nbsub"></div></div>
  <div class="ntmenu" id="ntmenu"><div class="ntm-l">قالب الورق</div><div class="ntm-row">${NB_TPL.map(([k,l])=>`<button data-nbtpl="${k}">${l}</button>`).join('')}</div><div class="ntm-l">لون الورق</div><div class="ntm-row">${Object.entries(NB_PAPER).map(([k,c])=>`<button class="ntsw" data-nbpaper="${k}" style="--c:${c}"></button>`).join('')}</div><div class="ntm-act"><button data-nbx="addpage">${MI('addpage')}صفحة جديدة بعد الحالية</button><button data-nbx="png">${MI('share')}مشاركة الصفحة كصورة</button><button data-nbx="clearpg">${MI('eraser')}مسح الصفحة</button><button data-nbx="delpg" class="bad">${MI('trash')}حذف الصفحة</button></div></div>
- <div class="nbpages" id="nbpages"></div>
- <div class="nbselbar" id="nbselbar"><button data-nbs="color">${MI('drop')}تلوين</button><button data-nbs="dup">${MI('copy')}نسخ</button><button data-nbs="del">${MI('trash')}حذف</button></div>`;
+ <div class="nbpages" id="nbpages"></div>`;
  v.classList.add('on');document.body.classList.add('nt-open');nbBuild();nbUi();
  $('.ntttl').addEventListener('input',e=>{NB.n.t=e.target.value;nbSave()});addEventListener('resize',nbResize)}
 function nbPaperDark(){return /board|night/.test(NB.n.pc)}
@@ -2515,7 +2514,7 @@ function nbBuild(){const box=$('#nbpages');box.innerHTML=NB.d.pages.map((_,i)=>`
  box.querySelectorAll('.nbp').forEach(p=>nbBind(p));nbPgLabel()}
 function nbPgLabel(){const l=$('#nbpg');if(l)l.textContent=ar(NB.cur+1)+'/'+ar(NB.d.pages.length)}
 const nbPage=i=>document.querySelector(`.nbp[data-pg="${i}"]`);
-function nbCanvasFit(cv){const p=cv.parentElement,w=p.clientWidth,h=p.clientHeight;const W=Math.round(w*NB.dpr),H=Math.round(h*NB.dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}return cv}
+function nbCanvasFit(cv){const p=cv.parentElement,w=p.clientWidth;const W=Math.round(w*NB.dpr),H=Math.round(W*PH/PW);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}return cv}
 function nbPaint(i){const p=nbPage(i);if(!p)return;const cv=nbCanvasFit(p.querySelector('.nbc'));const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);const sc=cv.width/PW;const S2=NB.d.pages[i].s;
  S2.filter(s=>s.t==='hl').forEach(s=>nbDrawStroke(x,s,sc));S2.filter(s=>s.t!=='hl').forEach(s=>nbDrawStroke(x,s,sc));if(NB.sel&&NB.sel.pg===i)nbSelBox(x,sc)}
 function nbFree(i){const p=nbPage(i);if(!p)return;const cv=p.querySelector('.nbc');cv.width=1;cv.height=1}
@@ -2530,7 +2529,7 @@ function nbDrawStroke(x,s,sc,from){x.save();const p=s.p,n=p.length/3;x.strokeSty
 function nbSelBox(x,sc){const b=NB.sel.b;x.save();x.setLineDash([8,6]);x.strokeStyle='#5b3a85';x.lineWidth=1.5*NB.dpr;x.strokeRect((b[0]-12)*sc,(b[1]-12)*sc,(b[2]-b[0]+24)*sc,(b[3]-b[1]+24)*sc);x.restore()}
 /* ---------- اللمس والقلم: طبقة حيّة منفصلة بسياق منخفض التأخير، دمج الأحداث، وتوقّع الحركة ---------- */
 function nbBind(pg){const i=+pg.dataset.pg,live=pg.querySelector('.nbl');let lx=null,cur=null,raf=0,drawn=0,erasedAny=false,lasso=null,drag=null,pinch=new Map(),scrollY0=0;
- const box=$('#nbpages');const pos=e=>{const r=pg.getBoundingClientRect();return [(e.clientX-r.left)/NB.k,(e.clientY-r.top)/NB.k]};
+ const box=$('#nbpages');const pos=e=>{const r=pg.getBoundingClientRect(),k=r.width/PW;return [(e.clientX-r.left)/k,(e.clientY-r.top)/k]};
  const ctxL=()=>{if(!lx){nbCanvasFit(live);lx=live.getContext('2d',{desynchronized:true,alpha:true})||live.getContext('2d')}return lx};
  const frame=()=>{raf=0;if(!cur)return;const x=ctxL(),sc=live.width/PW;const n=cur.p.length/3;
   if(cur.t==='pen'||cur.t==='brush'){nbDrawStroke(x,cur,sc,drawn);drawn=Math.max(1,n-1);if(cur._pr){/* خط متوقّع مؤقت لتقليل الإحساس بالتأخير */}}
@@ -2538,7 +2537,7 @@ function nbBind(pg){const i=+pg.dataset.pg,live=pg.querySelector('.nbl');let lx=
  const push=(e)=>{const [X,Y]=pos(e);const p=cur.p,L=p.length;const px=p[L-3],py=p[L-2];const dist=Math.hypot(X-px,Y-py);if(dist<1.2)return;
   let f=.5;if(cur.t==='pen'||cur.t==='brush'){const pr=e.pointerType==='pen'&&e.pressure>0?e.pressure:.5;const dt=Math.max(1,e.timeStamp-(cur._t||e.timeStamp-16));const v=dist/dt;cur._t=e.timeStamp;const sp=Math.min(1.25,Math.max(cur.t==='brush'?.35:.55,1.3-v*(cur.t==='brush'?.9:.45)));f=(.45+pr*(cur.t==='brush'?1.3:.9))*sp;f=p[L-1]*.6+f*.4}p.push(Math.round(X*10)/10,Math.round(Y*10)/10,Math.round(f*100)/100)};
  const down=e=>{if(NB.tool==='hand'||NB.tool==='text')return;if(e.pointerType==='pen')NB.penSeen=true;
-  if(e.pointerType==='touch'){pinch.set(e.pointerId,e.clientY);if(NB.penSeen)return;if(pinch.size>=2){if(cur){cur=null;ctxL().clearRect(0,0,live.width,live.height)}scrollY0=box.scrollTop;return}}
+  if(e.pointerType==='touch'){pinch.set(e.pointerId,e.clientY);if(NB.penSeen){move._y=e.clientY;return}if(pinch.size>=2){if(cur){cur=null;ctxL().clearRect(0,0,live.width,live.height)}scrollY0=box.scrollTop;return}}
   e.preventDefault();try{pg.setPointerCapture(e.pointerId)}catch(_){}
   const [X,Y]=pos(e);
   if(NB.sel&&NB.sel.pg===i&&NB.tool==='lasso'){const b=NB.sel.b;if(X>b[0]-20&&X<b[2]+20&&Y>b[1]-20&&Y<b[3]+20){drag={x:X,y:Y,dx:0,dy:0};nbSnap(i);return}nbSelClear()}
@@ -2546,7 +2545,7 @@ function nbBind(pg){const i=+pg.dataset.pg,live=pg.querySelector('.nbl');let lx=
   if(NB.tool==='lasso'){lasso=[X,Y];return}
   const T=NB.T[NB.tool];if(NB.tool==='shape'){cur={t:'shape',k:T.k||'rect',c:T.c,w:T.w,sh:NB.sh,p:[X,Y,0,X,Y,0]};return}
   cur={t:NB.tool,c:T.c,w:T.w,sh:NB.sh&&NB.tool!=='hl',p:[Math.round(X*10)/10,Math.round(Y*10)/10,NB.tool==='ball'||NB.tool==='hl'?.5:.5],_t:e.timeStamp};drawn=0;ctxL();if(!raf)raf=requestAnimationFrame(frame)};
- const move=e=>{if(e.pointerType==='touch'&&pinch.has(e.pointerId)){pinch.set(e.pointerId,e.clientY);if(pinch.size>=2&&!NB.penSeen){const ys=[...pinch.values()];if(move._y!=null)box.scrollTop-=((ys[0]+ys[1])/2-move._y);move._y=(ys[0]+ys[1])/2;return}}
+ const move=e=>{if(e.pointerType==='touch'&&pinch.has(e.pointerId)){pinch.set(e.pointerId,e.clientY);if(NB.penSeen&&pinch.size===1){if(move._y!=null)box.scrollTop-=(e.clientY-move._y);move._y=e.clientY;return}if(pinch.size>=2&&!NB.penSeen){const ys=[...pinch.values()];if(move._y!=null)box.scrollTop-=((ys[0]+ys[1])/2-move._y);move._y=(ys[0]+ys[1])/2;return}}
   if(drag){const [X,Y]=pos(e);drag.dx=X-drag.x;drag.dy=Y-drag.y;live.style.transform=`translate(${drag.dx*NB.k}px,${drag.dy*NB.k}px)`;return}
   if(NB.tool==='eraser'&&e.buttons){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(ev=>{const [X,Y]=pos(ev);if(nbErase(i,X,Y))erasedAny=true});return}
   if(lasso){const [X,Y]=pos(e);lasso.push(X,Y);const x=ctxL(),sc=live.width/PW;x.clearRect(0,0,live.width,live.height);x.save();x.setLineDash([6,5]);x.strokeStyle='#5b3a85';x.lineWidth=1.6*NB.dpr;x.fillStyle='rgba(91,58,133,.07)';x.beginPath();x.moveTo(lasso[0]*sc,lasso[1]*sc);for(let j=2;j<lasso.length;j+=2)x.lineTo(lasso[j]*sc,lasso[j+1]*sc);x.closePath();x.fill();x.stroke();x.restore();return}
@@ -2562,6 +2561,7 @@ function nbBind(pg){const i=+pg.dataset.pg,live=pg.querySelector('.nbl');let lx=
   nbSnap(i);NB.d.pages[i].s.push(s);NB.redo=[];
   const cv=nbCanvasFit(pg.querySelector('.nbc'));if(s.t==='hl')nbPaint(i);else nbDrawStroke(cv.getContext('2d'),s,cv.width/PW);ctxL().clearRect(0,0,live.width,live.height);nbSave();nbUi()};
  pg.addEventListener('pointerdown',down,{passive:false});
+ pg.addEventListener('touchmove',e=>{if(NB&&NB.tool!=='hand'&&NB.tool!=='text')e.preventDefault()},{passive:false});pg.addEventListener('touchstart',e=>{if(NB&&NB.tool!=='hand'&&NB.tool!=='text'&&e.touches.length===1&&e.target.tagName==='CANVAS')e.preventDefault()},{passive:false});
  pg.addEventListener(('onpointerrawupdate' in window)?'pointerrawupdate':'pointermove',move,{passive:true});
  if('onpointerrawupdate' in window)pg.addEventListener('pointermove',e=>{if(drag||lasso||pinch.size>=2)move(e)},{passive:true});
  pg.addEventListener('pointerup',up);pg.addEventListener('pointercancel',up);
@@ -2570,8 +2570,8 @@ function nbErase(i,X,Y){const r=NB.T.eraser.w/2+4;const S2=NB.d.pages[i].s;let h
 function nbSelect(i,poly){const S2=NB.d.pages[i].s,ids=[];const inP=(x,y)=>{let c=false;for(let a=0,b=poly.length-2;a<poly.length;b=a,a+=2){const xi=poly[a],yi=poly[a+1],xj=poly[b],yj=poly[b+1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c};
  S2.forEach((s,k)=>{let n=0,t=0;for(let j=0;j<s.p.length;j+=3){t++;if(inP(s.p[j],s.p[j+1]))n++}if(t&&n/t>=.5)ids.push(k)});
  if(!ids.length){toast('ما حدّدت شي');return}let b=[1e9,1e9,-1e9,-1e9];ids.forEach(k=>{const p=S2[k].p;for(let j=0;j<p.length;j+=3){b[0]=Math.min(b[0],p[j]);b[1]=Math.min(b[1],p[j+1]);b[2]=Math.max(b[2],p[j]);b[3]=Math.max(b[3],p[j+1])}});
- NB.sel={pg:i,ids,b};nbPaint(i);$('#nbselbar').classList.add('on')}
-function nbSelClear(){if(!NB.sel)return;const i=NB.sel.pg;NB.sel=null;$('#nbselbar').classList.remove('on');nbPaint(i)}
+ NB.sel={pg:i,ids,b};nbPaint(i)}
+function nbSelClear(){if(!NB.sel)return;const i=NB.sel.pg;NB.sel=null;nbPaint(i)}
 function nbSnap(i){NB.undo.push({i,s:JSON.stringify(NB.d.pages[i].s),x:JSON.stringify(NB.d.pages[i].x||[])});if(NB.undo.length>60)NB.undo.shift()}
 function nbRestore(st,stackTo){const i=st.i;if(!NB.d.pages[i])return;stackTo.push({i,s:JSON.stringify(NB.d.pages[i].s),x:JSON.stringify(NB.d.pages[i].x||[])});NB.d.pages[i].s=JSON.parse(st.s);NB.d.pages[i].x=JSON.parse(st.x);nbSelClear();nbPaint(i);nbTexts(i);nbSave();nbUi()}
 /* ---------- النصوص على الصفحة ---------- */
@@ -2581,7 +2581,7 @@ function nbTexts(i){const p=nbPage(i);if(!p)return;const L=p.querySelector('.nbx
 function nbAddText(i,X,Y){nbSnap(i);const T=NB.T.text;const R=Math.min(PW-30,Math.max(X+10,300)),t={id:'x'+Date.now().toString(36),x:40,y:Math.max(10,Y-T.w*.6),w:R-40,fs:T.w,c:T.c,v:''};(NB.d.pages[i].x=NB.d.pages[i].x||[]).push(t);nbTexts(i);const el=nbPage(i).querySelector(`[data-tx="${t.id}"]`);if(el)el.focus()}
 /* ---------- شريط الأدوات ---------- */
 function nbUi(){if(!NB)return;const v=$('#ntv');v.dataset.tool=NB.tool;document.querySelectorAll('[data-nbt]').forEach(b=>b.classList.toggle('on',b.dataset.nbt===NB.tool));
- document.querySelectorAll('.nbp').forEach(p=>{p.style.touchAction=NB.tool==='hand'||NB.tool==='text'?'pan-y':(NB.penSeen?'pan-y':'none')});
+ document.querySelectorAll('.nbp').forEach(p=>{p.style.touchAction=NB.tool==='hand'||NB.tool==='text'?'pan-y':'none'});
  const T=NB.T[NB.tool],sub=$('#nbsub');let h='';
  if(T&&T.pre){h+=`<div class="nbpre">${T.pre.map((c,k)=>`<button class="nbsw ${c===T.c?'on':''}" data-nbpre="${k}" style="--c:${c}" aria-label="لون ${k+1}"></button>`).join('')}<button class="nbsw nbmorec" data-nbx="palette" aria-label="ألوان أكثر">${MI('plus')}</button></div><span class="nbsep"></span>`}
  if(NB.tool==='shape')h+=`<div class="nbshp">${['line','arrow','rect','ell'].map(k=>`<button class="nbsk ${T.k===k?'on':''}" data-nbshape="${k}">${MI(k)}</button>`).join('')}</div><span class="nbsep"></span>`;

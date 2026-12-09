@@ -1496,8 +1496,9 @@ body.nt-open .nav{display:none}
 #ntv>#scrim{z-index:70}
 .nbo{position:absolute;inset:0;z-index:0;pointer-events:none}#ntv[data-tool=image] .nbo{z-index:5}.nbob{position:absolute;border-radius:3px;box-shadow:0 2px 10px -2px rgb(0 0 0/.25);touch-action:none;transition:outline-color .15s}.nbob img{width:100%;height:100%;display:block;border-radius:inherit;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#ntv[data-tool=image] .nbob{pointer-events:auto;cursor:grab}#ntv[data-tool=image] .nbob.on{outline:2.5px solid var(--gold);outline-offset:3px}.nbob.drag{opacity:.92;will-change:transform,width,height}.nbobh{display:none;position:absolute;right:-11px;bottom:-11px;width:30px;height:30px;border-radius:50%;background:var(--gold);border:3px solid #fff;box-shadow:0 2px 8px rgb(0 0 0/.35);touch-action:none;cursor:nwse-resize}#ntv[data-tool=image] .nbob.on .nbobh{display:block}
 .nbim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:0;pointer-events:none;user-select:none;-webkit-user-select:none}.nbp.hasim{background-image:none!important}.nbp.hasim:not(.dark) .nbc,.nbp.hasim:not(.dark) .nbl{mix-blend-mode:multiply}
-#reader:not(:has(#pdfv)) #rtonb{display:none}.sheet.shz{z-index:21}.scrim.shz{z-index:20}
+.sheet.shz{z-index:21}.scrim.shz{z-index:20}
 .tonb{display:flex;flex-direction:column;gap:8px}.tonb button{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--soft);text-align:start;transition:transform .14s cubic-bezier(.23,1,.32,1)}.tonb button:active{transform:scale(.98)}.tonb i{flex:none;width:34px;height:46px;border-radius:4px 7px 7px 4px;box-shadow:inset 3px 0 0 rgb(0 0 0/.18)}.tonb .mi{flex:none;width:34px;height:34px;padding:7px;border-radius:10px;background:var(--plum);color:#fff}.tonb span{display:flex;flex-direction:column;min-width:0}.tonb b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tonb small{color:var(--mute);font-size:12px}
+.tonbsteps{margin:0 0 10px;padding-inline-start:22px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.75}.tonbsteps b{color:var(--plum)}
 .tonbpv{display:block;max-height:180px;margin:0 auto 14px;border-radius:6px;box-shadow:0 6px 18px -8px rgb(0 0 0/.4)}#ntv>#sheet{z-index:71}.nbtxw.sel{box-shadow:0 0 0 2px #5b3a85;border-radius:8px}
 .nbpcs,.nbpal{display:flex;gap:10px;flex-wrap:wrap}.nbpal .ntsw{width:38px;height:38px}
 .nbcustom{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding:10px 14px;border-radius:14px;background:var(--soft);font-weight:600}.nbcustom input{width:46px;height:34px;border:0;background:none}
@@ -2513,7 +2514,7 @@ const nbDefaultTool=()=>({pen:{c:'#111827',w:4,pre:['#111827','#1d4ed8','#dc2626
 async function nbOpen(id,goPg){const n=S.nbs.find(x=>x.id===id);if(!n)return;let d=await IDB.get('nb:'+id).catch(()=>null);if(!d||!Array.isArray(d.pages)||!d.pages.length)d={pages:[{s:[],x:[]}]};
  const ims=await nbLoadImgs(d);
  const T=S.nbTools||(S.nbTools=nbDefaultTool());
- NB={n,d,tool:S.nbTool||'pen',T,sh:false,undo:[],redo:[],sel:null,penSeen:false,cur:0,z:1,tp:new Map(),ims};if(goPg!=null)setTimeout(()=>{if(!NB)return;const p=nbPage(goPg);if(p){$('#nbpages').scrollTop=p.parentElement.offsetTop-8;NB.cur=goPg;nbPgLabel()}},80);
+ NB={n,d,tool:S.nbTool||'pen',T,sh:false,undo:[],redo:[],sel:null,penSeen:false,cur:0,z:1,tp:new Map(),ims};if(goPg!=null)setTimeout(()=>{if(!NB)return;const p=nbPage(goPg),bx=$('#nbpages');if(p&&bx){bx.scrollTop+=p.getBoundingClientRect().top-bx.getBoundingClientRect().top-10;NB.cur=goPg;nbPgLabel()}},80);
  let v=$('#ntv');if(!v){v=document.createElement('section');v.id='ntv';document.body.appendChild(v)}
  v.innerHTML=`<header class="ntbar"><button class="ib" data-nbx="close" aria-label="رجوع">${MI('back')}</button><input class="ntttl" value="${esc(n.t||'')}" maxlength="60" aria-label="اسم الدفتر"><span class="nbsv" id="nbsv">${MI('check')}</span><button class="nbzc" id="nbzc" data-nbx="zoomreset" aria-label="رجوع للحجم الطبيعي"><span>١٠٠٪</span></button><button class="nbpg" id="nbpg" data-nbx="pages" aria-label="كل الصفحات">١/١</button><button class="ib" data-nbx="undo" aria-label="تراجع">${MI('undo')}</button><button class="ib" data-nbx="redo" aria-label="إعادة">${MI('redo')}</button><button class="ib" data-nbx="menu" aria-label="المزيد">${MI('more')}</button></header>
  <div class="nbtb"><div class="nbtools">${NB_TOOLS.map(([k,ic,l])=>`<button class="nbt" data-nbt="${k}" aria-label="${l}">${MI(ic)}</button>`).join('')}</div><div class="nbsub" id="nbsub"></div></div>
@@ -2769,18 +2770,56 @@ async function bookPageBlob(el){const c=el.querySelector('canvas');if(c&&c.width
  if(/^(blob|data):/.test(src))return await (await fetch(src)).blob();
  try{const r=await fetch(src,{mode:'cors'});if(r.ok)return await r.blob()}catch(e){}
  const r=await fetch(PROXY+encodeURIComponent(src));return r.ok?await r.blob():null}
-async function toNotebook(){const el=bookPageEl();if(!el){toast('افتح صفحة من الكتاب أول');return}const n0=(+el.dataset.n||0)+(el.closest('.scanv')||el.querySelector('canvas')?0:1);
- let b=null;try{b=await bookPageBlob(el)}catch(e){}if(!b||b.size<1500){toast('انتظر لحد ما تتحمّل الصفحة وجرّب مرة ثانية');return}
- nbMigrate();const sh=$('#sheet'),bt=(R&&R.b&&R.b.t)||($('#rtitle')||{}).textContent||'كتاب',pv=URL.createObjectURL(b);
- sh.innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 4px">حوّل الصفحة للدفتر</h3><p class="mut" style="margin:0 0 14px;font-size:13px">صفحة ${ar(n0)} من «${esc(bt)}» تنضاف للدفتر وتكتب وترسم فوقها</p><img class="tonbpv" src="${pv}" alt=""><div class="tonb"><button data-tonb="new">${MI('plus')}<span><b>دفتر جديد</b><small>${esc(bt)}</small></span></button>${S.nbs.slice().sort((a,c)=>(c.u||0)-(a.u||0)).map(n=>{const c=NB_COVERS[(n.cv||0)%NB_COVERS.length];return `<button data-tonb="${n.id}"><i style="background:linear-gradient(150deg,${c[0]},${c[1]})"></i><span><b>${esc(n.t||'دفتر')}</b><small>${ar(n.np||1)} صفحة</small></span></button>`}).join('')}</div>`;
- sh._tonb={b,bt,pv};sh.classList.add('on','shz');$('#scrim').classList.add('on','shz')}
-async function tonbAdd(id){const sh=$('#sheet'),o=sh._tonb;if(!o)return;sh._tonb=null;let n;
+/* من أي مصدر: صفحات PDF/مصوّرة تنأخذ كصورة، والكتب النصية تنرسم كصفحة مرتبة بخط القارئ، والمواقع المضمّنة (اللي المتصفح يمنع تصويرها) نأخذها من لقطة شاشة */
+function tonbSheet(blobs,label,bt){nbMigrate();const sh=$('#sheet'),pv=URL.createObjectURL(blobs[0]);
+ sh.innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 4px">حوّل الصفحة للدفتر</h3><p class="mut" style="margin:0 0 14px;font-size:13px">${esc(label)}${blobs.length>1?` — تنضاف ${ar(blobs.length)} صفحات`:''}، وتكتب وترسم فوقها</p><img class="tonbpv" src="${pv}" alt=""><div class="tonb"><button data-tonb="new">${MI('plus')}<span><b>دفتر جديد</b><small>${esc(bt)}</small></span></button>${S.nbs.slice().sort((a,c)=>(c.u||0)-(a.u||0)).map(n=>{const c=NB_COVERS[(n.cv||0)%NB_COVERS.length];return `<button data-tonb="${n.id}"><i style="background:linear-gradient(150deg,${c[0]},${c[1]})"></i><span><b>${esc(n.t||'دفتر')}</b><small>${ar(n.np||1)} صفحة</small></span></button>`}).join('')}</div>`;
+ sh._tonb={bs:blobs,bt,pv};sh.classList.add('on','shz');$('#scrim').classList.add('on','shz')}
+/* ترسيم صفحة نصية على ورقة بمقاس الدفتر: عناوين بالوسط، فقرات مسطّرة من اليمين، وأبيات الشعر بشطرين */
+async function textPageBlobs(blocks,bt,pn){try{await document.fonts.load('34px eKalem','أب');await document.fonts.load('700 34px eKalem','أب')}catch(e){}
+ const SC=1.6,W=PW*SC,H=PH*SC,M=80*SC,CW=W-2*M,top=110*SC,bot=H-90*SC,out=[];let c,x,y;
+ const page=()=>{c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');x.fillStyle='#fffdf7';x.fillRect(0,0,W,H);x.direction='rtl';x.textBaseline='alphabetic';
+  x.fillStyle='#8a7a5c';x.font=`${20*SC}px eKalem, Amiri, serif`;x.textAlign='center';x.fillText(`${bt} — ص ${ar(pn)}${out.length?' ('+ar(out.length+1)+')':''}`,W/2,64*SC);x.strokeStyle='rgba(138,122,92,.35)';x.lineWidth=1.2*SC;x.beginPath();x.moveTo(M,80*SC);x.lineTo(W-M,80*SC);x.stroke();y=top};
+ const flush=async()=>{out.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.9)))};
+ const need=async h=>{if(y+h>bot){const f=x.font,fl=x.fillStyle,al=x.textAlign;await flush();page();x.font=f;x.fillStyle=fl;x.textAlign=al}};
+ const wrap=(t,w)=>{const ws=t.split(/\s+/).filter(Boolean),L=[];let ln='';ws.forEach(wd=>{const tt=ln?ln+' '+wd:wd;if(x.measureText(tt).width>w&&ln){L.push(ln);ln=wd}else ln=tt});if(ln)L.push(ln);return L};
+ page();
+ for(const bl of blocks||[]){const t=(bl.t||'').trim();if(!t)continue;
+  if(bl.k==='p'||bl.k==='q'||!bl.k){const fs=33*SC,lh=fs*1.95;x.font=`${fs}px eKalem, Amiri, serif`;x.fillStyle='#1f1a14';
+   if(t.includes('\t')){const hs=t.split('\t');await need(lh);x.textAlign='right';x.fillText(hs[0],W-M,y+fs);x.textAlign='left';x.fillText(hs.slice(1).join(' '),M,y+fs);y+=lh+8*SC;continue}
+   const L=wrap(t,CW);x.textAlign='right';for(const ln of L){await need(lh);x.fillText(ln,W-M,y+fs);y+=lh}y+=14*SC}
+  else{const big=bl.k==='H',fs=(big?44:38)*SC,lh=fs*1.7;x.font=`700 ${fs}px eKalem, Amiri, serif`;x.fillStyle=big?'#5b3a85':'#2b2117';const L=wrap(t,CW);await need(lh*Math.min(L.length,2)+20*SC);y+=10*SC;x.textAlign='center';for(const ln of L){await need(lh);x.fillText(ln,W/2,y+fs);y+=lh}y+=12*SC}}
+ await flush();return out}
+async function toNotebook(){const bt=(R&&R.b&&R.b.t)||($('#rtitle')||{}).textContent||'كتاب';
+ /* ١) صفحات PDF أو مصوّرة */
+ if($('#pdfv')){const el=bookPageEl();if(!el){toast('افتح صفحة من الكتاب أول');return}const n0=(+el.dataset.n||0)+(el.closest('.scanv')||el.querySelector('canvas')?0:1);
+  let b=null;try{b=await bookPageBlob(el)}catch(e){}if(b&&b.size>1500){tonbSheet([b],`صفحة ${ar(n0)} من «${bt}»`,bt);return}if(!el.querySelector('img,canvas')){toast('انتظر لحد ما تتحمّل الصفحة وجرّب مرة ثانية');return}
+  tonbShot(bt,'ما گدرنا ناخذ هالصفحة مباشرة');return}
+ /* ٢) كتاب نصي: نرسم الصفحة الحالية */
+ if(R&&R.pages&&!$('#reader').classList.contains('fr')){const e=S.lib[R.id]||{},p=e.p||1;try{if(typeof ensurePage==='function')await ensurePage(p)}catch(_){}const bl=R.pages[p-1];
+  if(bl&&bl.length){toast('دا أجهّز الصفحة…');const bs=await textPageBlobs(bl,bt,p);if(bs.length){tonbSheet(bs,`صفحة ${ar(p)} من «${bt}»`,bt);return}}}
+ /* ٣) موقع مضمّن: من لقطة شاشة */
+ tonbShot(bt)}
+function tonbShot(bt,why){const sh=$('#sheet');nbMigrate();
+ sh.innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 6px">حوّل الصفحة للدفتر</h3><p class="mut" style="margin:0 0 14px;font-size:13.5px;line-height:1.8">${why?esc(why)+'. ':''}هذا الكتاب معروض من موقعه، والمتصفح ما يسمح للتطبيق ياخذ صورته مباشرة. الحل سهل:</p>
+ <ol class="tonbsteps"><li><b>خذ لقطة شاشة</b> للصفحة اللي تريدها (زر الجانب ويه رفع الصوت بالآيفون).</li><li><b>دوس الزر جوة</b> واختار اللقطة من الاستديو، والتطبيق يقصّ الأطراف وحده ويحطها بالدفتر.</li></ol>
+ <button class="btn full" data-tonbpick="1" style="margin-top:6px">${MI('image')} اختر لقطة الصفحة</button>`;
+ {const fr=$('#frame iframe')||$('#frame');const r=fr?fr.getBoundingClientRect():null;sh._tonbCrop=r&&r.height>100?{t:r.top,b:r.bottom,l:r.left,r:r.right,W:innerWidth,H:innerHeight}:null}
+ sh._tonbBt=bt;sh.classList.add('on','shz');$('#scrim').classList.add('on','shz')}
+/* لقطة الشاشة: نقصّ شريط الحالة والأطراف الملوّنة (أشرطة التطبيق) ونخلي الصفحة بس */
+async function shotBlob(f,crop){const bmp=await createImageBitmap(f);let w=bmp.width,h=bmp.height;const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(bmp,0,0);try{bmp.close()}catch(e){}
+ /* إذا اللقطة من نفس الشاشة (نفس النسبة) نقصّ مكان الكتاب بالضبط */
+ if(crop&&Math.abs(h/w-crop.H/crop.W)<.03){const k=w/crop.W,t0=Math.max(0,Math.round(crop.t*k)),b0=Math.min(h,Math.round(crop.b*k));if(b0-t0>h*.3){const o=document.createElement('canvas');o.width=w;o.height=b0-t0;o.getContext('2d').drawImage(c,0,t0,w,b0-t0,0,0,w,b0-t0);c.width=c.height=0;const bl=await new Promise(r=>o.toBlob(r,'image/jpeg',.9));o.width=o.height=0;return bl}}
+ let t=0,b=h;try{const d=x.getImageData(0,0,w,h).data;const rowLum=r=>{let s=0,n=0;for(let i=0;i<w;i+=Math.max(1,w>>6)){const o=(r*w+i)*4;s+=(d[o]+d[o+1]+d[o+2])/3;n++}return s/n};const rowVar=r=>{let mn=255,mx=0;for(let i=0;i<w;i+=Math.max(1,w>>6)){const o=(r*w+i)*4,v=(d[o]+d[o+1]+d[o+2])/3;if(v<mn)mn=v;if(v>mx)mx=v}return mx-mn};
+  /* نتخطى ~٦٪ من الأعلى (الساعة والبطارية) ونلگى أول سطر فاتح يبدأ بيه الورق */const s0=Math.round(h*.06);t=s0;for(let r=s0;r<h*.3;r++){if(rowLum(r)>200){t=r;break}}for(let r=h-1;r>h*.7;r--){if(rowLum(r)>200){b=r+1;break}}if(b-t<h*.4){t=s0;b=h}}catch(e){}
+ const o=document.createElement('canvas');o.width=w;o.height=b-t;o.getContext('2d').drawImage(c,0,t,w,b-t,0,0,w,b-t);c.width=c.height=0;const bl=await new Promise(r=>o.toBlob(r,'image/jpeg',.9));o.width=o.height=0;return bl}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-tonbpick]'))return;const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;const bt=$('#sheet')._tonbBt||'كتاب';try{const b=await shotBlob(f,$('#sheet')._tonbCrop);tonbSheet([b],'لقطة من «'+bt+'»',bt)}catch(_){toast('ما گدرنا نفتح الصورة')}};inp.click()});
+async function tonbAdd(id){const sh=$('#sheet'),o=sh._tonb;if(!o)return;sh._tonb=null;let n;const bs=o.bs||[o.b];
  if(id==='new'){n={id:'b'+Date.now().toString(36),t:o.bt.slice(0,60),cv:S.nbs.length%NB_COVERS.length,tp:'blank',pc:'white',u:Date.now(),np:0,th:''};S.nbs.push(n)}else n=S.nbs.find(x=>x.id===id);if(!n)return;
  let d=await IDB.get('nb:'+n.id).catch(()=>null);if(!d||!Array.isArray(d.pages))d={pages:[]};
- const key='nbi:'+n.id+':'+Date.now().toString(36);try{await IDB.set(key,o.b)}catch(e){toast('ما انحفظت الصورة — المساحة ممتلئة؟');return}
- const pg={s:[],x:[],im:key},p0=d.pages[0];if(d.pages.length===1&&p0&&!p0.s.length&&!(p0.x||[]).length&&!p0.im)d.pages=[pg];else d.pages.push(pg);
+ const pgs=[];try{for(let q=0;q<bs.length;q++){const key='nbi:'+n.id+':'+Date.now().toString(36)+q;await IDB.set(key,bs[q]);pgs.push({s:[],x:[],im:key})}}catch(e){toast('ما انحفظت الصورة — المساحة ممتلئة؟');return}
+ const p0=d.pages[0];if(d.pages.length===1&&p0&&!p0.s.length&&!(p0.x||[]).length&&!p0.im&&!(p0.o||[]).length)d.pages=pgs;else d.pages.push(...pgs);
  await IDB.set('nb:'+n.id,d);n.np=d.pages.length;n.u=Date.now();save();closeSheet();try{URL.revokeObjectURL(o.pv)}catch(e){}
- await nbOpen(n.id,d.pages.length-1);nbVib(8);toast('انضافت الصفحة للدفتر — اكتب وارسم فوقها')}
+ await nbOpen(n.id,d.pages.length-pgs.length);nbVib(8);toast('انضافت الصفحة للدفتر — اكتب وارسم فوقها')}
 document.addEventListener('click',e=>{if(e.target.closest('#rtonb')){toNotebook();return}const t=e.target.closest('[data-tonb]');if(t)tonbAdd(t.dataset.tonb)});
 /* ===== صور داخل الصفحة: تتحرك وتكبر وتصغر وتندار، والحبر يرتسم فوقها ===== */
 const nbOSel=()=>{if(!NB||!NB.osel)return null;const pg=NB.d.pages[NB.osel.i];return pg&&(pg.o||[]).find(o=>o.id===NB.osel.id)||null};

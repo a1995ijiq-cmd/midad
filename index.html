@@ -2553,7 +2553,7 @@ function nbBind(pg){const i=+pg.dataset.pg,live=pg.querySelector('.nbl');let lx=
   else if(cur.t==='pen'||cur.t==='brush'){nbDrawStroke(x,cur,sc,drawn);drawn=Math.max(1,n-1)}
   else{x.clearRect(0,0,live.width,live.height);nbDrawStroke(x,cur,sc)}};
  /* إلغاء الرسم الجاري لما يبدأ التكبير بإصبعين */
- pg._cancel=()=>{did=null;clearTimeout(holdT);if(raf){cancelAnimationFrame(raf);raf=0}const er=cur&&cur.t==='erase';cur=null;lasso=null;las=null;if(lx)lx.clearRect(0,0,live.width,live.height);if(er)nbPaint(i)};
+ pg._resetLive=()=>{if(lx){live.width=1;live.height=1;lx=null}};pg._cancel=()=>{did=null;clearTimeout(holdT);if(raf){cancelAnimationFrame(raf);raf=0}const er=cur&&cur.t==='erase';cur=null;lasso=null;las=null;if(lx)lx.clearRect(0,0,live.width,live.height);if(er)nbPaint(i)};
  /* ليزر: أثر متوهّج يختفي وحده وما ينحفظ */
  const lasLoop=()=>{if(!las)return;const now=performance.now(),x=ctxL(),sc=live.width/PW,D=650;las.pts=las.pts.filter(q=>now-q[2]<D);x.clearRect(0,0,live.width,live.height);
   if(!las.pts.length){if(las.up){las=null;return}}else{x.save();x.lineCap='round';x.lineJoin='round';for(let k=1;k<las.pts.length;k++){const a=las.pts[k-1],b=las.pts[k],al=Math.max(0,1-(now-b[2])/D);x.globalAlpha=al;x.shadowColor='#ff2d55';x.shadowBlur=14*NB.dpr;x.strokeStyle='#ff2d55';x.lineWidth=7*sc*(.4+al*.6);x.beginPath();x.moveTo(a[0]*sc,a[1]*sc);x.lineTo(b[0]*sc,b[1]*sc);x.stroke();x.shadowBlur=0;x.strokeStyle='#fff';x.lineWidth=2.4*sc*al;x.stroke()}const t=las.pts[las.pts.length-1];if(!las.up){x.globalAlpha=1;x.shadowColor='#ff2d55';x.shadowBlur=18*NB.dpr;x.fillStyle='#ff2d55';x.beginPath();x.arc(t[0]*sc,t[1]*sc,6*sc,0,7);x.fill();x.shadowBlur=0;x.fillStyle='#fff';x.beginPath();x.arc(t[0]*sc,t[1]*sc,2.6*sc,0,7);x.fill()}x.restore()}
@@ -2697,17 +2697,19 @@ function nbRecog(s){const p=s.p,n=p.length/3;if(n<8)return null;let a=1e9,b=1e9,
 /* التكبير بإصبعين + لمسة بإصبعين تراجع، وبثلاث إعادة */
 function nbPinch(box){if(box._pz)return;box._pz=1;let pz=null;const pt=()=>{const v=[...NB.tp.values()];return{d:Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)||1,mx:(v[0].x+v[1].x)/2,my:(v[0].y+v[1].y)/2}};
  const zm=()=>box.querySelector('.nbzm');
- const end=(cancel,e)=>{const P=pz;pz=null;box.style.overflow='';if(P&&P.raf)cancelAnimationFrame(P.raf);const z=zm();if(z){z.style.transform='';z.classList.remove('pz')}if(!P||!NB)return;
+ const end=(cancel,e)=>{const P=pz;pz=null;box.style.overflow='';if(P&&P.raf)cancelAnimationFrame(P.raf);if(P&&P.items)P.items.forEach(o=>{o.el.style.transform='';o.el.style.willChange=''});if(!P||!NB)return;
   if(!cancel&&P.moved<18&&e.timeStamp-P.t<320){const b=document.querySelector(P.n>=3?'[data-nbx=redo]':'[data-nbx=undo]');if(b){b.click();b.classList.remove('ping');void b.offsetWidth;b.classList.add('ping');nbVib(10)}return}
   if(cancel)return;const nz=Math.min(3,Math.max(1,P.z0*P.s));/* النتيجة النهائية = نفس المعاينة بالضبط: التمرير الجديد = (التمرير القديم − الإزاحة)×نسبة التكبير */
   const tx=P.tx!=null?P.tx:0,ty=P.ty!=null?P.ty:0,nl=P.sx-tx,nt=P.sy-ty;
-  if(Math.abs(nz-P.z0)>.02){NB.z=nz;nbBuild();nbUi();box.scrollLeft=Math.max(0,nl);box.scrollTop=Math.max(0,nt);nbPaintVis(box)}else{box.scrollLeft=Math.max(0,nl);box.scrollTop=Math.max(0,nt)}};
+  if(Math.abs(nz-P.z0)>.02){nbZoomApply(nz);box.scrollLeft=Math.max(0,nl);box.scrollTop=Math.max(0,nt);nbPaintVis(box)}else{box.scrollLeft=Math.max(0,nl);box.scrollTop=Math.max(0,nt)}};
  /* القلم: لمسات الكف أثناء الكتابة ما تسوي تكبير ولا تراجع */
  box.addEventListener('pointerdown',e=>{if(NB&&e.pointerType==='pen'){NB.penDown=1;if(pz)end(true,e);NB.tp.clear()}},true);
  const penUp=e=>{if(NB&&e.pointerType==='pen'){NB.penDown=0;NB.penT=e.timeStamp}};box.addEventListener('pointerup',penUp,true);box.addEventListener('pointercancel',penUp,true);
  box.addEventListener('pointerdown',e=>{if(!NB||e.pointerType!=='touch'||NB.tool==='hand')return;if(e.isPrimary){NB.tp.clear();if(pz)end(true,e);box.style.overflow=''}
   if(NB.penDown||(NB.penT&&e.timeStamp-NB.penT<900))return;NB.tp.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(NB.tp.size===2){box.querySelectorAll('.nbp').forEach(p=>p._cancel&&p._cancel());const r=box.getBoundingClientRect(),q=pt();pz={an:nbAnchorGet(box,q.mx,q.my),d0:q.d,m0x:q.mx-r.left,m0y:q.my-r.top,mx:q.mx-r.left,my:q.my-r.top,sx:box.scrollLeft,sy:box.scrollTop,z0:NB.z,s:1,r,moved:0,t:e.timeStamp,n:2};const z=zm();if(z){z.classList.add('pz');pz.cw=z.offsetWidth;pz.ch=z.offsetHeight}box.style.overflow='hidden'}else if(pz&&NB.tp.size>=3)pz.n=3},true);
+  if(NB.tp.size===2){box.querySelectorAll('.nbp').forEach(p=>p._cancel&&p._cancel());const r=box.getBoundingClientRect(),q=pt();pz={an:nbAnchorGet(box,q.mx,q.my),d0:q.d,m0x:q.mx-r.left,m0y:q.my-r.top,mx:q.mx-r.left,my:q.my-r.top,sx:box.scrollLeft,sy:box.scrollTop,z0:NB.z,s:1,r,moved:0,t:e.timeStamp,n:2};const z=zm();if(z){pz.cw=z.offsetWidth;pz.ch=z.offsetHeight;
+   /* نحرّك الصفحات القريبة بس (كل وحدة طبقة صغيرة) بدل ما نكبّر الدفتر كله كطبقة عملاقة تعلّگ الآيفون */
+   const vh=r.height,M=vh*Math.max(1.5,NB.z*1.2);pz.items=[];for(const el of z.children){const rr=el.getBoundingClientRect();if(rr.bottom>r.top-M&&rr.top<r.bottom+M){el.style.transformOrigin='0 0';el.style.willChange='transform';pz.items.push({el,px:rr.left-r.left+pz.sx,py:rr.top-r.top+pz.sy})}}}box.style.overflow='hidden'}else if(pz&&NB.tp.size>=3)pz.n=3},true);
  box.addEventListener('pointermove',e=>{if(!NB||!NB.tp.has(e.pointerId))return;const o=NB.tp.get(e.pointerId);if(pz)pz.moved+=Math.hypot(e.clientX-o.x,e.clientY-o.y);o.x=e.clientX;o.y=e.clientY;if(!pz||NB.tp.size<2)return;
   const q=pt();/* التكبير يبدأ بس إذا الإصبعين تباعدوا أو تقاربوا بوضوح، غير هيج تمرير بس */if(!pz.go){if(Math.abs(q.d/pz.d0-1)>.12){pz.go=1;pz.d0=q.d}else{pz.s=1}}if(pz.go)pz.s=Math.min(3/pz.z0,Math.max(1/pz.z0,q.d/pz.d0));pz.mx=q.mx-pz.r.left;pz.my=q.my-pz.r.top;
   if(!pz.raf)pz.raf=requestAnimationFrame(()=>{if(!pz)return;pz.raf=0;const z=zm();if(!z)return;/* النقطة اللي بدأت تحت الأصابع تبقى تحتها: موقعها المرئي = -التمرير + c×s + tx */
@@ -2715,7 +2717,7 @@ function nbPinch(box){if(box._pz)return;box._pz=1;let pz=null;const pt=()=>{cons
    /* ما نخلي الصفحة تطلع برا حدودها بالمعاينة، حتى النتيجة النهائية تطابق اللي تشوفه */
    const vw=box.clientWidth,vh=box.clientHeight,W=pz.cw*pz.s,H=pz.ch*pz.s,sl=box.scrollLeft,st=box.scrollTop;
    if(W>=vw)tx=Math.min(sl,Math.max(sl+vw-W,tx));else tx=sl+(vw-W)/2;if(H>=vh)ty=Math.min(st,Math.max(st+vh-H,ty));
-   pz.tx=tx;pz.ty=ty;z.style.transform=`translate3d(${tx}px,${ty}px,0) scale(${pz.s})`})},true);
+   pz.tx=tx;pz.ty=ty;const s=pz.s;for(const o of pz.items||[])o.el.style.transform=`translate3d(${o.px*(s-1)+tx}px,${o.py*(s-1)+ty}px,0) scale(${s})`})},true);
  const upF=c=>e=>{if(!NB||!NB.tp.has(e.pointerId))return;NB.tp.delete(e.pointerId);if(pz&&NB.tp.size<2)end(c,e)};
  box.addEventListener('pointerup',upF(false),true);box.addEventListener('pointercancel',upF(false),true)}
 /* تثبيت نقطة التكبير: نحفظ أي صفحة وأي نقطة بيها (كنسبة) تحت الأصابع، وبعد إعادة البناء نرجّعها لنفس مكان الأصابع بالضبط */
@@ -2723,7 +2725,14 @@ function nbAnchorGet(box,cx,cy){let best=null,bd=1e9;for(const p of box.querySel
 function nbAnchorSet(box,a,cx,cy){const p=box.querySelector(`.nbp[data-pg="${a.i}"]`);if(!p)return;let r=p.getBoundingClientRect();box.scrollLeft+=r.left+a.fx*r.width-cx;box.scrollTop+=r.top+a.fy*r.height-cy;
  /* نرسم الصفحات الظاهرة فوراً حتى ما تومض فاضية */const br=box.getBoundingClientRect();box.querySelectorAll('.nbp').forEach(q=>{const rr=q.getBoundingClientRect();if(rr.bottom>br.top-50&&rr.top<br.bottom+50)nbPaint(+q.dataset.pg)})}
 function nbPaintVis(box){const br=box.getBoundingClientRect();box.querySelectorAll('.nbp').forEach(q=>{const rr=q.getBoundingClientRect();if(rr.bottom>br.top-50&&rr.top<br.bottom+50)nbPaint(+q.dataset.pg)})}
-function nbZoom(z){const box=$('#nbpages');const r=box.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,an=nbAnchorGet(box,cx,cy);NB.z=z;nbBuild();nbUi();if(an)nbAnchorSet(box,an,cx,cy);nbVib(6)}
+/* تطبيق التكبير بدون إعادة بناء الصفحات: نغيّر المقاسات بس، ونفرّغ اللوحات، ونرسم الظاهرة */
+function nbZoomApply(z){const box=$('#nbpages'),zmE=box&&box.querySelector('.nbzm');if(!zmE)return;if(NB.sel)nbSelClear();NB.z=z;box.style.setProperty('--z',z);zmE.style.width=z*100+'%';
+ const p0=box.querySelector('.nbp');NB.W=p0.clientWidth;NB.k=NB.W/PW;NB.dpr=Math.min(2,devicePixelRatio||1,Math.sqrt(4e6/(NB.W*NB.W*PH/PW)));const h=NB.W*PH/PW;
+ box.querySelectorAll('.nbp').forEach(p=>{p.style.height=h+'px';if(p._resetLive)p._resetLive();nbFree(+p.dataset.pg)});NB.d.pages.forEach((_,i)=>nbTexts(i));
+ {const zc=$('#nbzc');if(zc){zc.classList.toggle('on',NB.z>1.01);zc.querySelector('span').textContent=ar(Math.round(NB.z*100))+'٪'}}
+ if(NB.io){NB.io.disconnect();NB.io=new IntersectionObserver(en=>en.forEach(e=>{const i=+e.target.dataset.pg;if(e.isIntersecting)nbPaint(i);else nbFree(i)}),{root:box,rootMargin:NB.z>1.2?'35% 0px':'120% 0px'});box.querySelectorAll('.nbp').forEach(p=>NB.io.observe(p))}
+ nbUi()}
+function nbZoom(z){const box=$('#nbpages');const r=box.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,an=nbAnchorGet(box,cx,cy);nbZoomApply(z);if(an)nbAnchorSet(box,an,cx,cy);nbVib(6)}
 function nbPagesSheet(){nbSheetIn();const sh=$('#sheet'),N=NB.d.pages.length;sh.innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 14px">صفحات الدفتر <small class="mut" style="font-size:13px;font-weight:500">${ar(N)}</small></h3><div class="nbov" style="--paper:${NB_PAPER[NB.n.pc]||'#fff'}">${NB.d.pages.map((_,i)=>`<div class="nbovi ${i===NB.cur?'on':''}"><button class="nbovp" data-nbgo="${i}" aria-label="الصفحة ${ar(i+1)}"><img alt="" data-ovi="${i}"></button><div class="nbovm"><b>${ar(i+1)}</b><button data-nbdup="${i}" aria-label="نسخ الصفحة">${MI('copy')}</button></div></div>`).join('')}<button class="nbovadd" data-nbx="addend" aria-label="صفحة جديدة">${MI('addpage')}</button></div>`;
  sh.classList.add('on');$('#scrim').classList.add('on');const imgs=[...sh.querySelectorAll('[data-ovi]')];let k=0;const step=()=>{if(!NB||!sh.classList.contains('on'))return;const t0=performance.now();while(k<imgs.length&&performance.now()-t0<12){const im=imgs[k++];try{im.src=nbRender(+im.dataset.ovi,.24).toDataURL('image/webp',.7)}catch(e){}im.onload=()=>im.classList.add('ld')}if(k<imgs.length)requestAnimationFrame(step)};requestAnimationFrame(step);
  const on=sh.querySelector('.nbovi.on');if(on)setTimeout(()=>on.scrollIntoView({block:'nearest'}),50)}

@@ -3347,9 +3347,85 @@ const isIQ=r=>typeof r==='string'&&r.startsWith('iq');
 let QAPPROX=false;
 /* توقيتات تقريبية للآيات: توزيع مدة الملف على الآيات حسب عدد حروفها بعد مقدمة قصيرة */
 function qBuildApprox(){const au=$('#qaudio'),v=$('#qview');if(!au||!v||!isFinite(au.duration)||!au.duration)return false;const els=[...v.querySelectorAll('.qp .qa')];if(!els.length)return false;
+ {const c=qSyncGet(S.quran.rid,S.quran.ch);if(c&&c.length===els.length+1&&qSyncApply(c,els))return true}
  const ch=S.quran.ch,dur=au.duration*1000,intro=ch===9?1500:Math.min(9000,dur*0.045),lens=els.map(e=>Math.max(4,(e.textContent||'').replace(/[ً-ٰٟۖ-ۭ\s﴿﴾٠-٩]/g,'').length+6)),tot=lens.reduce((a,b)=>a+b,0);
  let t=intro;QTS=els.map((e,i)=>{const f=t;t+=(dur-intro)*lens[i]/tot;return {k:e.dataset.k,f,t}});return true}
 async function quranReciters(){try{return ((await qget('/resources/recitations?language=ar','q:recs')).recitations||[]).filter(r=>!QHIDE.test((r.reciter_name||'')+' '+(r.translated_name&&r.translated_name.name||'')))}catch(e){return []}}
+/* ===== تأشير دقيق للقرّاء العراقيين =====
+ ما عدنا توقيتات جاهزة لهالقرّاء، فنحلّل صوت السورة نفسه: نقيس علو الصوت كل ٢٠ ملّي ثانية، نلقى الوقفات (السكتات)،
+ وبعدين نختار أنسب وقفة لنهاية كل آية بالبرمجة الديناميكية: مدة كل آية لازم تناسب طولها بالحروف، والوقفات الأطول أرجح.
+ النتيجة تنحفظ بالجهاز، فالتحليل يصير مرة وحدة لكل سورة وقارئ. */
+const QSYV=2,qSyncKey=(rid,ch)=>`qts${QSYV}:${rid}:${ch}`;
+function qSyncGet(rid,ch){try{return JSON.parse(localStorage.getItem(qSyncKey(rid,ch))||'null')}catch(e){return null}}
+const qLetters=t=>(t||'').replace(/[ً-ٰٟۖ-ۭ\s﴿﴾٠-٩0-9]/g,'').length;
+function qUnits(els){const U=[];els.forEach(e=>{const ps=(e.textContent||'').split(/[ۖۗۘۚۛ]/).map(qLetters);const P=ps.filter((v,i)=>v>0||i===ps.length-1);P.forEach((L,i)=>U.push({L:L+(i===P.length-1?5:2),last:i===P.length-1}))});return U}
+function qSyncApply(B,els){if(!B||B.length!==els.length+1)return false;QTS=els.map((e,i)=>({k:e.dataset.k,f:i?Math.max(0,B[i]*1000-150):0,t:i+1<els.length?Math.max(0,B[i+1]*1000-150):9e9}));QAPPROX=false;qLastK='';const au=$('#qaudio');if(au&&!au.paused)qFollow(au.currentTime*1000);return true}
+/* المحاذاة: الآيات تنقسم لوحدات عند علامات الوقف (ۖ ۗ ۚ ۛ ۘ) لأن القارئ عادة يقف عندها؛ نختار لكل وحدة وقفة أو نوصلها باللي بعدها.
+ units=[{L حروف, last آخر وحدة بالآية}] ، الناتج B: بداية كل آية ونهاية الأخيرة */
+function qAlign(gaps,S0,E,units,N,ch,Jmax,P){P=P||{};const W=P.W||8,BN=P.BN||.55,SK=P.SK||1,SKT=P.SKT||.3,MID=P.MID??.2,JN=P.JN??2;
+ const K=units.length,Ltot=units.reduce((a,u)=>a+u.L,0);
+ const C=[{t:S0,g:0}];gaps.forEach(g=>{if(g.e>S0+.4&&g.e<E-.4)C.push({t:g.e,g:g.e-g.s})});const M=C.length;
+ const sk=new Float64Array(M+1);for(let i=0;i<M;i++)sk[i+1]=sk[i]+SK*Math.max(0,C[i].g-SKT);
+ const bon=g=>g?BN*Math.log(1+g/.25):0,seg=(d,x)=>d<=0?1e9:W*Math.pow(Math.log(d/x),2);
+ /* Jmax: محاذاة جزئية لحد الوحدة Jmax */
+ const KK=Jmax?Jmax:K;
+ const run=r=>{const bas=ch!==1&&ch!==9,IX=bas?[23*r*1.3,50*r*1.3]:[27*r*1.3];
+  const intro=d=>{let c=d<.9?0:12;IX.forEach(x=>{if(d>.4)c=Math.min(c,1.5*Math.pow(Math.log(d/x),2))});return c+(d>60?20:0)};
+  const d0=new Float64Array(M);for(let i=0;i<M;i++)d0[i]=intro(C[i].t-S0)-bon(C[i].g)+sk[i]-sk[1];
+  const dp=[],bq=[],bj=[];const get=(k)=>k<0?d0:dp[k];
+  const lastK=Jmax?KK:K-1;
+  const cum=new Float64Array(K);{let a=0;for(let k=0;k<K;k++){a+=units[k].L;cum[k]=a}}const t0b=S0+(ch!==1&&ch!==9?6:2);
+  const lb=t=>{let a=0,b=M;while(a<b){const m=(a+b)>>1;if(C[m].t<t)a=m+1;else b=m}return a};
+  for(let k=0;k<lastK;k++){const ex=t0b+cum[k]*r,band=.3*(ex-S0)+40,iA=Math.max(1,lb(ex-band)),iB=Math.min(M,lb(ex+band));const cur=new Float64Array(M).fill(1e18),BQ=new Int32Array(M).fill(-1),BJ=new Int8Array(M);
+   let x=0,pen=0;for(let j=k;j>=Math.max(0,k-4);j--){x+=units[j].L*r;if(j<k&&units[j].last)pen+=JN;const prev=get(j-1),xx=x;let lo=0;
+    for(let i=iA;i<iB;i++){const t=C[i].t,mn=t-4*xx,mx=t-.3*xx;while(lo<i&&C[lo].t<mn)lo++;let best=1e18,bp=-1;for(let q=lo;q<i&&C[q].t<=mx;q++){const v=prev[q];if(v>=1e17)continue;const c=v+seg(t-C[q].t,xx)+sk[i]-sk[q+1];if(c<best){best=c;bp=q}}
+     if(bp>=0){const c=best+pen-bon(C[i].g)+(units[k].last?0:MID);if(c<cur[i]){cur[i]=c;BQ[i]=bp;BJ[i]=k-j}}}}
+   dp.push(cur);bq.push(BQ);bj.push(BJ)}
+  /* الوحدة الأخيرة */
+  let bc=1e18,bi=-1,bjj=0,endT=E;
+  if(Jmax){const D=dp[KK-1];for(let i=0;i<M;i++)if(D[i]<bc){bc=D[i];bi=i}if(bi<0)return null;}
+  else{let x=0,pen=0;for(let j=K-1;j>=Math.max(0,K-5);j--){x+=units[j].L*r;if(j<K-1&&units[j].last)pen+=JN;const prev=get(j-1);for(let q=0;q<M;q++){const v=prev[q];if(v>=1e17)continue;const c=v+seg(E-C[q].t,x)+sk[M]-sk[q+1]+pen;if(c<bc){bc=c;bi=q;bjj=K-1-j}}}if(bi<0)return null}
+  /* رجوع: نهاية كل وحدة */
+  const ue=new Float64Array(Jmax?KK:K);let k,i;
+  if(Jmax){k=KK-1;i=bi}else{const j0=K-1-bjj,t0=C[bi].t;let lt=0;for(let j=j0;j<=K-1;j++)lt+=units[j].L;let acc=0;for(let j=j0;j<=K-1;j++){acc+=units[j].L;ue[j]=t0+(E-t0)*acc/lt}k=j0-1;i=bi}
+  while(k>=0){const q=bq[k][i],nb=bj[k][i],j0=k-nb,t1=C[i].t,t0=C[q].t;let lt=0;for(let j=j0;j<=k;j++)lt+=units[j].L;let acc=0;for(let j=j0;j<=k;j++){acc+=units[j].L;ue[j]=t0+(t1-t0)*acc/lt}k=j0-1;i=q}
+  const st=C[i].t;return {st,ue}};
+ let r=(E-S0)/(Ltot+30),res=null;for(let it=0;it<3;it++){const o=run(r);if(!o)break;res=o;const n=o.ue.length,end=o.ue[n-1];let used=0;for(let j=0;j<n;j++)used+=units[j].L;r=Math.max(.02,(end-o.st)/used)}
+ if(!res)return null;const B=[res.st];res.ue.forEach((t,j)=>{if(units[j].last)B.push(t)});return B}
+function qGaps(env,fs){const n=env.length;if(n<50)return {gaps:[],S0:0,E:n*fs};
+ const sm=new Float32Array(n);for(let i=0;i<n;i++){const w=[];for(let k=Math.max(0,i-2);k<=Math.min(n-1,i+2);k++)w.push(env[k]);w.sort((a,b)=>a-b);sm[i]=w[w.length>>1]}
+ const st=Array.from(sm).filter(v=>v>-95).sort((a,b)=>a-b);const pc=q=>st[Math.min(st.length-1,Math.floor(st.length*q))]||-60;const lo=pc(.12),hi=pc(.85),thr=lo+.33*(hi-lo);
+ let S0=0,E=n;for(let i=0;i<n;i++)if(sm[i]>thr){S0=i;break}for(let i=n-1;i>=0;i--)if(sm[i]>thr){E=i+1;break}
+ const gaps=[];let a=-1;for(let i=S0;i<E;i++){if(sm[i]<=thr){if(a<0)a=i}else if(a>=0){if((i-a)*fs>=.24)gaps.push({s:a*fs,e:i*fs});a=-1}}
+ return {gaps,S0:S0*fs,E:E*fs}}
+let qSyncJob=null;
+async function qSync(rid,ch,url,blob){const key=qSyncKey(rid,ch);if(localStorage.getItem(key))return;if(qSyncJob&&qSyncJob.key===key)return;if(qSyncJob)qSyncJob.stop=1;
+ const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)return;const job={key,stop:0};qSyncJob=job;const t0=Date.now();
+ const live=()=>!job.stop&&S.quran.ch===ch&&S.quran.rid===rid&&qSyncJob===job;
+ const els=()=>[...($('#qview')||document).querySelectorAll('.qp .qa')];
+ try{const SR=22050,FS=.02,FN=Math.round(SR*FS),ctx=new AC(1,SR,SR);const dec=b=>new Promise((res,rej)=>{try{const p=ctx.decodeAudioData(b,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});
+  const env=[];let tDec=0;
+  const feed=async u8=>{let ab;try{ab=await dec(u8.buffer.slice(u8.byteOffset,u8.byteOffset+u8.byteLength))}catch(e){return}const d=ab.getChannelData(0),d2=ab.numberOfChannels>1?ab.getChannelData(1):null,n=Math.floor(d.length/FN);
+   for(let f=0;f<n;f++){let sq=0;const o=f*FN;for(let k=0;k<FN;k++){const v=d2?(d[o+k]+d2[o+k])*.5:d[o+k];sq+=v*v}env.push(10*Math.log10(sq/FN+1e-10))}tDec+=ab.duration;const pad=Math.round((ab.duration-n*FS)/FS);for(let k=0;k<pad;k++)env.push(env[env.length-1]||-100)};
+  let reader=null,total=0;
+  if(blob){reader=blob.stream?blob.stream().getReader():null;total=blob.size}
+  if(!reader){let res=null;try{res=await fetch(url,{mode:'cors'});if(!res.ok)res=null}catch(e){res=null}if(!res)res=await fetch(PROXY+encodeURIComponent(url));if(!res.ok||!res.body)throw new Error('net');total=+res.headers.get('content-length')||0;reader=res.body.getReader()}
+  job.cancel=()=>{try{reader.cancel()}catch(e){}};
+  const CH=1572864;let parts=[],plen=0,got=0,nfeed=0,lastPart=0;
+  const flush=async()=>{if(!plen)return;const u=new Uint8Array(plen);let o=0;parts.forEach(p=>{u.set(p,o);o+=p.length});parts=[];plen=0;await feed(u);nfeed++};
+  while(true){if(!live()){job.cancel();return}const {done,value}=await reader.read();if(done)break;parts.push(value);plen+=value.length;got+=value.length;
+   if(plen>=CH){await flush();
+    /* تأشير جزئي: نضبط الآيات اللي تحللت، والباقي تقريبي لحد ما يكمل التحليل */
+    if(nfeed-lastPart>=4){lastPart=nfeed;const E2=els(),au=$('#qaudio');if(E2.length&&au&&isFinite(au.duration)){const g=qGaps(env,FS),U=qUnits(E2),Ltot=U.reduce((a,u)=>a+u.L,0),front=env.length*FS-20,dur=au.duration;
+     let cum=0,J=0,na=0;const rr=(dur-g.S0)/(Ltot+30);for(let k=0;k<U.length;k++){cum+=U[k].L;if(g.S0+cum*rr<front){if(U[k].last){J=k+1;na++}}else break}
+     if(na>=3&&na<E2.length){const B=qAlign(g.gaps,g.S0,front,U,E2.length,ch,J);if(B&&B.length===na+1&&live()){const lens=E2.map(e=>qLetters(e.textContent)+5),rest=lens.slice(na),rt=rest.reduce((a,b)=>a+b,0),Bf=B.slice();let t=B[na];rest.forEach(l=>{t+=(dur-B[na])*l/rt;Bf.push(t)});Bf[E2.length]=dur;qSyncApply(Bf,E2)}}}}}
+   await new Promise(r=>setTimeout(r,0))}
+  await flush();if(!live())return;
+  const E2=els();if(!E2.length)return;const au=$('#qaudio');const sc=au&&isFinite(au.duration)&&tDec&&Math.abs(au.duration/tDec-1)<.04?au.duration/tDec:1;
+  const g=qGaps(env,FS);g.gaps.forEach(x=>{x.s*=sc;x.e*=sc});const B=qAlign(g.gaps,g.S0*sc,g.E*sc,qUnits(E2),E2.length,ch);if(!B||B.length!==E2.length+1)return;
+  const Br=B.map(v=>Math.round(v*100)/100);try{localStorage.setItem(key,JSON.stringify(Br))}catch(e){}qSyncApply(Br,E2);
+  if(Date.now()-t0>2500)toast('انضبط تأشير الآيات على صوت القارئ ✓')}
+ catch(e){}finally{if(qSyncJob===job)qSyncJob=null}}
 let QTS=null,qLastK='',qUserScroll=0,QMODE='ch',QV=null,QVi=0,QSTART=0;
 function qFollow(ms){const v=$('#qview');if(!v)return;
  if(ms==null||!QTS||!QTS.length){v.querySelectorAll('.qa.qon').forEach(e=>e.classList.remove('qon'));qLastK='';return}
@@ -3386,7 +3462,7 @@ async function qLoadVerses(ch,rid){const j=await qget(`/recitations/${rid}/by_ch
 function qPrep(ch){ch=ch||S.quran.ch;if(!ch)return Promise.resolve();const key=ch+':'+S.quran.rid;if(qPrepP&&qPrepP.key===key&&(!qPrepP.done||qReady()))return qPrepP;
  const p=(async()=>{
   const offl=qDlHas(ch)?await IDB.get(qDlKey(S.quran.rid,ch)).catch(()=>null):null;const offU=offl?URL.createObjectURL(offl):null;
-  if(isIQ(S.quran.rid)){const R0=QIRAQ.find(x=>x.id===S.quran.rid);if(R0){const au=qAudio(),k=ch+':'+R0.id,url=offU||R0.u+String(ch).padStart(3,'0')+'.mp3';QMODE='ch';QV=null;QAPPROX=true;QTS=null;if(au.dataset.k!==k){au.dataset.k=k;au.dataset.url=url;au.src=url;au.load()}else if(au.readyState>=1)qBuildApprox();S.quran.cur=k;return}S.quran.rid=8;save()}
+  if(isIQ(S.quran.rid)){const R0=QIRAQ.find(x=>x.id===S.quran.rid);if(R0){const au=qAudio(),k=ch+':'+R0.id,url=offU||R0.u+String(ch).padStart(3,'0')+'.mp3';QMODE='ch';QV=null;QAPPROX=true;QTS=null;if(au.dataset.k!==k){au.dataset.k=k;au.dataset.url=url;au.src=url;au.load()}else if(au.readyState>=1)qBuildApprox();S.quran.cur=k;setTimeout(()=>qSync(R0.id,ch,R0.u+String(ch).padStart(3,'0')+'.mp3',offl),300);return}S.quran.rid=8;save()}
   QAPPROX=false;const rs=await qRecs();if(rs.length&&!rs.some(r=>r.id===S.quran.rid)){S.quran.rid=rs.some(r=>r.id===8)?8:rs[0].id;save()}
   const rid=S.quran.rid,k=ch+':'+rid,au=qAudio();
   const j=await qget(`/chapter_recitations/${rid}/${ch}?segments=true`,`q:cr2:${rid}:${ch}`);const af=j.audio_file||{};
@@ -3450,7 +3526,7 @@ async function quranPickReciter(){
  const recs=await quranReciters();if(!recs.length){toast('تعذّر تحميل قائمة القرّاء');return}
  $('#rmt').textContent='اختر القارئ';const m=$('#rmodal');m.classList.add('on');$('#rmta').style.display='none';$('[data-act=rmsave]').style.display='none';
  let box=$('#qtaf');if(!box){box=document.createElement('div');box.id='qtaf';$('#rmta').after(box)}
- box.innerHTML=`<div class="qrh"><i class="ph-fill ph-map-pin"></i> قرّاء العراق</div><div class="qrecs">${QIRAQ.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.n)}</span><small>مرتّل · متابعة تقريبية</small></button>`).join('')}</div><div class="qrh"><i class="ph-fill ph-microphone-stage"></i> قرّاء آخرون</div><div class="qrecs">${recs.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.translated_name&&r.translated_name.name||r.reciter_name)}</span><small>${r.style==='Muallim'?'تعليمي (المصحف المعلّم)':r.style==='Mujawwad'?'مجوّد':r.style==='Murattal'?'مرتّل':''}</small></button>`).join('')}</div>`;
+ box.innerHTML=`<div class="qrh"><i class="ph-fill ph-map-pin"></i> قرّاء العراق</div><div class="qrecs">${QIRAQ.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.n)}</span><small>مرتّل · تأشير مضبوط على الصوت</small></button>`).join('')}</div><div class="qrh"><i class="ph-fill ph-microphone-stage"></i> قرّاء آخرون</div><div class="qrecs">${recs.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.translated_name&&r.translated_name.name||r.reciter_name)}</span><small>${r.style==='Muallim'?'تعليمي (المصحف المعلّم)':r.style==='Mujawwad'?'مجوّد':r.style==='Murattal'?'مرتّل':''}</small></button>`).join('')}</div>`;
 }
 /* ---------- مشغّل الكتب الصوتية ---------- */
 async function openAudio(b){

@@ -2668,7 +2668,7 @@ document.addEventListener('click',e=>{if(!NB)return;const t=e.target.closest('[d
  if(d.nbdup!=null){const g=+d.nbdup;NB.d.pages.splice(g+1,0,JSON.parse(JSON.stringify(NB.d.pages[g])));NB.undo=[];NB.redo=[];nbBuild();nbUi();nbSave();nbVib(8);nbPagesSheet();toast('انسخت الصفحة '+ar(g+1));return}
  if(d.nbfont){const T=NB.T.text;T.f=d.nbfont;save();nbTxApply(t=>t.f=d.nbfont);closeSheet();nbUi();return}
  if(d.nbt){if(d.nbt!==NB.tool)nbVib(6);if(d.nbt!=='shape')nbShClear();if(d.nbt!=='text'&&NB.ftx){NB.ftx=null;document.querySelectorAll('.nbtxw.on').forEach(w=>w.classList.remove('on'));document.activeElement?.blur?.()}if(NB.tool!=='lasso'||d.nbt!=='lasso')nbSelClear();NB.tool=d.nbt;S.nbTool=NB.tool;nbUi()}
- else if(d.nbpre!=null){const T=NB.T[NB.tool];T.c=T.pre[+d.nbpre];save();if(NB.tool==='text')nbTxApply(t=>t.c=T.c);nbUi();if(NB.sel)nbSelColor(T.c)}
+ else if(d.nbpre!=null){const T=NB.T[NB.tool];T.c=T.pre[+d.nbpre];save();if(NB.tool==='text')nbTxApply(t=>t.c=T.c);nbShApply(st=>st.c=T.c);nbUi();if(NB.sel)nbSelColor(T.c)}
  else if(d.nbcol){nbSetColor(d.nbcol);closeSheet()}
  else if(d.nbw){NB.T[NB.tool].w=+d.nbw;save();if(NB.tool==='text')nbTxApply(t=>t.fs=+d.nbw);nbShApply(st=>st.w=+d.nbw);nbUi()}
  else if(d.nbshape){NB.T.shape.k=d.nbshape;save();nbUi()}

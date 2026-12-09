@@ -3399,9 +3399,9 @@ function qGaps(env,fs){const n=env.length;if(n<50)return {gaps:[],S0:0,E:n*fs};
  const gaps=[];let a=-1;for(let i=S0;i<E;i++){if(sm[i]<=thr){if(a<0)a=i}else if(a>=0){if((i-a)*fs>=.24)gaps.push({s:a*fs,e:i*fs});a=-1}}
  return {gaps,S0:S0*fs,E:E*fs}}
 let qSyncJob=null;
-async function qSync(rid,ch,url,blob){const key=qSyncKey(rid,ch);if(localStorage.getItem(key))return;if(qSyncJob&&qSyncJob.key===key)return;if(qSyncJob)qSyncJob.stop=1;
+async function qSync(rid,ch,url,blob){/* التحليل فقط من الملف المنزّل بالجهاز، حتى ما يثقّل التشغيل العادي */if(!blob)return;const key=qSyncKey(rid,ch);if(localStorage.getItem(key))return;if(qSyncJob&&qSyncJob.key===key)return;if(qSyncJob)qSyncJob.stop=1;
  const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)return;const job={key,stop:0};qSyncJob=job;const t0=Date.now();
- const live=()=>!job.stop&&S.quran.ch===ch&&S.quran.rid===rid&&qSyncJob===job;
+ const live=()=>!job.stop&&S.quran.ch===ch&&S.quran.rid===rid&&qSyncJob===job&&!!$('#qview');
  const els=()=>[...($('#qview')||document).querySelectorAll('.qp .qa')];
  try{const SR=22050,FS=.02,FN=Math.round(SR*FS),ctx=new AC(1,SR,SR);const dec=b=>new Promise((res,rej)=>{try{const p=ctx.decodeAudioData(b,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});
   const env=[];let tDec=0;
@@ -3462,7 +3462,7 @@ async function qLoadVerses(ch,rid){const j=await qget(`/recitations/${rid}/by_ch
 function qPrep(ch){ch=ch||S.quran.ch;if(!ch)return Promise.resolve();const key=ch+':'+S.quran.rid;if(qPrepP&&qPrepP.key===key&&(!qPrepP.done||qReady()))return qPrepP;
  const p=(async()=>{
   const offl=qDlHas(ch)?await IDB.get(qDlKey(S.quran.rid,ch)).catch(()=>null):null;const offU=offl?URL.createObjectURL(offl):null;
-  if(isIQ(S.quran.rid)){const R0=QIRAQ.find(x=>x.id===S.quran.rid);if(R0){const au=qAudio(),k=ch+':'+R0.id,url=offU||R0.u+String(ch).padStart(3,'0')+'.mp3';QMODE='ch';QV=null;QAPPROX=true;QTS=null;if(au.dataset.k!==k){au.dataset.k=k;au.dataset.url=url;au.src=url;au.load()}else if(au.readyState>=1)qBuildApprox();S.quran.cur=k;setTimeout(()=>qSync(R0.id,ch,R0.u+String(ch).padStart(3,'0')+'.mp3',offl),300);return}S.quran.rid=8;save()}
+  if(isIQ(S.quran.rid)){const R0=QIRAQ.find(x=>x.id===S.quran.rid);if(R0){const au=qAudio(),k=ch+':'+R0.id,url=offU||R0.u+String(ch).padStart(3,'0')+'.mp3';QMODE='ch';QV=null;QAPPROX=true;QTS=null;if(au.dataset.k!==k){au.dataset.k=k;au.dataset.url=url;au.src=url;au.load()}else if(au.readyState>=1)qBuildApprox();S.quran.cur=k;if(offl)setTimeout(()=>qSync(R0.id,ch,'',offl),300);return}S.quran.rid=8;save()}
   QAPPROX=false;const rs=await qRecs();if(rs.length&&!rs.some(r=>r.id===S.quran.rid)){S.quran.rid=rs.some(r=>r.id===8)?8:rs[0].id;save()}
   const rid=S.quran.rid,k=ch+':'+rid,au=qAudio();
   const j=await qget(`/chapter_recitations/${rid}/${ch}?segments=true`,`q:cr2:${rid}:${ch}`);const af=j.audio_file||{};
@@ -3484,7 +3484,7 @@ async function qDownload(ch,quiet){const rid=S.quran.rid,k=rid+':'+ch;if(qDlHas(
   const btn=()=>document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);
   const blob=await fetchProg(url,(g,t)=>{const b=btn();if(b)b.innerHTML=`<span class="qdlp">${ar(Math.round(t?g/t*100:0))}٪</span>`;qDlPill(ch,t?g/t*100:0,t?`${fmtSize(g)} من ${fmtSize(t)}`:fmtSize(g))});
   if(blob.size<20000)throw new Error('bad');
-  await IDB.set(qDlKey(rid,ch),blob);S.quran.dl=S.quran.dl||{};S.quran.dl[k]=blob.size;save();
+  await IDB.set(qDlKey(rid,ch),blob);S.quran.dl=S.quran.dl||{};S.quran.dl[k]=blob.size;save();if(isIQ(rid)&&S.quran.ch===ch&&S.quran.rid===rid)setTimeout(()=>qSync(rid,ch,'',blob),500);
   const b=btn();if(b)b.innerHTML='<i class="ph-fill ph-check-circle"></i>';if(!quiet)toast(`حُفظت تلاوة سورة ${(QS[ch-1]||{}).name_arabic||''} بجهازك ✓`);return true}
  catch(e){if(!quiet)toast(e.message==='na'?'تنزيل هذا القارئ غير متاح — اختر قارئاً آخر':'تعذّر تنزيل التلاوة، حاول مرة ثانية');const b=document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);if(b)b.innerHTML='<i class="ph-bold ph-download-simple"></i>';return false}
  finally{qDlBusy=null;if(!qDlAll)qDlPillHide()}}
@@ -3526,7 +3526,7 @@ async function quranPickReciter(){
  const recs=await quranReciters();if(!recs.length){toast('تعذّر تحميل قائمة القرّاء');return}
  $('#rmt').textContent='اختر القارئ';const m=$('#rmodal');m.classList.add('on');$('#rmta').style.display='none';$('[data-act=rmsave]').style.display='none';
  let box=$('#qtaf');if(!box){box=document.createElement('div');box.id='qtaf';$('#rmta').after(box)}
- box.innerHTML=`<div class="qrh"><i class="ph-fill ph-map-pin"></i> قرّاء العراق</div><div class="qrecs">${QIRAQ.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.n)}</span><small>مرتّل · تأشير مضبوط على الصوت</small></button>`).join('')}</div><div class="qrh"><i class="ph-fill ph-microphone-stage"></i> قرّاء آخرون</div><div class="qrecs">${recs.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.translated_name&&r.translated_name.name||r.reciter_name)}</span><small>${r.style==='Muallim'?'تعليمي (المصحف المعلّم)':r.style==='Mujawwad'?'مجوّد':r.style==='Murattal'?'مرتّل':''}</small></button>`).join('')}</div>`;
+ box.innerHTML=`<div class="qrh"><i class="ph-fill ph-map-pin"></i> قرّاء العراق</div><div class="qrecs">${QIRAQ.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.n)}</span><small>مرتّل · نزّل السورة حتى ينضبط التأشير</small></button>`).join('')}</div><div class="qrh"><i class="ph-fill ph-microphone-stage"></i> قرّاء آخرون</div><div class="qrecs">${recs.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.translated_name&&r.translated_name.name||r.reciter_name)}</span><small>${r.style==='Muallim'?'تعليمي (المصحف المعلّم)':r.style==='Mujawwad'?'مجوّد':r.style==='Murattal'?'مرتّل':''}</small></button>`).join('')}</div>`;
 }
 /* ---------- مشغّل الكتب الصوتية ---------- */
 async function openAudio(b){

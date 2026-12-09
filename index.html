@@ -2564,7 +2564,7 @@ function nbBind(pg){const i=+pg.dataset.pg,live=pg.querySelector('.nbl');let lx=
  const armHold=()=>{clearTimeout(holdT);if(!cur||cur.t==='shape'||!['pen','ball','brush'].includes(cur.t))return;holdT=setTimeout(()=>{if(!cur||cur.t==='shape')return;const r=nbRecog(cur);if(!r)return;if(raf){cancelAnimationFrame(raf);raf=0}cur={t:'shape',k:r.k,c:cur.c,w:cur.t==='brush'?cur.w*.6:cur.w*(cur.t==='pen'?.85:1),sh:cur.sh,p:r.p,_lock:r.k!=='line'};const x=ctxL();x.clearRect(0,0,live.width,live.height);nbDrawStroke(x,cur,live.width/PW);nbVib(14);live.classList.remove('snap');void live.offsetWidth;live.classList.add('snap')},520)};
  /* تعديل الأشكال: نقاط بالأطراف/الزوايا للتكبير والتصغير بحرية، وسحب الشكل نفسه لتحريكه */
  const shH=s=>s.k==='line'||s.k==='arrow'?[[0,1],[3,4]]:[[0,1],[3,1],[0,4],[3,4]];
- const shHit=(s,X,Y)=>{const R0=26/NB.k,p=s.p;for(const c of shH(s)){if(Math.hypot(p[c[0]]-X,p[c[1]]-Y)<R0)return{m:'h',c}}const tol=Math.max(16/NB.k,(s.w||3)*1.5);
+ const shHit=(s,X,Y,selected)=>{const R0=34/NB.k,p=s.p;let bh=null,bd=R0;for(const c of shH(s)){const d=Math.hypot(p[c[0]]-X,p[c[1]]-Y);if(d<bd){bd=d;bh=c}}if(bh)return{m:'h',c:bh};const tol=Math.max((selected?30:22)/NB.k,(s.w||3)*1.5);
   if(s.k==='line'||s.k==='arrow'){const ax=p[0],ay=p[1],bx=p[3],by=p[4],L2=(bx-ax)**2+(by-ay)**2||1,t=Math.max(0,Math.min(1,((X-ax)*(bx-ax)+(Y-ay)*(by-ay))/L2));if(Math.hypot(ax+t*(bx-ax)-X,ay+t*(by-ay)-Y)<tol)return{m:'move'};return null}
   const x0=Math.min(p[0],p[3]),x1=Math.max(p[0],p[3]),y0=Math.min(p[1],p[4]),y1=Math.max(p[1],p[4]);return X>x0-tol&&X<x1+tol&&Y>y0-tol&&Y<y1+tol?{m:'move'}:null};
  pg._shDraw=(s,withStroke)=>{const x=ctxL(),sc=live.width/PW,d=NB.dpr;x.clearRect(0,0,live.width,live.height);if(!s)return;if(withStroke)nbDrawStroke(x,s,sc);const p=s.p,x0=Math.min(p[0],p[3])*sc,x1=Math.max(p[0],p[3])*sc,y0=Math.min(p[1],p[4])*sc,y1=Math.max(p[1],p[4])*sc;x.save();
@@ -2581,10 +2581,11 @@ function nbBind(pg){const i=+pg.dataset.pg,live=pg.querySelector('.nbl');let lx=
   if(NB.tool==='eraser'){/* ممحاة جزئية: تمسح بس المكان اللي تمر عليه */cur={t:'erase',c:'#000',w:NB.T.eraser.w,p:[Math.round(X*10)/10,Math.round(Y*10)/10,.5]};drawn=0;if(!raf)raf=requestAnimationFrame(frame);return}
   if(NB.tool==='lasso'){lasso=[X,Y];return}
   if(NB.tool==='laser'){const st=!las;las=las||{pts:[]};las.up=false;las.pts.push([X,Y,performance.now()]);ctxL();if(st)requestAnimationFrame(lasLoop);return}
-  const T=NB.T[NB.tool];if(NB.tool==='shape'){const S2=NB.d.pages[i].s;let k=NB.shSel&&NB.shSel.i===i?NB.shSel.k:-1,h=k>=0&&S2[k]&&S2[k].t==='shape'?shHit(S2[k],X,Y):null;
+  const T=NB.T[NB.tool];if(NB.tool==='shape'){const S2=NB.d.pages[i].s;let k=NB.shSel&&NB.shSel.i===i?NB.shSel.k:-1,h=k>=0&&S2[k]&&S2[k].t==='shape'?shHit(S2[k],X,Y,true):null;
    if(!h){k=-1;for(let q=S2.length-1;q>=0;q--){if(S2[q].t==='shape'){const r=shHit(S2[q],X,Y);if(r&&r.m==='move'){k=q;h=r;break}}}}
    if(h){if(NB.shSel&&NB.shSel.i!==i)nbShClear();NB.shSel={i,k};nbSnap(i);shE={k,h,x:X,y:Y,o:S2[k].p.slice(),mv:0};nbPaint(i,[k]);pg._shDraw(S2[k],true);nbUi();return}
-   if(NB.shSel)nbShClear();cur={t:'shape',k:T.k||'rect',c:T.c,w:T.w,sh:NB.sh,p:[X,Y,0,X,Y,0]};return}
+   /* إذا أكو شكل محدد ولمست مكان فاضي: اللمسة تلغي التحديد بس، ما ترسم شكل جديد بالغلط */
+   if(NB.shSel){nbShClear();nbUi();return}cur={t:'shape',k:T.k||'rect',c:T.c,w:T.w,sh:NB.sh,p:[X,Y,0,X,Y,0]};return}
   cur={t:NB.tool,c:T.c,w:T.w,sh:NB.sh&&NB.tool!=='hl',p:[Math.round(X*10)/10,Math.round(Y*10)/10,NB.tool==='ball'||NB.tool==='hl'?.5:.5],_t:e.timeStamp};drawn=0;ctxL();if(!raf)raf=requestAnimationFrame(frame)};
  const move=e=>{if(did!=null&&e.pointerId!==did&&!(NB.penSeen&&e.pointerType==='touch'))return;if(e.pointerType==='touch'){if(NB.tp.size>=2||pinch.size>=2&&!NB.penSeen)return;if(pinch.has(e.pointerId)&&NB.penSeen){if(move._y!=null){box.scrollTop-=(e.clientY-move._y);box.scrollLeft-=(e.clientX-move._x)}move._y=e.clientY;move._x=e.clientX;return}}
   if(las&&!las.up&&e.buttons){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(ev=>{const [X,Y]=pos(ev);las.pts.push([X,Y,performance.now()])});return}

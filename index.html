@@ -551,6 +551,7 @@ html[dir=rtl] .npill{right:auto;left:0}
 .scanv{scroll-behavior:auto}.scanv .pp{background:var(--soft);position:relative;overflow:hidden}.scanv .pp img{display:block;width:100%;height:auto}.scanv .pp.ok .pn{display:none}
 
 .scanbar{position:absolute;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:16px;background:rgb(28 16 44/.88);color:#fff;backdrop-filter:blur(10px);z-index:5;box-shadow:0 8px 24px rgb(0 0 0/.3)}
+.acodown{position:absolute;inset-inline:12px;top:12px;z-index:6;display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 10px 30px -10px rgb(0 0 0/.45);max-width:640px;margin-inline:auto}.acodown>i{font-size:28px;color:var(--gold);flex:none}.acodown b{display:block;font-size:15px}.acodown small{display:block;color:var(--mute);font-size:13px;margin-top:3px;line-height:1.6}.acodown span{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.acodown button{padding:8px 14px;border-radius:12px;background:var(--plum);color:#fff;font-weight:700;font-size:13px}.acodown button+button{background:var(--soft);color:var(--ink)}
 .scanbar span{font-size:13px;min-width:70px;text-align:center}.scanbar input{flex:1;accent-color:#e9c46a}.scanbar button{width:36px;height:36px;border-radius:11px;background:rgb(255 255 255/.12);color:#e9c46a;display:grid;place-items:center}
 #pdfbar select{margin-inline-start:10px;background:rgb(255 255 255/.14);color:#fff;border:0;border-radius:9px;padding:4px 6px;font:inherit;font-size:12px}#pdfbar select option{color:#222}
 
@@ -3238,6 +3239,13 @@ function zoomable(v){let z=1,base=1,lt=0;const set=(nz,cx,cy)=>{nz=Math.max(1,Ma
  v.addEventListener('touchend',()=>{d0=0},{passive:true});
  v.addEventListener('click',e=>{const now=Date.now();if(now-lt<300){const r=v.getBoundingClientRect();set(z>1.01?1:2,e.clientX-r.left,e.clientY-r.top);lt=0}else lt=now})}
 const ACO_IMG=(id,n,w)=>`https://sites.dlib.nyu.edu/viewer/api/image/books/${id}/${n}/full/${w||900},/0/default.jpg`;
+/* المجموعات العربية: إذا خادم صور جامعة نيويورك عاطل نوضّح السبب ونعرض البدائل بدل صفحات فاضية */
+let acoChk=null;
+async function acoDown(b,id){if(acoChk===id)return;acoChk=id;let msg='';
+ try{const r=await fetch(PROXY+encodeURIComponent(`https://sites.dlib.nyu.edu/viewer/api/image/books/${b.ref}/1/info.json`));const t=await r.text();if(!r.ok||/error/i.test(t)&&!/"width"/.test(t))msg='down'}catch(e){msg='net'}
+ if(!R||R.id!==id||!msg||$('#acodown'))return;const f=$('#frame');if(!f)return;const d=document.createElement('div');d.id='acodown';d.className='acodown';
+ d.innerHTML=`<i class="ph-duotone ph-warning"></i><div><b>${msg==='down'?'خادم صور «المجموعات العربية» عاطل حالياً':'ما گدرنا نوصل لصور الكتاب'}</b><small>${msg==='down'?'العطل من جهة مكتبة جامعة نيويورك نفسها، مو من التطبيق. يرجع من يصلّحوه.':'تأكد من الاتصال وحاول مرة ثانية.'}</small><span><button data-acopdf="${esc(id)}">جرّب ملف PDF</button><button data-acoretry="${esc(id)}">حاول مرة ثانية</button></span></div>`;f.appendChild(d)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-acoretry]');if(!t)return;acoChk=null;const b=S.books[t.dataset.acoretry]||getB(t.dataset.acoretry);if(b)openScan(b)});
 async function openScan(b){
  const id=b.id;closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
@@ -3254,7 +3262,7 @@ async function openScan(b){
  for(let i=1;i<=n;i++){const el=document.createElement('div');el.className='pp';el.dataset.n=i;el.style.aspectRatio='0.69';el.innerHTML=`<span class="pn">${ar(i)}</span>`;frag.appendChild(el)}
  v.appendChild(frag);
  const show=el=>{if(el.dataset.done)return;el.dataset.done=1;const i=+el.dataset.n;const im=new Image();im.decoding='async';im.alt=`صفحة ${i}`;im.referrerPolicy='no-referrer';
-  im.onload=()=>{keepPlace(v,el,()=>{el.style.aspectRatio=(im.naturalWidth/im.naturalHeight)||'';el.classList.add('ok')})};im.onerror=()=>{el.dataset.done='';el.innerHTML=`<span class="pn">تعذّر تحميل الصفحة ${ar(i)} — اسحب للمحاولة</span>`};
+  im.onload=()=>{keepPlace(v,el,()=>{el.style.aspectRatio=(im.naturalWidth/im.naturalHeight)||'';el.classList.add('ok')})};im.onerror=()=>{el.dataset.done='';el.innerHTML=`<span class="pn">تعذّر تحميل الصفحة ${ar(i)} — اسحب للمحاولة</span>`;if(!isIA)acoDown(b,id)};
   im.src=IMG(i,isIA?(Math.min(innerWidth,900)*(devicePixelRatio||1)>900?1100:800):Math.min(1100,Math.round(Math.min(innerWidth,900)*Math.min(2,devicePixelRatio||1))));el.appendChild(im)};
  let cur=1,lock=0,ready=false;const pos=$('#scpos'),rng=$('#scr');
  if(pdfIO)pdfIO.disconnect();

@@ -485,6 +485,10 @@ html[dir=rtl] .npill{right:auto;left:0}
 .qhead h3{margin:0;font:700 24px "Amiri Quran",eKalem,Amiri,serif}.qhead span{font-size:12px;color:var(--rmute)}
 .qbism{text-align:center;font:30px/2 "Amiri Quran",eKalem,Amiri,serif;margin:8px 0}
 .qp{font:calc(var(--rs) + 6px)/2.3 "Amiri Quran",eKalem,Amiri,serif;text-align:justify;margin:0}
+.qv .qp{font-size:var(--qfs,calc(var(--rs) + 6px))}.qv .qbism{font-size:calc(var(--qfs,30.5px) * 1.05)}
+.qfsbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:-2px 12px 10px;padding:8px;border-radius:16px;background:var(--rline);color:var(--rink)}
+.qfsbar[hidden]{display:none}.qv .qbar b{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qv .qbar>span button{padding:0 8px}.qfsbar button{min-width:46px;min-height:42px;border-radius:12px;background:var(--rbg);color:var(--rink);font:700 18px Tajawal,sans-serif;transition:transform .16s cubic-bezier(.23,1,.32,1)}
+.qfsbar button:active{transform:scale(.95)}.qfsbar b{min-width:64px;text-align:center;font:700 15px Tajawal,sans-serif;font-variant-numeric:tabular-nums}.qfsbar small{font-size:12px;opacity:.7}
 .qa{cursor:pointer;border-radius:8px;transition:background .2s}
 .qa.on{background:color-mix(in srgb,var(--gold) 28%,transparent)}
 .qa.qon{background:color-mix(in srgb,var(--gold) 22%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 22%,transparent);color:color-mix(in srgb,var(--rink) 80%,#7a4f00)}
@@ -3402,6 +3406,18 @@ function ldRun(root){let p=0,t0=Date.now();const el=()=>root&&root.querySelector
 function iaPdfList(ref,files){let f=files.filter(x=>/\.pdf$/i.test(x.name||''));const o=f.filter(x=>x.source==='original');if(o.length)f=o;else{const nt=f.filter(x=>!/_text\.pdf$/i.test(x.name));if(nt.length)f=nt}
  f.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
  return f.slice(0,200).map((x,i)=>({l:f.length>1?`الجزء ${ar(i+1)}`:'الكتاب',n:x.name.replace(/^.*\//,'').replace(/\.pdf$/i,''),u:`https://archive.org/download/${enc(ref)}/${x.name.split('/').map(encodeURIComponent).join('/')}`}))}
+/* حجم خط المصحف (منفصل عن خط الكتب): أزرار + تكبير بإصبعين، مع تثبيت الآية الظاهرة بمكانها */
+function qfsCur(){const p=document.querySelector('#qview .qp');return S.set.qfs||(p?Math.round(parseFloat(getComputedStyle(p).fontSize)):28)}
+function qfsLabel(){const l=$('#qfsv');if(l)l.innerHTML=`${ar(qfsCur())}<small> px</small>`}
+function qfsSet(px,keep){const v=$('#qview');if(!v)return;px=px?Math.max(16,Math.min(72,Math.round(px))):0;
+ const vr=v.getBoundingClientRect();let anc=null,off=0;for(const a of v.querySelectorAll('.qa')){const r=a.getBoundingClientRect();if(r.bottom>vr.top+70){anc=a;off=r.top-vr.top;break}}
+ if(px)v.style.setProperty('--qfs',px+'px');else v.style.removeProperty('--qfs');
+ if(anc)v.scrollTop+=anc.getBoundingClientRect().top-vr.top-off;
+ if(keep){if(px)S.set.qfs=px;else delete S.set.qfs;save()}qfsLabel()}
+function qfsPinch(v){if(v._qpin)return;v._qpin=1;let d0=0,s0=0,last=0;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ v.addEventListener('touchstart',e=>{if(e.touches.length===2&&v.querySelector('.qp')){d0=dist(e.touches);s0=qfsCur();last=s0}},{passive:true});
+ v.addEventListener('touchmove',e=>{if(!d0||e.touches.length!==2)return;e.preventDefault();const px=Math.max(16,Math.min(72,Math.round(s0*dist(e.touches)/d0)));if(px!==last){last=px;qfsSet(px)}},{passive:false});
+ const end=e=>{if(d0&&e.touches.length<2){d0=0;if(last&&last!==s0)qfsSet(last,1)}};v.addEventListener('touchend',end);v.addEventListener('touchcancel',end)}
 async function openScan(b){
  const id=b.id;closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
@@ -3484,7 +3500,7 @@ async function openQuran(ch){
  if(!document.querySelector('link[href*="Amiri+Quran"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap';document.head.appendChild(l)}
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent='القرآن الكريم';$('#rext').href='https://quran.com/ar';
  S.quran=S.quran||{ch:0,ay:0,rid:8,tid:0};if(S.quran.rid===7){S.quran.rid=8;S.quran.cur=0}
- $('#frame').innerHTML='<div class="qv" id="qview"><div class="lstate"><span class="spin">◌</span><b>جارٍ فتح المصحف…</b></div></div>';
+ $('#frame').innerHTML='<div class="qv" id="qview"><div class="lstate"><span class="spin">◌</span><b>جارٍ فتح المصحف…</b></div></div>';{const qv=$('#qview');if(S.set.qfs)qv.style.setProperty('--qfs',S.set.qfs+'px');qfsPinch(qv)}
  try{QS=QS||(await qget('/chapters?language=ar','q:ch')).chapters;if(ch)return quranSurah(ch);quranList()}catch(e){$('#qview').innerHTML=`<div class="lstate"><b>تعذّر فتح المصحف</b><span>تأكد من الإنترنت للمرة الأولى.</span><button class="btn" data-act="qopen">إعادة المحاولة</button></div>`}
 }
 let qPlace='all';
@@ -3510,7 +3526,7 @@ const QSV='الْفَاتِحَةِ|الْبَقَرَةِ|آلِ عِمْرَا
 async function quranSurah(ch,target){
  const v=$('#qview');const c=QS[ch-1];if(!c||!v)return;document.querySelectorAll('.qresume').forEach(x=>x.remove());if(S.quran.ch!==ch||target==null)S.quran.ay=target||0;S.quran.ch=ch;qPosReady=false;save();
  qLastK='';if(!v.dataset.fl){v.dataset.fl=1;const us=()=>{qUserScroll=Date.now()};v.addEventListener('touchmove',us,{passive:true});v.addEventListener('wheel',us,{passive:true})}
- v.innerHTML=`<div class="qbar"><button data-act="qlist"><i class="ph-bold ph-list-bullets"></i> السور</button><b>سورة ${esc(c.name_arabic)}</b><span style="display:flex;gap:4px"><button data-act="rfind" aria-label="بحث في القرآن"><i class="ph-bold ph-magnifying-glass"></i></button><button data-act="qdl" data-ch="${ch}" aria-label="تنزيل التلاوة">${qDlHas(ch)?'<i class="ph-fill ph-check-circle"></i>':'<i class="ph-bold ph-download-simple"></i>'}</button><button data-act="qrec" aria-label="القارئ"><i class="ph-duotone ph-microphone-stage"></i></button><button data-act="qplay" id="qplay" aria-label="استماع"><i class="ph-fill ph-play-circle"></i></button></span></div><div class="qtext"><div class="lstate"><span class="spin">◌</span></div></div>`;
+ v.innerHTML=`<div class="qbar"><button data-act="qlist" aria-label="السور"><i class="ph-bold ph-list-bullets"></i></button><b>${esc(c.name_arabic)}</b><span style="display:flex;gap:4px"><button data-act="qfs" aria-label="حجم الخط"><i class="ph-bold ph-text-aa"></i></button><button data-act="rfind" aria-label="بحث في القرآن"><i class="ph-bold ph-magnifying-glass"></i></button><button data-act="qdl" data-ch="${ch}" aria-label="تنزيل التلاوة">${qDlHas(ch)?'<i class="ph-fill ph-check-circle"></i>':'<i class="ph-bold ph-download-simple"></i>'}</button><button data-act="qrec" aria-label="القارئ"><i class="ph-duotone ph-microphone-stage"></i></button><button data-act="qplay" id="qplay" aria-label="استماع"><i class="ph-fill ph-play-circle"></i></button></span></div><div class="qfsbar" id="qfsbar" hidden><button data-act="qfsm" aria-label="تصغير الخط" style="font-size:26px">−</button><b id="qfsv"></b><button data-act="qfsp" aria-label="تكبير الخط" style="font-size:26px">+</button><button data-act="qfs0" aria-label="الحجم الافتراضي" style="font-size:13px;min-width:auto;padding:0 10px">افتراضي</button></div><div class="qtext"><div class="lstate"><span class="spin">◌</span></div></div>`;
  try{const j=await qget(`/quran/verses/uthmani?chapter_number=${ch}`,'q:v:'+ch);const vs=j.verses||[];
   const bism=ch!==1&&ch!==9?'<div class="qbism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>':'';
   v.querySelector('.qtext').innerHTML=`<div class="qframe"><span class="qfc"></span><span class="qfm">${c.revelation_place==='makkah'?'مكية':'مدنية'}</span><h3>${QSV[c.id-1]?'سُورَةُ '+QSV[c.id-1]:'سورة '+esc(c.name_arabic)}</h3><span class="qfm">${qd(c.verses_count)} آية</span><span class="qfc r"></span></div>${bism}<p class="qp">${vs.map(x=>{const n=+x.verse_key.split(':')[1];return `<span class="qa${target===n?' on':''}" data-qa="${n}" data-k="${x.verse_key}">${qWordSpans(x.text_uthmani)} <i class="qnum">﴿${qd(n)}﴾</i></span>`}).join(' ')}</p>
@@ -4130,6 +4146,9 @@ document.addEventListener('click',async ev=>{
  if(a==='njhread'){njGo('hikam:'+njItem()[1]);return}
  if(a==='qlist'){quranList();$('#qview').scrollTop=0;return}
  if(a==='qplay'){quranPlay();return}
+ if(a==='qfs'){const f=$('#qfsbar');if(f){f.hidden=!f.hidden;qfsLabel()}return}
+ if(a==='qfsm'||a==='qfsp'){qfsSet(qfsCur()+(a==='qfsp'?2:-2),1);return}
+ if(a==='qfs0'){qfsSet(0,1);return}
  if(a==='qdl'){const ch=+t.dataset.ch;if(qDlHas(ch)){if(confirm('التلاوة محفوظة بجهازك. تريد تحذفها؟'))qDlRemove(ch).then(()=>{t.innerHTML='<i class="ph-bold ph-download-simple"></i>'})}else qDownload(ch).then(ok=>{if(ok){const au=$('#qaudio');if(!(au&&!au.paused)){qPrepP=null;if(au)delete au.dataset.k;qPrep(ch).catch(()=>{})}}});return}
  if(a==='qdlall'){qDownloadAll();return}
  if(a==='qrec'){quranPickReciter();return}

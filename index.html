@@ -3327,7 +3327,7 @@ async function openPDF(id,vk,src){
   memGuard(v);
   v.querySelectorAll('.pp').forEach(el=>pdfIO.observe(el));
   const E0=S.lib[id]||{},last=(E0.pdfv==null||E0.pdfv===vk)?E0.pdfp:1;setTimeout(()=>{if(last>1)goPage(v,last-1);trk();setTimeout(()=>{if(last>1)goPage(v,last-1);ready=true;curp=0;trk()},400)},120);
- }catch(e){if(src){$('#frame').innerHTML=`<div class="lstate" style="color:#eee"><b style="color:#fff">تعذّر فتح الكتاب</b><span>جرّب مرة ثانية أو حمّله للقراءة بدون نت</span></div>`;return}const url=URL.createObjectURL(blob);$('#frame').innerHTML=`<iframe src="${url}" title="PDF"></iframe>`}
+ }catch(e){if(src){console.warn(e);$('#frame').innerHTML=`<div class="lstate" style="color:#666"><b style="color:#333">تعذّر فتح الكتاب</b><span>جرّب مرة ثانية أو افتحه من المصدر</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" id="pdfretry">إعادة المحاولة</button><a class="btn" href="${esc(extUrl(b)||src)}" target="_blank" rel="noopener">فتح من المصدر ↗</a></div></div>`;const rb=$('#pdfretry');if(rb)rb.onclick=()=>openPDF(id,vk,src);return}const url=URL.createObjectURL(blob);$('#frame').innerHTML=`<iframe src="${url}" title="PDF"></iframe>`}
 }
 async function openPages(id){
  const b=S.books[id]||getB(id),d=S.dl[id];closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
@@ -3391,7 +3391,7 @@ async function openScan(b){
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
  $('#frame').innerHTML=ldHTML('جارٍ تجهيز صفحات الكتاب…');ldRun($('#frame'));
  const isIA=b.kind==='ia';let n=b.np||0,iaPdfs=null;
- if(!n){try{if(isIA){const m=await(await getVia(`https://archive.org/metadata/${enc(b.ref)}`,20000)).r.json();n=Math.min(2000,+((m.metadata||{}).imagecount)||0);if(n<2)iaPdfs=iaPdfList(b.ref,m.files||[])}else{const j=await getJSON(`/api/acon?id=${enc(b.ref)}`,20000);n=j.n||0}}catch(e){}}
+ if(!n){try{if(isIA){const m=await(await getVia(`https://archive.org/metadata/${enc(b.ref)}`,20000)).r.json();n=Math.min(2000,+((m.metadata||{}).imagecount)||0);if(n<2){const z=(m.files||[]).filter(x=>/_jp2\.(zip|tar)$/i.test(x.name||''));if(z.length===1&&+z[0].filecount>1)n=Math.min(2000,+z[0].filecount)}if(n<2)iaPdfs=iaPdfList(b.ref,m.files||[])}else{const j=await getJSON(`/api/acon?id=${enc(b.ref)}`,20000);n=j.n||0}}catch(e){}}
  if(!R||R.id!==id)return;
  if(isIA&&n<2&&iaPdfs&&iaPdfs.length){b.rvols=iaPdfs;S.books[id]=b;save();const E=S.lib[id];const k=E&&E.pdfv!=null&&iaPdfs[E.pdfv]?+E.pdfv:0;openPDF(id,k,iaPdfs[k].u);return}
  if(isIA&&n<2){openFrame(Object.assign({},b,{noscan:1}));return}

@@ -39,7 +39,7 @@ async function onRequestGet({ request }) {
   // ملفات الكتب (PDF / EPUB): تمرير مباشر بدون تخزين بالذاكرة
   if (!RAW && /pdf|epub|octet-stream|^image\//i.test(ct)) {
     if (!r.ok) return err('upstream ' + r.status, 502);
-    if (r.status !== 206 && +(r.headers.get('content-length') || 0) > 60 * 1024 * 1024) return err('too large', 413);
+    // يُمرَّر الملف كتدفّق بدون تحميله بالذاكرة، فلا حاجة لحدّ حجم (قارئ PDF يطلب أوّل طلب بدون Range ثم يقطعه)
     const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
     if (/bytes/i.test(r.headers.get('accept-ranges') || '') || r.status === 206) h['accept-ranges'] = 'bytes';
     if (r.headers.get('content-length')) h['content-length'] = r.headers.get('content-length');

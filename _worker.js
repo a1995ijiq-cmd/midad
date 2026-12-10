@@ -277,9 +277,11 @@ async function alfekerApi(url) {
   try {
     if (url.searchParams.get('dbg')) { const h = await afGet(url.searchParams.get('dbg'), 300); const i = h.search(/fk-hcard(?![-\w])/); return J({ len: h.length, skel: i < 0 ? '' : h.slice(Math.max(0, i - 200), i + 2500).replace(/>[^<]{3,}</g, '>T<').replace(/\s+/g, ' '), pages: [...new Set([...h.matchAll(/href=["']([^"']*\/page\/\d+\/[^"']*)["']/g)].map(m => m[1]))].slice(0, 5) }, 30) }
     const dl = url.searchParams.get('dl');
-    if (dl) { if (!/^\d{1,7}$/.test(dl)) return err('bad dl', 400); let gid = '';
-      for (let i = 1; i >= 0 && !gid; i--) { try { const r = await fetch(`${AF}/?fk_dl=${dl}&i=${i}`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0' } }); const loc = r.headers.get('location') || ''; gid = (loc.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]{20,})/) || [])[1] || '' } catch (e) {} }
-      return J({ ok: !!gid, u: gid ? `https://drive.usercontent.google.com/download?id=${gid}&export=download&confirm=t` : '' }, gid ? 2592000 : 300) }
+    if (dl) { if (!/^\d{1,7}$/.test(dl)) return err('bad dl', 400); let gid = '', ext = '';
+      const one = url.searchParams.get('i'); if (one != null && !/^\d{1,2}$/.test(one)) return err('bad i', 400);
+      /* بدون i: نجرّب الرابطين (للكتب ذات الجزء الواحد). مع i: الجزء المطلوب فقط (الكتب متعدّدة الأجزاء) */
+      for (const i of one != null ? [+one] : [1, 0]) { if (gid) break; try { const r = await fetch(`${AF}/?fk_dl=${dl}&i=${i}`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0' } }); const loc = r.headers.get('location') || ''; gid = (loc.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]{20,})/) || [])[1] || ''; if (!gid && /^https?:/.test(loc) && !ext) ext = (new URL(loc).hostname.replace(/^www\./, '')) } catch (e) {} }
+      return J({ ok: !!gid, u: gid ? `https://drive.usercontent.google.com/download?id=${gid}&export=download&confirm=t` : '', ext: gid ? '' : ext }, gid ? 2592000 : 3600) }
     if (id) {
       if (!/^\d{1,7}$/.test(id)) return err('bad id', 400);
       const h = await afGet(`/b/${id}/`, 604800);

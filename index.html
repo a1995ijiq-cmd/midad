@@ -1744,6 +1744,20 @@ A.pc={async search(q,o){if((o.page||1)>1){const l=[];l.more=false;return l}const
 A.who={async search(q,o){const j=await getJSON(`/api/who?q=${enc(q||'')}&page=${o.page||1}`,30000);const l=(j.books||[]).map(x=>mkB({src:'who',key:x.id,t:x.t,a:x.a,lang:'ar',kind:'link',link:x.pdf,ltype:'pdf',cover:x.cover||'',year:x.y||'',d:x.d||'',hdl:x.h||''}));l.more=!!j.more;if(j.total)l.total=j.total;return l}};
 /* شبكة الفكر: نتائج البحث والأقسام من الموقع، والقراءة PDF داخل مداد عبر رابط Google Drive المرفق بكل كتاب */
 A.af={async search(q,o){const j=await getJSON(`/api/alfeker?${o.sec?'sec='+enc(o.sec):'q='+enc(q||'')}&page=${o.page||1}`,30000);const l=(j.books||[]).filter(x=>x.t).map(x=>mkB({src:'af',key:x.id,t:x.t,a:x.a||'',lang:'ar',kind:'link',link:`https://alfeker.net/b/${x.id}/`,ltype:'pdf',afdl:x.dl||'',cover:x.cover||''}));l.more=!!j.more;return l}};
+/* أجزاء كتاب شبكة الفكر: كل رابط تنزيل (i) جزء. الملفات على Google Drive تُقرأ داخل التطبيق؛ غيرها (مثل MediaFire) يحجب الخوادم فتُفتح بالمتصفح */
+async function afParts(b){if(b._afp)return b._afp;const d=await getJSON(`/api/alfeker?id=${b.key}`,20000);
+ const dls=(d.dls||[]).map(x=>({dl:((x.u||'').match(/fk_dl=(\d+)/)||[])[1],i:+(((x.u||'').match(/[?&]i=(\d+)/)||[])[1]||0),src:x.u})).filter(x=>x.dl).slice(0,30);if(!dls.length)throw new Error('nodl');
+ const one=dls.length===1;const rs=await Promise.all(dls.map(x=>getJSON(`/api/alfeker?dl=${x.dl}${one?'':'&i='+x.i}`,25000).catch(()=>({}))));
+ const parts=dls.map((x,k)=>({l:one?'الكتاب':`الجزء ${ar(k+1)}`,u:rs[k].u||'',ext:rs[k].ext||'',src:x.src}));if(!parts.some(p=>p.u||p.ext))throw new Error('nodl');
+ if(one&&parts[0].u)b._afu=parts[0].u;return b._afp={parts}}
+function afExtCard(id,b,P){closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
+ const host=(P.parts.find(p=>p.ext)||{}).ext||'موقع خارجي';
+ $('#frame').innerHTML=`<div class="swcard">${cover(b)}<h3>${esc(b.t)}</h3><p class="mut">ملفات هذا الكتاب مرفوعة على <bdi dir="ltr">${esc(host)}</bdi>، وهذا الموقع يمنع فتحها داخل التطبيق. نزّل الملف من المتصفح، بعدين ارفعه هنا من زر «رفع PDF» وتقرأه بمداد حتى بدون نت.</p>${P.parts.map((p,k)=>p.u?`<button class="btn full" data-afrd="${k}"><i class="ph-fill ph-book-open"></i> اقرأ ${p.l} داخل التطبيق</button>`:`<a class="btn full" href="${esc(p.src)}" target="_blank" rel="noopener"><i class="ph-bold ph-download-simple"></i> تنزيل ${p.l} ↗</a>`).join('')}<button class="btn full" id="afup" style="background:none;border:1px solid currentColor"><i class="ph-bold ph-file-arrow-up"></i> رفع PDF من جهازي</button></div>`;
+ $('#frame').querySelectorAll('[data-afrd]').forEach(x=>x.onclick=()=>openPDF(id,null,P.parts[+x.dataset.afrd].u));const up=$('#afup');if(up)up.onclick=()=>pickPdf()}
+async function afDlParts(id,b,P){if(busy[id])return;remember(b);busy[id]=1;const n=P.parts.length,vols=[];let tot=0;if(document.querySelector('#sheet.on'))openBook(id,1);
+ try{for(let k=0;k<n;k++){const blob=await fetchProg(P.parts[k].u,(g,t)=>showProg(id,Math.min(99,(k+(t?g/t:.5))/n*100),`${P.parts[k].l} · ${fmtSize(g)}`));await IDB.set(k?`pdf:${id}:${k}`:'pdf:'+id,blob);vols.push({l:P.parts[k].l,size:blob.size});tot+=blob.size}
+  S.dl[id]={kind:'pdf',at:Date.now(),size:tot,vols};save();showProg(id,100,'اكتمل ✓');toast(`حُمّلت ${ar(n)} أجزاء إلى مكتبتك ✓`)}catch(e){console.warn(e);toast('تعذّر تحميل الكتاب، جرّب مرة ثانية')}
+ delete busy[id];setTimeout(()=>hideProg(id),900);if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render()}
 async function afResolve(b){if(b._afu)return b._afu;let dl=b.afdl;if(!dl){const d=await getJSON(`/api/alfeker?id=${b.key}`,20000);dl=((d.dls||[])[0]||{}).u?.match(/fk_dl=(\d+)/)?.[1]||''}if(!dl)throw new Error('nodl');const r=await getJSON(`/api/alfeker?dl=${dl}`,20000);if(!r.u)throw new Error('nodl');b._afu=r.u;return r.u}
 A.libiq={async search(q,o){const pg=o.page||1,c=await lqLoad();
  if(!q){while(c.cur<pg*40&&!c.end)await lqBlock();const l=Object.values(c.b).filter(x=>x.id>(pg-1)*40&&x.id<=pg*40).map(lqBook);l.more=!c.end;return l}
@@ -3210,7 +3224,9 @@ function showProg(id,pct,label){dlProg[id]={pct,label};const b=getB(id)||{};
  pill.innerHTML=`<i class="ph-bold ph-download-simple"></i><span><b>${esc(String(b.t||'').slice(0,28))}</b><small>${esc(label)}</small></span><em>${ar(Math.round(pct))}٪</em><i class="bar" style="width:${pct}%"></i>`;pill.classList.add('on')}
 function hideProg(id){delete dlProg[id];if(!Object.keys(dlProg).length){const p=$('#dlpill');if(p)p.classList.remove('on')}}
 async function downloadBook(id){
- const b0=getB(id);if(b0&&b0.src==='af'&&!/drive\.usercontent/.test(b0.link||'')){try{const u=await afResolve(b0);const bb={...b0,link:u};MEM[id]=bb;S.books[id]=bb}catch(e){toast('تعذّر تحميل الكتاب');return}}
+ const b0=getB(id);if(b0&&b0.src==='af'&&!/drive\.usercontent/.test(b0.link||'')){let P;try{toast('جارٍ تجهيز الكتاب…');P=await afParts(b0)}catch(e){toast('تعذّر تحميل الكتاب');return}
+  if(P.parts.some(p=>!p.u)){afExtCard(id,b0,P);return}if(P.parts.length>1){afDlParts(id,b0,P);return}
+  const bb={...b0,link:P.parts[0].u};MEM[id]=bb;S.books[id]=bb}
  const b=getB(id);if(!b||busy[id])return;remember(b);busy[id]=1;const pr=(p,l)=>showProg(id,p,l||'جارٍ التحميل…');
  if(document.querySelector('#sheet.on'))openBook(id,1);pr(1,'جارٍ التحضير…');
  const fileProg=(got,tot)=>pr(tot?Math.min(99,got/tot*100):Math.min(95,got/1048576*4),tot?`${fmtSize(got)} من ${fmtSize(tot)}`:fmtSize(got));
@@ -3799,7 +3815,7 @@ async function openReader(id,jump){
  if(S.dl[id]&&S.dl[id].kind==='pages'&&!jump){openPages(id);return}
  if(S.dl[id]&&S.dl[id].kind==='pdf'&&b.kind==='ia'&&!S.dl[id].vols&&S.dl[id].size<1200000){await removeDownload(id);toast('التنزيل السابق كان ناقصاً (الغلاف فقط) — نزّله من جديد')}
  if(S.dl[id]&&S.dl[id].kind==='pdf'&&!jump){openPDF(id);return}
- if(b.src==='af'&&!jump){try{toast('جارٍ فتح الكتاب…');const u=await afResolve(b);openPDF(id,null,u);return}catch(e){}}
+ if(b.src==='af'&&!jump){try{toast('جارٍ فتح الكتاب…');const P=await afParts(b);if(P.parts.every(p=>p.u)){if(P.parts.length>1){b.rvols=P.parts.map(p=>({l:p.l,u:p.u}));S.books[id]=b;save();const E=S.lib[id];const k=E&&E.pdfv!=null&&b.rvols[E.pdfv]?+E.pdfv:0;openPDF(id,k,b.rvols[k].u)}else openPDF(id,null,P.parts[0].u);return}afExtCard(id,b,P);return}catch(e){}}
  if(b.src==='who'&&!jump){openPDF(id,null,b.link);return}
  ensureEntry(b);closeSheet();
  const e=S.lib[id];if(jump){e.part=jump.part;e.p=jump.p}

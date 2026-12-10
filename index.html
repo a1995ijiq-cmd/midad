@@ -2234,15 +2234,30 @@ let mfCur=null,mfST=0;
 /* الاستماع للأدعية: تسجيل المستخدم المحفوظ بجهازه (يعمل بدون نت) + روابط بحث يوتيوب بأصوات القرّاء المشهورين (التسجيلات محفوظة الحقوق فلا تُشغَّل من خوادم أخرى داخل التطبيق) */
 const MF_RC=['باسم الكربلائي','أباذر الحلواجي','علي فاني','مهدي سماواتي','محمد الحجيرات','ميثم التمار','حسين الأكرف','علي حمادي'];
 let mfAU=null;
+function mfAudSession(a,t,n){if(!a||!('mediaSession' in navigator))return;a.onplay=()=>{try{navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:n||'مفاتيح الجنان',album:'مفاتيح الجنان',artwork:[{src:'/icons/icon-512.png',sizes:'512x512',type:'image/png'}]});
+ navigator.mediaSession.setActionHandler('play',()=>a.play());navigator.mediaSession.setActionHandler('pause',()=>a.pause());
+ navigator.mediaSession.setActionHandler('seekbackward',()=>{a.currentTime=Math.max(0,a.currentTime-10)});navigator.mediaSession.setActionHandler('seekforward',()=>{a.currentTime=Math.min(a.duration||1e9,a.currentTime+10)})}catch(e){}}}
 async function mfAudPaint(){const box=$('#mfaud');if(!box||!mfCur)return;const i=mfCur.i,t=mfClean(mfCur.x.t);const own=await IDB.get('mfa:'+i).catch(()=>null);
  if(mfAU){URL.revokeObjectURL(mfAU);mfAU=null}if(own&&own.blob)mfAU=URL.createObjectURL(own.blob);
- box.innerHTML=`<h4><i class="ph-duotone ph-headphones"></i>استمع: ${esc(t.slice(0,40))}</h4>${own&&own.blob?`<audio controls preload="metadata" src="${mfAU}"></audio><div class="row"><span><i class="ph-duotone ph-microphone-stage"></i>${esc((own.n||'تسجيلي').slice(0,34))}</span><button data-mfadel="1"><i class="ph-bold ph-trash"></i>حذف</button></div>`:`<div class="row"><button data-mfaup="1"><i class="ph-bold ph-plus"></i>أضف تسجيل صوتي من جهازك</button></div><small>نزّل الدعاء بصوت القارئ اللي تحبه وأضفه هنا، يشتغل ويّا النص حتى بدون نت.</small>`}
- <small>بصوت قارئ على يوتيوب:</small><div class="rcs">${MF_RC.map(r=>`<a href="https://www.youtube.com/results?search_query=${encodeURIComponent(t+' '+r)}" target="_blank" rel="noopener"><i class="ph-fill ph-play-circle"></i>${r}</a>`).join('')}</div>`}
+ box.innerHTML=`<h4><i class="ph-duotone ph-headphones"></i>استمع: ${esc(t.slice(0,40))}</h4>${own&&own.blob?`<audio controls preload="metadata" src="${mfAU}"></audio><div class="row"><span><i class="ph-duotone ph-microphone-stage"></i>${esc((own.n||'تسجيلي').slice(0,34))}</span><button data-mfadel="1"><i class="ph-bold ph-trash"></i>حذف</button></div>`:`<div class="row"><button data-mfaup="1"><i class="ph-bold ph-plus"></i>أضف تسجيل صوتي من جهازك</button><button data-mfabulk="1"><i class="ph-duotone ph-headphones"></i>استيراد عدة تسجيلات</button></div><small>نزّل الدعاء بصوت القارئ اللي تحبه وأضفه هنا، يشتغل ويّا النص حتى بدون نت.</small>`}
+ ${own&&own.blob?`<div class="row"><button data-mfabulk="1"><i class="ph-duotone ph-headphones"></i>استيراد عدة تسجيلات</button></div>`:''}<small>بصوت قارئ على يوتيوب:</small><div class="rcs">${MF_RC.map(r=>`<a href="https://www.youtube.com/results?search_query=${encodeURIComponent(t+' '+r)}" target="_blank" rel="noopener"><i class="ph-fill ph-play-circle"></i>${r}</a>`).join('')}</div>`;mfAudSession(box.querySelector('audio'),t,own&&own.n)}
+/* استيراد عدة ملفات صوتية مرة وحدة: كل ملف ينربط بالدعاء اللي اسمه أطول تطابق مع اسم الملف */
+function mfAudBulk(){const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='audio/*,.mp3,.m4a,.aac,.wav,.ogg';
+ inp.onchange=async()=>{const fs=[...(inp.files||[])];if(!fs.length)return;const I=await mfIndex().catch(()=>null);if(!I){toast('تعذّر قراءة فهرس الكتاب');return}
+  const strip=t=>mfN(mfClean(t)).replace(/[^\u0621-\u064A ]/g,' ').replace(/\s+/g,' ').trim();
+  const STOP=/^(دعاء|الدعاء|زياره|زيارة|الزياره|مناجاه|بن|ابن|ابي|رض|عليه|السلام|ع|في|من|الى|على|يوم|ليله)$/;
+  const cands=Object.values(I.it).map(x=>{const n=strip(x.t);return{i:x.i,k:x.k,n,w:n.split(' ').filter(z=>z.length>2&&!STOP.test(z))}}).filter(x=>x.w.length);let ok=0;const miss=[];
+  for(const f of fs){const fn=strip(f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '));const fw=new Set(fn.split(' '));const kd=/دعاء/.test(fn)?'dua':/زيار/.test(fn)?'ziyara':'';let best=null,bs=0;
+   for(const c of cands){if(!fw.has(c.w[0]))continue;const hit=c.w.filter(z=>fw.has(z)).length;const sc=hit*10+hit/c.w.length*5+(kd&&c.k&&c.k.startsWith(kd.slice(0,3))?3:0)-c.n.length/200;if(sc>bs){bs=sc;best=c}}
+   if(!best){miss.push(f.name);continue}try{await IDB.set('mfa:'+best.i,{blob:f,n:f.name.replace(/\.[^.]+$/,''),at:Date.now()});ok++}catch(e){miss.push(f.name)}}
+  toast(`انربط ${ar(ok)} تسجيل${miss.length?` · ما عرفت ${ar(miss.length)}`:''} ✓`);if(miss.length)setTimeout(()=>alert('هذي الملفات ما عرفت دعاءها، سمّها باسم الدعاء (مثل: دعاء كميل) أو أضفها من صفحة الدعاء:\n\n'+miss.slice(0,20).join('\n')),400);
+  if(mfCur)mfAudPaint()};inp.click()}
 function mfAudPick(){const i=mfCur&&mfCur.i;if(i==null)return;const inp=document.createElement('input');inp.type='file';inp.accept='audio/*,.mp3,.m4a,.aac,.wav,.ogg';
  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;if(f.size>300*1048576){toast('الملف كبير جداً');return}try{await IDB.set('mfa:'+i,{blob:f,n:f.name.replace(/\.[^.]+$/,''),at:Date.now()});toast('انحفظ التسجيل ✓');if(mfCur&&mfCur.i===i)mfAudPaint()}catch(e){toast('تعذّر حفظ التسجيل')}};inp.click()}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-mfaud],[data-mfaup],[data-mfadel]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-mfaud],[data-mfaup],[data-mfadel],[data-mfabulk]');if(!t)return;
  if(t.dataset.mfaud){const b=$('#mfaud');if(!b)return;b.hidden=!b.hidden;t.classList.toggle('on',!b.hidden);if(!b.hidden)mfAudPaint();else{const a=b.querySelector('audio');if(a)a.pause()}return}
  if(t.dataset.mfaup){mfAudPick();return}
+ if(t.dataset.mfabulk){mfAudBulk();return}
  if(t.dataset.mfadel){if(!confirm('تحذف التسجيل من جهازك؟'))return;IDB.del('mfa:'+mfCur.i).then(mfAudPaint);return}});
 async function mfRead(i,j,hl){const I=await mfIndex().catch(()=>null);if(!I||!I.it[i]){toast('تعذّر الفتح');return}const x=I.it[i];
  try{closeSheet()}catch(e){}

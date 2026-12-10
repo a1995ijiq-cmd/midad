@@ -293,9 +293,12 @@ async function duasOrgApi(url) {
       if (!q) return err('missing q', 400);
       const idx = await doGet('/data_v2/search_index.json', 86400);
       const words = q.split(/\s+/).filter(Boolean);
-      const pages = (Array.isArray(idx) ? idx : []).filter(x => x && x.id && x.indexType === 'page' && words.every(w => String(x.title || '').toLowerCase().includes(w) || String(x.id).toLowerCase().includes(w)));
-      pages.sort((a, b) => String(a.title || '').length - String(b.title || '').length);
-      if (!pages.length) return J({ ok: false, q, audios: [] }, 86400);
+      const arr = Array.isArray(idx) ? idx : (idx && (idx.items || idx.data || idx.index)) || [];
+      const hit = x => { const h = (String(x.title || '') + ' ' + String(x.id || '') + ' ' + String(x.dua_id || '')).toLowerCase(); return words.every(w => h.includes(w)) };
+      const pages = arr.filter(x => x && x.id && hit(x));
+      const sc = x => (x.indexType === 'page' ? 0 : 50) + String(x.title || '').length + (String(x.id).toLowerCase().includes(words[0]) ? 0 : 30);
+      pages.sort((a, b) => sc(a) - sc(b));
+      if (!pages.length) return J({ ok: false, q, n: arr.length, audios: [] }, 600);
       id = pages[0].id; title = pages[0].title || '';
     }
     const j = await doGet(`/data_v2/${id}.json`, 86400);

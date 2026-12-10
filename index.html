@@ -240,6 +240,12 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 .fbar{position:absolute;inset:auto 10px 12px;z-index:2;background:var(--plumbg);color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgb(0 0 0/.25)}
 .fbar a{color:var(--gold);font-weight:600;white-space:nowrap}
 .fbar button{color:#cdbfe0;min-width:32px;min-height:32px}
+.ldr{display:grid;place-items:center;align-content:center;gap:12px;min-height:60vh;text-align:center;color:var(--rmute,#888);padding:30px}
+.ldr .ldw{position:relative;width:84px;height:84px}.ldr svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ldr circle{fill:none;stroke-width:3.2}.ldr .lt{stroke:currentColor;opacity:.16}.ldr .lp{stroke:var(--gold,#c9a24a);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .35s cubic-bezier(.23,1,.32,1)}
+.ldr .ldn{position:absolute;inset:0;display:grid;place-items:center;font:700 17px/1 Tajawal,sans-serif;color:var(--gold,#c9a24a);font-variant-numeric:tabular-nums}
+.ldr b{font-weight:700;color:var(--rink,inherit)}.ldr.dk b{color:#fff}.ldr.dk{color:#ccc}.ldr small{opacity:.7;font-size:12px}
+.ldov{position:absolute;inset:0;z-index:3;background:var(--rbg,#fff);transition:opacity .3s ease}.ldov.out{opacity:0;pointer-events:none}
 .lstate{display:grid;place-items:center;text-align:center;min-height:60%;color:var(--rmute);gap:10px;padding:30px}
 .lstate b{font:700 20px eKalem,Amiri;color:var(--rink)}
 .lstate .spin{font-size:30px;color:var(--gold)}
@@ -3306,12 +3312,12 @@ async function openPDF(id,vk,src){
  const b=S.books[id]||getB(id);const vols=(S.dl[id]||{}).vols;if(vk==null&&S.lib[id]&&S.lib[id].pdfv!=null)vk=S.lib[id].pdfv;if(vk==null&&vols&&vols.length>1&&vols[0].l==='الغلاف')vk=1;vk=+vk||0;const blob=src?null:await IDB.get(vk?`pdf:${id}:${vk}`:'pdf:'+id).catch(()=>null);if(!blob&&!src){toast('ملف PDF غير موجود');return}
  closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
- $('#frame').innerHTML='<div class="pdfv" id="pdfv"><div class="lstate" style="color:#eee"><span class="spin">◌</span><b style="color:#fff">جارٍ فتح الملف…</b></div></div><div class="pdfbar" id="pdfbar"><span id="pdfpos"></span>'+(vols?`<select id="pdfvol" aria-label="اختر الجزء">${vols.map((v,k)=>`<option value="${k}" ${k===vk?'selected':''}>${esc(v.l)}</option>`).join('')}</select>`:'')+'</div>';
+ $('#frame').innerHTML='<div class="pdfv" id="pdfv">'+ldHTML(src?'جارٍ تحميل الكتاب…':'جارٍ فتح الملف…',1)+'</div><div class="pdfbar" id="pdfbar"><span id="pdfpos"></span>'+(vols?`<select id="pdfvol" aria-label="اختر الجزء">${vols.map((v,k)=>`<option value="${k}" ${k===vk?'selected':''}>${esc(v.l)}</option>`).join('')}</select>`:'')+'</div>';
  const pv=$('#pdfvol');if(pv)pv.onchange=()=>openPDF(id,pv.value);
  try{
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const doc=await pdfjsLib.getDocument({...(src?{url:location.origin+PROXY+encodeURIComponent(src),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}:{data:new Uint8Array(await blob.arrayBuffer())}),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:false}).promise;if(b&&b.up&&!b.cover)pdfCover(doc,b);
+  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const LD=ldRun($('#pdfv'));const lt=pdfjsLib.getDocument({...(src?{url:location.origin+PROXY+encodeURIComponent(src),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}:{data:new Uint8Array(await blob.arrayBuffer())}),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:false});lt.onProgress=x=>{if(x&&x.total>0)LD.set(Math.min(95,x.loaded/x.total*100))};const doc=await lt.promise;LD.done();if(b&&b.up&&!b.cover)pdfCover(doc,b);
   const v=$('#pdfv');if(!v)return;v.innerHTML='';const p1=await doc.getPage(1);const vp1=p1.getViewport({scale:1});
   for(let i=1;i<=doc.numPages;i++){const d=document.createElement('div');d.className='pp';d.dataset.n=i;d.style.aspectRatio=`${vp1.width}/${vp1.height}`;d.innerHTML=`<span class="pn">${ar(i)}</span>`;v.appendChild(d)}
   const draw=async el=>{if(el.dataset.done)return;el.dataset.done=1;const pg=await doc.getPage(+el.dataset.n);const sc=el.clientWidth*(window.devicePixelRatio||1)/pg.getViewport({scale:1}).width;let vp=pg.getViewport({scale:Math.min(sc,2)});if(vp.width*vp.height>3e6)vp=pg.getViewport({scale:Math.min(sc,2)*Math.sqrt(3e6/(vp.width*vp.height))});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;keepPlace(v,el,()=>{el.style.aspectRatio=`${vp.width}/${vp.height}`;el.prepend(c)});try{await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(e){}finally{try{pg.cleanup()}catch(e){}}};
@@ -3370,10 +3376,16 @@ async function acoDown(b,id){if(acoChk===id)return;acoChk=id;let msg='';
  if(!R||R.id!==id||!msg||$('#acodown'))return;const f=$('#frame');if(!f)return;const d=document.createElement('div');d.id='acodown';d.className='acodown';
  d.innerHTML=`<i class="ph-duotone ph-warning"></i><div><b>${msg==='down'?'خادم صور «المجموعات العربية» عاطل حالياً':'ما گدرنا نوصل لصور الكتاب'}</b><small>${msg==='down'?'العطل من جهة مكتبة جامعة نيويورك نفسها، مو من التطبيق. يرجع من يصلّحوه.':'تأكد من الاتصال وحاول مرة ثانية.'}</small><span><button data-acopdf="${esc(id)}">جرّب ملف PDF</button><button data-acoretry="${esc(id)}">حاول مرة ثانية</button></span></div>`;f.appendChild(d)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-acoretry]');if(!t)return;acoChk=null;const b=S.books[t.dataset.acoretry]||getB(t.dataset.acoretry);if(b)openScan(b)});
+function ldHTML(t,dk,sub){return `<div class="ldr${dk?' dk':''}"><div class="ldw"><svg viewBox="0 0 44 44"><circle class="lt" cx="22" cy="22" r="19" pathLength="100"/><circle class="lp" cx="22" cy="22" r="19" pathLength="100"/></svg><span class="ldn">${ar(0)}٪</span></div><b>${t||'جارٍ تحميل الكتاب…'}</b>${sub?`<small>${sub}</small>`:''}</div>`}
+/* عدّاد التحميل: يتقدّم تدريجياً نحو ٩٠٪ ويقفز للتقدّم الحقيقي إن توفّر، ويتوقّف تلقائياً حين يُستبدل العنصر */
+function ldRun(root){let p=0,t0=Date.now();const el=()=>root&&root.querySelector?root.querySelector('.ldr'):null;
+ const set=v=>{const e=el();if(!e)return false;p=Math.max(p,Math.min(100,v));e.querySelector('.lp').style.strokeDashoffset=100-p;e.querySelector('.ldn').textContent=ar(Math.round(p))+'٪';return true};
+ const tm=setInterval(()=>{if(!el()||!el().isConnected){clearInterval(tm);return}const k=Date.now()-t0<4000?.035:.015;set(p+(92-p)*k)},140);
+ return{set:v=>set(v),done:()=>{clearInterval(tm);set(100)},stop:()=>clearInterval(tm)}}
 async function openScan(b){
  const id=b.id;closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
- $('#frame').innerHTML='<div class="lstate"><div class="spin"></div><p>جارٍ تجهيز صفحات الكتاب…</p></div>';
+ $('#frame').innerHTML=ldHTML('جارٍ تجهيز صفحات الكتاب…');ldRun($('#frame'));
  const isIA=b.kind==='ia';let n=b.np||0;
  if(!n){try{if(isIA){const m=await(await getVia(`https://archive.org/metadata/${enc(b.ref)}`,20000)).r.json();n=Math.min(2000,+((m.metadata||{}).imagecount)||0)}else{const j=await getJSON(`/api/acon?id=${enc(b.ref)}`,20000);n=j.n||0}}catch(e){}}
  if(!R||R.id!==id)return;
@@ -3792,7 +3804,7 @@ async function openReader(id,jump){
  applyR();rd.classList.add('on');rStart=Date.now();
  if(b.kind==='audio'){openAudio(b);return}
  if(b.kind==='ia'||b.kind==='comic'||b.kind==='libiq'||b.kind==='gb'||b.kind==='sw'||b.kind==='aco'||b.kind==='scribd'||b.kind==='link'||(b.kind==='gut'&&!b.txt)){openFrame(b);return}
- $('#page').innerHTML=`<div class="pw skl">${'<i></i>'.repeat(14)}</div>`;
+ $('#page').innerHTML=ldHTML();ldRun($('#page'));
  try{
   if(b.kind==='tr'){
    const g=await getVia(`${TRB}/book?id=${b.ref}&include=indexes&ver=3`,20000);const j=await g.r.json();
@@ -3826,7 +3838,7 @@ async function openReader(id,jump){
 }
 async function loadPart(i,p){
  const e=S.lib[R.id];i=Math.max(0,Math.min(i,R.parts.length-1));
- if(R.parts.length>1||!R.root){$('#page').innerHTML=`<div class="pw skl"><p style="text-align:center;color:var(--gold);font:700 1.2em Amiri">${esc(R.parts[i].t)}</p>${'<i></i>'.repeat(12)}</div>`;const d=R.parts.length>1?await wikiParse(R.parts[i].ref):R.root;R.pages=paginate(d.blocks)}
+ if(R.parts.length>1||!R.root){$('#page').innerHTML=ldHTML('جارٍ تحميل الجزء…',0,esc(R.parts[i].t));ldRun($('#page'));const d=R.parts.length>1?await wikiParse(R.parts[i].ref):R.root;R.pages=paginate(d.blocks)}
  else R.pages=paginate(R.root.blocks);
  e.part=i;e.pages=R.pages.length;e.p=Math.max(1,Math.min(p===-1?R.pages.length:p||1,R.pages.length));save();drawPage(0);
  if(R.parts.length>1&&i+1<R.parts.length)wikiParse(R.parts[i+1].ref).catch(()=>{});
@@ -3849,7 +3861,7 @@ function openFrame(b){
  const e=S.lib[b.id];e.pages=0;save();
  if(!src){$('#frame').innerHTML=`<div class="lstate" style="color:#555"><b>لا يوجد رابط قراءة لهذا الكتاب</b></div>`;return}
  if(b.kind==='link'&&/epub/i.test(b.ltype||src)){$('#frame').innerHTML=`<div class="lstate" style="color:#555"><b>هذا الكتاب بصيغة EPUB</b><span>افتحه بتطبيق الكتب في جهازك.</span><a class="btn" href="${esc(src)}" target="_blank" rel="noopener">فتح / تحميل ↗</a></div>`;return}
- $('#frame').innerHTML=`<iframe src="${esc(src)}" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade" title="${esc(b.t)}"></iframe><div class="fbar"><span style="flex:1">إذا لم يظهر الكتاب، افتحه من المصدر مباشرة.</span>${b.kind==='aco'?`<button data-acopdf="${esc(b.id)}" style="font-weight:700;color:var(--gold)">PDF ⤓</button>`:''}<a href="${esc(extUrl(b))}" target="_blank" rel="noopener">فتح ↗</a><button aria-label="إخفاء" onclick="this.parentNode.remove()">✕</button></div>`;
+ $('#frame').innerHTML=`<iframe src="${esc(src)}" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade" title="${esc(b.t)}"></iframe><div class="fbar"><span style="flex:1">إذا لم يظهر الكتاب، افتحه من المصدر مباشرة.</span>${b.kind==='aco'?`<button data-acopdf="${esc(b.id)}" style="font-weight:700;color:var(--gold)">PDF ⤓</button>`:''}<a href="${esc(extUrl(b))}" target="_blank" rel="noopener">فتح ↗</a><button aria-label="إخفاء" onclick="this.parentNode.remove()">✕</button></div><div class="ldov">${ldHTML()}</div>`;{const fr=$('#frame'),ov=fr.querySelector('.ldov'),LD=ldRun(ov),ifr=fr.querySelector('iframe');const fin=()=>{LD.done();setTimeout(()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),350)},250)};ifr.addEventListener('load',fin,{once:true});setTimeout(()=>{if(ov.isConnected)fin()},25000)}
 }
 function applyR(){
  const r=$('#reader'),s=S.set;r.dataset.t=s.theme;

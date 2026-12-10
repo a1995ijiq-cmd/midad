@@ -2235,7 +2235,7 @@ let mfCur=null,mfST=0;
 const MF_RC=['باسم الكربلائي','أباذر الحلواجي','علي فاني','مهدي سماواتي','محمد الحجيرات','ميثم التمار','حسين الأكرف','علي حمادي'];
 let mfAU=null;
 /* ربط أدعية المفاتيح بصفحات Duas.org (الموقع يسمح بالاستخدام مع ذكر المصدر) */
-const MF_DO=[[/كميل/,'kumayl'],[/الصباح/,'sabah'],[/عاشوراء/,'ashura'],[/الندب/,'nudb'],[/التوسل/,'tawas'],[/السمات/,'sima'],[/الافتتاح/,'iftit'],[/ابي حمز/,'hamza'],[/العهد/,'ahad'],[/الجوشن الكبير/,'jawshan kabir'],[/الجوشن الصغير/,'jawshan saghir'],[/الجامعه الكبير/,'jamia'],[/وارث/,'warith'],[/عرفه/,'arafa'],[/مكارم الاخلاق/,'makarim'],[/المشلول/,'mashl'],[/امين الله/,'amin'],[/ال يس|ال ياسين/,'yasin'],[/يستشير/,'yastash'],[/المجير/,'mujeer'],[/العديله/,'adeel'],[/الحزين/,'hazeen'],[/الندبه/,'nudb'],[/زياره الناحيه/,'nahiya'],[/الاحد/,'ahad'],[/الفرج/,'faraj'],[/الكساء/,'kisa']];
+const MF_DO=[[/كميل/,'kumayl'],[/الصباح/,'sabah'],[/عاشوراء/,'ashura'],[/الندب/,'nudb'],[/التوسل/,'tawas'],[/السمات/,'sima'],[/الافتتاح/,'iftit'],[/ابي حمز/,'hamza'],[/العهد/,'ahad'],[/الجوشن الكبير/,'jawshan kabir'],[/الجوشن الصغير/,'jawshan saghir'],[/الجامعه الكبير/,'jamia'],[/وارث/,'warith'],[/عرفه/,'arafa'],[/مكارم الاخلاق/,'makarim'],[/المشلول/,'mashl'],[/امين الله/,'ameenallah'],[/ال يس|ال ياسين/,'yasin'],[/يستشير/,'yastash'],[/المجير/,'mujeer'],[/العديله/,'adeel'],[/الحزين/,'hazeen'],[/الندبه/,'nudb'],[/زياره الناحيه/,'nahiya'],[/الاحد/,'ahad'],[/الفرج/,'faraj'],[/الكساء/,'kisa']];
 const mfDoQ=t=>{const n=mfN(mfClean(t)).replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه');for(const [re,q] of MF_DO)if(re.test(n))return q;return ''};
 const MFDO={};
 async function mfDoGet(t){const q=mfDoQ(t);if(!q)return null;if(MFDO[q])return MFDO[q];const k='mfdo:'+q;let j=await IDB.get(k).catch(()=>null);

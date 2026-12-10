@@ -37,7 +37,7 @@ async function onRequestGet({ request }) {
   if (BLOCK.some(b => r.url.toLowerCase().includes(b))) return err('blocked source', 403);
   const ct = r.headers.get('content-type') || 'application/octet-stream';
   // ملفات الكتب (PDF / EPUB): تمرير مباشر بدون تخزين بالذاكرة
-  if (!RAW && /pdf|epub|octet-stream|^image\//i.test(ct)) {
+  if (!RAW && /pdf|epub|octet-stream|^image\/|^audio\//i.test(ct)) {
     if (!r.ok) return err('upstream ' + r.status, 502);
     // يُمرَّر الملف كتدفّق بدون تحميله بالذاكرة، فلا حاجة لحدّ حجم (قارئ PDF يطلب أوّل طلب بدون Range ثم يقطعه)
     const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
@@ -271,6 +271,37 @@ function afList(h) {
   }
   return out;
 }
+/* Duas.org: الموقع يصرّح «No Copyright - Extend credit if using the content». نبحث عن صفحة الدعاء ونستخرج روابط الصوت (mp3.duas.org) مع ذكر المصدر بالتطبيق */
+const DO = 'https://www.duas.org';
+async function doGet(path, ttl) { const r = await fetch(DO + path, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0' }, cf: { cacheTtl: ttl || 86400, cacheEverything: true } }); if (!r.ok) throw new Error('do ' + r.status); return r.json(); }
+function doAudios(j) {
+  const out = [], seen = new Set();
+  const walk = (o, ctx) => {
+    if (!o) return;
+    if (typeof o === 'string') { if (/^https?:\/\/[^\s"']+\.(mp3|m4a|aac|ogg)(\?|$)/i.test(o) && !seen.has(o)) { seen.add(o); out.push({ u: o, l: ctx || '' }) } return }
+    if (Array.isArray(o)) { o.forEach(x => walk(x, ctx)); return }
+    if (typeof o === 'object') { const lab = o.text || o.reciter || o.name || o.label || o.title || ctx; for (const k in o) walk(o[k], typeof lab === 'string' ? lab : ctx) }
+  };
+  walk(j, ''); return out;
+}
+async function duasOrgApi(url) {
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+  const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 60); let id = (url.searchParams.get('id') || '').replace(/[^\w-]/g, '');
+  try {
+    let title = '';
+    if (!id) {
+      if (!q) return err('missing q', 400);
+      const idx = await doGet('/data_v2/search_index.json', 86400);
+      const words = q.split(/\s+/).filter(Boolean);
+      const pages = (Array.isArray(idx) ? idx : []).filter(x => x && x.id && x.indexType === 'page' && words.every(w => String(x.title || '').toLowerCase().includes(w) || String(x.id).toLowerCase().includes(w)));
+      pages.sort((a, b) => String(a.title || '').length - String(b.title || '').length);
+      if (!pages.length) return J({ ok: false, q, audios: [] }, 86400);
+      id = pages[0].id; title = pages[0].title || '';
+    }
+    const j = await doGet(`/data_v2/${id}.json`, 86400);
+    return J({ ok: true, id, title: j.title || title, page: `${DO}/${id}.html`, audios: doAudios(j).slice(0, 40) }, 86400);
+  } catch (e) { return err('duasorg failed', 502); }
+}
 async function alfekerApi(url) {
   const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
   const q = (url.searchParams.get('q') || '').trim().slice(0, 100), sec = (url.searchParams.get('sec') || '').slice(0, 300), page = Math.max(1, Math.min(300, +url.searchParams.get('page') || 1)), id = url.searchParams.get('id');
@@ -452,6 +483,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/alfeker') return alfekerApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {
       const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9_]/gi, '');

@@ -3758,9 +3758,14 @@ function qSession(au){if(!('mediaSession' in navigator))return;try{const n=qName
  const H=navigator.mediaSession;H.setActionHandler('play',()=>{qWantPlay=true;au.play().catch(()=>{})});H.setActionHandler('pause',()=>{qWantPlay=false;au.pause()});
  H.setActionHandler('seekbackward',()=>{au.currentTime=Math.max(0,au.currentTime-10)});H.setActionHandler('seekforward',()=>{au.currentTime=Math.min(au.duration||1e9,au.currentTime+10)});
  const go=d=>{const ch=S.quran.ch+d;if(ch<1||ch>114||!$('#qview'))return;quranSurah(ch).then(()=>qPrep()).then(()=>qPlayNow(0)).catch(()=>{})};H.setActionHandler('nexttrack',()=>go(1));H.setActionHandler('previoustrack',()=>go(-1))}catch(e){}}
+/* الرجوع من الشريط الأخضر: يفتح السورة اللي تنقرأ ويذب على الآية الحالية مباشرة */
+async function qGoPlaying(){const au=$('#qaudio');const ch=S.quran.ch;await openQuran(ch||undefined);if(!au)return;
+ for(let n=0;n<50;n++){const v=$('#qview');if(v&&v.querySelector('.qa')&&S.quran.ch===ch)break;await new Promise(r=>setTimeout(r,100))}
+ const v=$('#qview');if(!v)return;qLastK='';qUserScroll=0;if(QMODE==='v'&&QV&&QV[QVi])qMark(QV[QVi].k);else qFollow(au.currentTime*1000);
+ const el=v.querySelector('.qa.qon')||v.querySelector('.qa.on');if(el){const r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.3;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1600)}}
 function qMini(){const au=$('#qaudio');let m=$('#qmini');const show=au&&!$('#qview')&&au.getAttribute('src')&&!au.getAttribute('src').startsWith('data:')&&(!au.paused||m);
- if(!show){if(m)m.remove();return}if(!m){m=document.createElement('div');m.id='qmini';m.innerHTML='<button class="qmo" data-act="qopen"><i class="ph-fill ph-book-open"></i><span><b></b><small></small></span></button><button class="qmp" aria-label="تشغيل/إيقاف"></button><button class="qmx" aria-label="إيقاف التلاوة"><i class="ph-bold ph-x"></i></button>';document.body.appendChild(m);
-  m.querySelector('.qmp').onclick=()=>{if(au.paused){qWantPlay=true;au.play().catch(()=>{})}else{qWantPlay=false;au.pause()}};m.querySelector('.qmx').onclick=()=>{qWantPlay=false;au.pause();m.remove()}}
+ if(!show){if(m)m.remove();return}if(!m){m=document.createElement('div');m.id='qmini';m.innerHTML='<button class="qmo"><i class="ph-fill ph-book-open"></i><span><b></b><small></small></span></button><button class="qmp" aria-label="تشغيل/إيقاف"></button><button class="qmx" aria-label="إيقاف التلاوة"><i class="ph-bold ph-x"></i></button>';document.body.appendChild(m);
+  m.querySelector('.qmo').onclick=()=>qGoPlaying();m.querySelector('.qmp').onclick=()=>{if(au.paused){qWantPlay=true;au.play().catch(()=>{})}else{qWantPlay=false;au.pause()}};m.querySelector('.qmx').onclick=()=>{qWantPlay=false;au.pause();m.remove()}}
  const n=qNames();m.querySelector('b').textContent=n.s;m.querySelector('small').textContent=n.r||'تلاوة';m.querySelector('.qmp').innerHTML=au.paused?'<i class="ph-fill ph-play-circle"></i>':'<i class="ph-fill ph-pause-circle"></i>'}
 /* تشغيل متواصل بالخلفية: نجهّز رابط السورة الجاية مسبقاً ونبدّله بنفس لحظة انتهاء السورة (آيفون يوقف الصفحة إذا انتظرنا تحميل)، ونعالج التقطّع والإيقاف غير المقصود */
 let QNEXT=null,qStallT=0;

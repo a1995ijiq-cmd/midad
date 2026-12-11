@@ -1037,6 +1037,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .qtna{text-align:center;padding:10px 6px}
 .qtna>i{font-size:40px;color:var(--gold)}
 .qtna p{font-size:var(--fs-sm);line-height:1.8;color:var(--mute);margin:8px 0 12px}
+.qtnear small{display:block;margin:6px 0;color:var(--rmute);font-size:12.5px}.qtnb{display:flex;gap:8px;flex-wrap:wrap}.qtnb button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--rline);color:var(--rink);font-size:13px;display:inline-flex;gap:6px;align-items:center}.qtnb button:active{transform:scale(.97)}
 .qtmsg{color:var(--mute);font-size:var(--fs-sm)}
 
 .qtfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)}
@@ -3625,6 +3626,12 @@ async function saveTafSurah(tid,key){if(qtSaving)return;const t=QTAFS.find(z=>z.
  const q=[...Array(n)].map((_,i)=>i+1);await Promise.all([0,1,2].map(async()=>{while(q.length)await one(q.shift())}));
  qtSaving=false;const sv=JSON.parse(localStorage.getItem('qtSaved')||'{}');sv[`${t.id}:${s}`]=1;localStorage.setItem('qtSaved',JSON.stringify(sv));
  const b=btn();if(b)b.innerHTML=`<i class="ph-fill ph-check-circle"></i> محفوظ بالجهاز`;toast(fail?`حُفظ تفسير ${ar(ok)} آية، وتعذّر ${ar(fail)}`:`حُفظ تفسير سورة ${c.name_arabic||''} — يشتغل بدون نت`)}
+/* نور الثقلين يذكر روايات لبعض الآيات فقط: ندوّر أقرب آيات قبلها وبعدها بيها روايات ونعرضها كأزرار */
+async function qtNear(t,su,a,key){const n=(QS[su-1]||{}).verses_count||286;const cand=[];for(let d=1;d<=6;d++){if(a-d>=1)cand.push(a-d);if(a+d<=n)cand.push(a+d)}
+ const found=[];const one=async v=>{const k=`${su}:${v}`,ck=`sht2:${t.b}:${k}`;try{let j=await IDB.get(ck).catch(()=>null);if(!j){j=await getJSON(`/api/shtaf?b=${t.b}&s=${su}&a=${v}`,30000);if(j&&j.ok)IDB.set(ck,j).catch(()=>{})}if(j&&j.ok)found.push(v)}catch(e){}};
+ const q=[...cand];await Promise.all([0,1,2,3].map(async()=>{while(q.length)await one(q.shift())}));
+ const box=document.querySelector('#qtafx .qtnear');if(!box||S.quran.tid!==t.id)return;found.sort((x,y)=>Math.abs(x-a)-Math.abs(y-a)||x-y);const top=found.slice(0,4).sort((x,y)=>x-y);
+ box.innerHTML=top.length?`<small>آيات قريبة بيها روايات:</small><div class="qtnb">${top.map(v=>`<button data-qt="thaq" data-qk="${su}:${v}"><i class="ph-bold ph-scroll"></i> الآية ${ar(v)}</button>`).join('')}</div>`:''}
 async function loadTafsir(key){const x=$('#qtafx');if(!x)return;const t=QTAFS.find(z=>z.id===S.quran.tid)||QTAFS[0];
  document.querySelectorAll('[data-qt]').forEach(c=>{const on=c.dataset.qt===t.id;c.classList.toggle('on',on);const i=c.querySelector('i');if(i)i.className=(on?'ph-fill ph-':'ph ph-')+(QTAFS.find(z=>z.id===c.dataset.qt)||{}).ic});
  const head=`<div class="qth"><b>${esc(t.full)}</b><small>${esc(t.a)}</small></div>`;
@@ -3632,7 +3639,7 @@ async function loadTafsir(key){const x=$('#qtafx');if(!x)return;const t=QTAFS.fi
  x.innerHTML=head+'<span class="spin">◌</span>';const [s,a]=key.split(':'),ck=`sht2:${t.b}:${key}`;
  try{let j=await IDB.get(ck).catch(()=>null);if(!j){j=await getJSON(t.api?t.api(s,a):`/api/shtaf?b=${t.b}&s=${s}&a=${a}`,40000);if(j&&j.ok)IDB.set(ck,j).catch(()=>{})}
   if(!$('#qtafx')||S.quran.tid!==t.id)return;
-  if(!j||!j.ok){x.innerHTML=head+'<p class="qtmsg">لا يوجد تفسير لهذه الآية في هذا الكتاب.</p>';return}
+  if(!j||!j.ok){x.innerHTML=head+(t.id==='thaq'?'<p class="qtmsg">ما وردت روايات لهذه الآية في تفسير نور الثقلين.</p><div class="qtnear"></div>':'<p class="qtmsg">لا يوجد تفسير لهذه الآية في هذا الكتاب.</p>');if(t.id==='thaq')qtNear(t,+s,+a,key);return}
   x.innerHTML=`${head}${j.range?`<div class="qtr"><i class="ph-bold ph-bookmark-simple"></i>${esc(j.range)}</div>`:''}<div class="qtb">${j.paras.map(p=>(/^(قوله تعالى|بيان|بحث روائي|بحث فلسفي|بحث علمي|بحث أخلاقي|بحث قرآني|كلام في|في تفسير|التّفسير|التفسير|الآية|الآيات|الآيتان|بحوث|ملاحظات)/.test(p)||/:$/.test(p))&&p.length<80?`<h5>${esc(p)}</h5>`:`<p>${esc(p)}</p>`).join('')}</div><div class="qtfoot"><a class="qtsrc" href="${esc(j.src)}" target="_blank" rel="noopener"><i class="ph-bold ph-arrow-square-out"></i> المصدر: ${esc(t.site)}${j.vol?` · الجزء ${ar(j.vol)} ص ${ar(j.page)}`:''}</a><button class="qtsave" data-qtsave="${t.id}" data-qk="${key}">${(JSON.parse(localStorage.getItem('qtSaved')||'{}'))[`${t.id}:${s}`]?'<i class="ph-fill ph-check-circle"></i> محفوظ بالجهاز':'<i class="ph-bold ph-download-simple"></i> حفظ تفسير السورة بالجهاز'}</button></div>`;
  }catch(e){x.innerHTML=head+'<p class="qtmsg">تعذّر تحميل التفسير — تأكد من الاتصال وحاول مرة ثانية.</p>'}}
 const QHIDE=/alafasy|afasy|sudais|sudays|shuraim|shuraym|shatri|shatiri|rifai|rifa'i|ajam[iy]|ghamdi|muaiqly|mu'aiqly|maaiqly|ayyub|ayoub|basfar|budair|hudhaif|huthaif|juhan[iy]|matrood|qahtani|dosar[iy]|dossar[iy]|thubait|jaber|muhaisn|muhaisin|kalbani|qasim|abbad|khayyat|العفاسي|السديس|الشريم|الشاطري|الرفاعي|العجمي|الغامدي|المعيقلي|أيوب|بصفر|البدير|الحذيفي|الجهني|المطرود|القحطاني|الدوسري|الثبيتي|المحيسني|الكلباني|عباد/i;

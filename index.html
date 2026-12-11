@@ -1115,7 +1115,7 @@ mark.sfind.cur{background:var(--gold);color:#2a1900;box-shadow:0 0 0 3px rgb(199
 .qresume.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .qresume>i:first-child{color:#e6c26a;font-size:17px}
 .qresume [data-qresx]{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgb(255 255 255/.12);font-size:13px}
-.qbm{font-style:normal;font-size:10.5px;color:#1d5f4f;background:rgb(29 95 79/.1);padding:1px 7px;border-radius:99px;margin-inline-end:5px}
+.qbm{font-style:normal;font-size:11px;line-height:1.6;color:#1d5f4f;background:rgb(29 95 79/.1);padding:1px 9px;border-radius:99px;white-space:nowrap;display:inline-block}
 
 .qrh{display:flex;align-items:center;gap:6px;margin:10px 2px 6px;font-size:var(--fs-sm);font-weight:700;color:#1d5f4f}
 .qrh i{color:var(--gold)}
@@ -3570,7 +3570,7 @@ function quranList(f){
  const list=QS.filter(c=>(qPlace==='all'||c.revelation_place===qPlace)&&(!nf||norm(c.name_arabic+' '+(c.name_simple||'')+' '+c.id).includes(nf)));
  const L=q.last||(q.ch?{ch:q.ch,ay:q.ay||0}:null),cur=L&&QS[L.ch-1],pct=cur?Math.min(100,Math.round((L.ay||0)/cur.verses_count*100)):0;
  const tot=QS.reduce((a,c)=>a+(+c.verses_count||0),0)||6236;
- const cards=list.map((c,k)=>`<button class="qsr${L&&L.ch===c.id?' cur':''}" data-qch="${c.id}" style="--d:${typing?0:Math.min(k,24)*18}ms"><span class="qstar">${QSTAR}<b>${qd(c.id)}</b></span><span class="qsn"><b>${esc(c.name_arabic)}</b><small dir="auto">${esc(c.name_simple||'')}${c.translated_name&&c.translated_name.name?' · '+esc(c.translated_name.name):''}</small></span><span class="qmeta"><i class="qpl ${c.revelation_place==='makkah'?'mk':'md'}">${c.revelation_place==='makkah'?'مكية':'مدنية'}</i><small><i class="ph-fill ph-download-simple qdlok" ${qDlHas(c.id)?'':'hidden'}></i>${(q.pos||{})[c.id]>1?`<i class="qbm">وصلت ${qd(q.pos[c.id])}</i>`:''}${qd(c.verses_count)} آية</small></span></button>`).join('');
+ const cards=list.map((c,k)=>`<button class="qsr${L&&L.ch===c.id?' cur':''}" data-qch="${c.id}" style="--d:${typing?0:Math.min(k,24)*18}ms"><span class="qstar">${QSTAR}<b>${qd(c.id)}</b></span><span class="qsn"><b>${esc(c.name_arabic)}</b><small dir="auto">${esc(c.name_simple||'')}${c.translated_name&&c.translated_name.name?' · '+esc(c.translated_name.name):''}</small></span><span class="qmeta"><i class="qpl ${c.revelation_place==='makkah'?'mk':'md'}">${c.revelation_place==='makkah'?'مكية':'مدنية'}</i><small dir="rtl"><i class="ph-fill ph-download-simple qdlok" ${qDlHas(c.id)?'':'hidden'}></i><bdi>${qd(c.verses_count)} آية</bdi></small>${(q.pos||{})[c.id]>1?`<i class="qbm" dir="rtl"><bdi>وصلت للآية ${qd(q.pos[c.id])}</bdi></i>`:''}</span></button>`).join('');
  if(typing&&$('#qgrid')){$('#qgrid').innerHTML=cards||'<p class="mut" style="text-align:center;padding:30px">لا توجد سورة بهذا الاسم</p>';return}
  v.innerHTML=`<section class="qhero"><div class="qpat"></div>
   <div class="qarch"><small>بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</small><h1>القرآن الكريم</h1>

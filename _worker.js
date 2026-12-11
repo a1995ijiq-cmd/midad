@@ -178,7 +178,7 @@ async function aiHandler(request, env) {
 }
 
 /* تفاسير أهل البيت (ع) حسب الآية: الميزان ونور الثقلين من holyquran.net (عرض للقراءة مع ذكر المصدر) */
-const SHT = { almizan: 'almizan', noor: 'noor' };
+const SHT = { almizan: 'almizan', noor: 'noor', majma: 'majma', taqreeb: 'taqreeb', shubbar: 'shubbar', tebyan: 'tebyan' };
 const decEnt = t => t.replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
 async function shTafsir(url) {
   const b = SHT[url.searchParams.get('b')], s = +url.searchParams.get('s'), a = +url.searchParams.get('a');

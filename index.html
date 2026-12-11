@@ -3806,7 +3806,32 @@ function qAudio(){let au=$('#qaudio');if(au)return au;au=document.createElement(
 async function qLoadVerses(ch,rid){const j=await qget(`/recitations/${rid}/by_chapter/${ch}?per_page=300&fields=segments`,`q:vb2:${rid}:${ch}`);
  const fix=u=>/^https?:/.test(u)?u:u.startsWith('//')?'https:'+u:'https://verses.quran.com/'+u.replace(/^\//,'');
  const L=(j.audio_files||[]).map(x=>({k:x.verse_key,u:fix(x.url||''),w:qSegs(x.segments)})).filter(x=>x.u).sort((a,c)=>+a.k.split(':')[1]-+c.k.split(':')[1]);
- if(!L.length)throw new Error('no verses');if(S.quran.ch!==ch||S.quran.rid!==rid)return;QV=L;QMODE='v';QVi=0;S.quran.cur=ch+':'+rid}
+ if(!L.length)throw new Error('no verses');if(S.quran.ch!==ch||S.quran.rid!==rid)return;QV=L;QMODE='v';QVi=0;S.quran.cur=ch+':'+rid;setTimeout(qVerseJoin,50)}
+/* قرّاء بملفات آيات منفصلة: آيفون يوقف التشغيل بالخلفية عند الانتقال لملف الآية الجاية.
+   الحل: ننزّل ملفات آيات السورة ونلصقها بملف واحد متواصل (إطارات MP3) مع حساب توقيت كل آية بدقة، ونبدّل له فوراً */
+function mp3Frames(ab){const b=new Uint8Array(ab);let p=0,end=b.length;
+ if(b[0]===0x49&&b[1]===0x44&&b[2]===0x33){p=10+((b[6]&127)<<21|(b[7]&127)<<14|(b[8]&127)<<7|(b[9]&127));if(b[5]&0x10)p+=10}
+ if(end>128&&b[end-128]===0x54&&b[end-127]===0x41&&b[end-126]===0x47)end-=128;
+ const BR1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320],BR2=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160],SR={3:[44100,48000,32000],2:[22050,24000,16000],0:[11025,12000,8000]};
+ let ms=0,start=-1,first=true,last=-1;
+ while(p+4<=end){if(b[p]!==0xFF||(b[p+1]&0xE0)!==0xE0){if(start>=0&&last>=0)break;p++;continue}
+  const ver=(b[p+1]>>3)&3,lay=(b[p+1]>>1)&3,bri=b[p+2]>>4,sri=(b[p+2]>>2)&3,pad=(b[p+2]>>1)&1;
+  if(ver===1||lay!==1||bri===0||bri===15||sri===3){if(start>=0)break;p++;continue}
+  const br=(ver===3?BR1:BR2)[bri]*1000,sr=SR[ver][sri],spf=ver===3?1152:576,len=Math.floor((ver===3?144:72)*br/sr)+pad;if(len<24)break;
+  if(first){first=false;let t='';for(let i=p+4;i<Math.min(p+len,p+48);i++)t+=String.fromCharCode(b[i]);if(/Xing|Info|VBRI/.test(t)){p+=len;continue}}
+  if(p+len>end)break;if(start<0)start=p;ms+=spf/sr*1000;p+=len;last=p}
+ if(start<0||last<0)return null;return{data:b.subarray(start,last),ms}}
+async function qGetBuf(u){let e0;for(const x of [u,PROXY+enc(u),u,PROXY+enc(u)]){try{const r=await fetch(x);if(r.ok)return await r.arrayBuffer();e0=new Error('http '+r.status)}catch(e){e0=e;await new Promise(r=>setTimeout(r,600))}}throw e0}
+let qJoinK='';
+async function qVerseJoin(){const ch=S.quran.ch,rid=S.quran.rid,L=QV;if(!L||QMODE!=='v')return;const key=ch+':'+rid;if(qJoinK===key)return;qJoinK=key;
+ try{const bufs=new Array(L.length);let i=0;await Promise.all([0,1,2,3].map(async()=>{while(i<L.length){const n=i++;bufs[n]=await qGetBuf(L[n].u);if(S.quran.ch!==ch||S.quran.rid!==rid)throw new Error('moved')}}));
+  if(S.quran.ch!==ch||S.quran.rid!==rid||QMODE!=='v'||QV!==L)return;
+  const parts=[],ts=[];let t=0;for(let n=0;n<L.length;n++){const r=mp3Frames(bufs[n]);if(!r)throw new Error('parse');parts.push(r.data);ts.push({k:L[n].k,f:Math.round(t),t:Math.round(t+r.ms)});t+=r.ms}
+  const url=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));ts._map={};L.forEach((x,n)=>{if(x.w)ts._map[x.k]=x.w.map(z=>({w:z.w,s:z.s+ts[n].f,e:z.e+ts[n].f}))});
+  const au=qAudio(),playing=!au.paused&&!au.ended,off=ts[QVi]?ts[QVi].f/1000+(playing||au.currentTime?au.currentTime:0):0;
+  QTS=ts;QMODE='ch';QV=null;qLastK='';au.dataset.k=key;au.dataset.url=url;qSeekTo=null;
+  au.addEventListener('loadedmetadata',()=>{try{au.currentTime=off}catch(e){}if(playing)au.play().catch(()=>{})},{once:true});au.src=url;au.load();
+  qSession(au)}catch(e){if(qJoinK===key)qJoinK=''}}
 function qPrep(ch){ch=ch||S.quran.ch;if(!ch)return Promise.resolve();const key=ch+':'+S.quran.rid;if(qPrepP&&qPrepP.key===key&&(!qPrepP.done||qReady()))return qPrepP;
  const p=(async()=>{
   const offl=qDlHas(ch)?await qDlBlob(S.quran.rid,ch):null;const offU=offl?URL.createObjectURL(offl):null;

@@ -142,10 +142,14 @@ async function aiHandler(request, env) {
   if (request.method !== 'POST') return J({ error: 'method' }, 405);
   let b; try { b = await request.json(); } catch { return J({ error: 'bad json' }, 400); }
   const task = AI_TASKS[b.task] ? b.task : 'ask';
-  const ctx = (Array.isArray(b.ctx) ? b.ctx : []).filter(x => x && x.text).slice(0, 40);
+  const ctxAll = (Array.isArray(b.ctx) ? b.ctx : []).filter(x => x && (x.text || x.img)).slice(0, 40);
+  /* صفحات PDF الممسوحة تُرسل كصور (حتى 8) ويقرأها Gemini مباشرة */
+  const imgs = ctxAll.filter(x => !x.text && typeof x.img === 'string' && x.img.length < 900000).slice(0, 8).map(x => ({ p: +x.p || 0, data: x.img.replace(/^data:image\/\w+;base64,/, '') }));
+  const ctx = ctxAll.filter(x => x.text);
   let text = '', used = 0;
   const LIB = task === 'lib';
   ctx.forEach((c, n) => { const t = String(c.text).slice(0, LIB ? 3000 : 4000); if (used + t.length > (LIB ? 28000 : 22000)) return; text += LIB ? `\n[${n + 1}] ${String(c.s || '').slice(0, 160)}\n${t}\n` : `\n[ص ${+c.p || '?'}]\n${t}\n`; used += t.length; });
+  if (imgs.length) text += `\n(مرفق ${imgs.length} صورة لصفحات الكتاب: ${imgs.map(x => 'ص ' + x.p).join('، ')} — اقرأ نصها من الصور واعتمد عليها)\n`;
   if (!text.trim()) return J({ error: 'no_text', message: 'لا يوجد نص قابل للقراءة لهذا الكتاب.' }, 422);
   const q = String(b.q || '').slice(0, 600);
   const book = `«${String(b.title || '').slice(0, 150)}»${b.author ? ' — ' + String(b.author).slice(0, 100) : ''}`;
@@ -173,7 +177,7 @@ async function aiHandler(request, env) {
       let lastErr = '';
       for (const m of models) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { maxOutputTokens: 8000, temperature: 0.5 } }) });
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }, ...imgs.flatMap(x => [{ text: `[ص ${x.p}] صورة الصفحة:` }, { inline_data: { mime_type: 'image/jpeg', data: x.data } }])] }], generationConfig: { maxOutputTokens: 8000, temperature: 0.5 } }) });
         const j = await r.json().catch(() => ({}));
         if (r.ok) { const ans = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim(); if (ans) return J({ ok: true, provider: 'gemini', answer: ans }); lastErr = 'empty'; continue }
         lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); /* ضغط على النموذج أو حدّ الاستخدام: نجرّب النموذج التالي */ if (![404, 429, 500, 503].includes(r.status)) break;

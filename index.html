@@ -216,6 +216,7 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 .rnav input{flex:1;width:auto}
 .pnl{position:absolute;inset:auto 10px 118px;max-height:60%;overflow-y:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 20px 50px rgb(0 0 0/.25);display:none}
 .pnl.on{display:block}
+.reader.fr.pdfai .aib{display:grid!important}.reader.fr #raip{bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:6}
 .pnl .set{padding:10px 0}
 .pnl h6{font:700 18px eKalem,Amiri;margin:0 0 8px}
 .toc button{display:flex;justify-content:space-between;width:100%;padding:12px 4px;border-bottom:1px solid var(--line);min-height:44px}
@@ -3410,13 +3411,13 @@ async function openPDF(id,vk,src){
  try{
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const LD=ldRun($('#pdfv'));const lt=pdfjsLib.getDocument({...(src?{url:location.origin+PROXY+encodeURIComponent(src),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}:{data:new Uint8Array(await blob.arrayBuffer())}),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:S.set.pdfFF!=='face'});lt.onProgress=x=>{if(x&&x.total>0)LD.set(Math.min(95,x.loaded/x.total*100))};const doc=await lt.promise;LD.done();if(b&&b.up&&!b.cover)pdfCover(doc,b);
+  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const LD=ldRun($('#pdfv'));const lt=pdfjsLib.getDocument({...(src?{url:location.origin+PROXY+encodeURIComponent(src),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}:{data:new Uint8Array(await blob.arrayBuffer())}),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:S.set.pdfFF!=='face'});lt.onProgress=x=>{if(x&&x.total>0)LD.set(Math.min(95,x.loaded/x.total*100))};const doc=await lt.promise;LD.done();if(b&&b.up&&!b.cover)pdfCover(doc,b);if(R&&R.id===id){R.pdfDoc=doc;R.pdfN=doc.numPages;R.pdfTx={};R.pdfV=vk;rd.classList.add('pdfai')}
   const v=$('#pdfv');if(!v)return;v.innerHTML='';const p1=await doc.getPage(1);const vp1=p1.getViewport({scale:1});
   for(let i=1;i<=doc.numPages;i++){const d=document.createElement('div');d.className='pp';d.dataset.n=i;d.style.aspectRatio=`${vp1.width}/${vp1.height}`;d.innerHTML=`<span class="pn">${ar(i)}</span>`;v.appendChild(d)}
   const draw=async el=>{if(el.dataset.done)return;el.dataset.done=1;const pg=await doc.getPage(+el.dataset.n);const sc=el.clientWidth*(window.devicePixelRatio||1)/pg.getViewport({scale:1}).width;let vp=pg.getViewport({scale:Math.min(sc,2)});if(vp.width*vp.height>3e6)vp=pg.getViewport({scale:Math.min(sc,2)*Math.sqrt(3e6/(vp.width*vp.height))});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;keepPlace(v,el,()=>{el.style.aspectRatio=`${vp.width}/${vp.height}`;el.prepend(c)});try{await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(e){}finally{try{pg.cleanup()}catch(e){}}};
   if(pdfIO)pdfIO.disconnect();
   pdfIO=new IntersectionObserver(en=>en.forEach(x=>{if(x.isIntersecting)draw(x.target)}),{root:v,rootMargin:'600px 0px'});
-  let ready=false,curp=0;const trk=()=>{const n=midPage(v)+1;if(n===curp)return;curp=n;const bar=$('#pdfpos');if(bar)bar.textContent=`${ar(n)} / ${ar(doc.numPages)}`;const e=S.lib[id];if(e&&ready){e.pdfp=n;e.pdfv=vk;e.pages=doc.numPages;e.p=n;e.pct=n/doc.numPages*100;save()}};v.addEventListener('scroll',()=>requestAnimationFrame(trk),{passive:true});
+  let ready=false,curp=0;const trk=()=>{const n=midPage(v)+1;if(n===curp)return;curp=n;if(R&&R.pdfDoc===doc)R.pdfP=n;const bar=$('#pdfpos');if(bar)bar.textContent=`${ar(n)} / ${ar(doc.numPages)}`;const e=S.lib[id];if(e&&ready){e.pdfp=n;e.pdfv=vk;e.pages=doc.numPages;e.p=n;e.pct=n/doc.numPages*100;save()}};v.addEventListener('scroll',()=>requestAnimationFrame(trk),{passive:true});
   memGuard(v);
   v.querySelectorAll('.pp').forEach(el=>pdfIO.observe(el));
   const E0=S.lib[id]||{},last=(E0.pdfv==null||E0.pdfv===vk)?E0.pdfp:1;setTimeout(()=>{if(last>1)goPage(v,last-1);trk();setTimeout(()=>{if(last>1)goPage(v,last-1);ready=true;curp=0;trk()},400)},120);
@@ -4084,7 +4085,7 @@ function closeReader(){S.lastOpen=null;document.querySelectorAll('.qresume').for
  $('#rmta').style.display='';$('[data-act=rmsave]').style.display='';{const qb=$('#qtaf');if(qb)qb.remove()}
  const mins=Math.max(1,Math.round((Date.now()-rStart)/60000));
  S.days[today()]=(S.days[today()]||0)+mins;save();
- hlMode=false;closeAnn();$('#rmodal').classList.remove('on');$('#reader').classList.remove('hlm','imm','idle');$('#hlb').classList.remove('on');if(pdfIO){pdfIO.disconnect();pdfIO=null}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
+ hlMode=false;closeAnn();$('#rmodal').classList.remove('on');$('#reader').classList.remove('hlm','imm','idle','pdfai');$('#raip').classList.remove('on');$('#hlb').classList.remove('on');if(pdfIO){pdfIO.disconnect();pdfIO=null}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
  $('#reader').classList.remove('on');$('#frame').innerHTML='';document.querySelectorAll('.pnl').forEach(x=>x.classList.remove('on'));R=null;
  /* نرجع لنفس مكان الكتاب: صفحة الاستكشاف/القسم تبقى كما هي بدون إعادة رسم، والبقية تُعاد مع حفظ موضع التمرير */
  {const v=$('#view'),y=v.scrollTop;if(tab==='explore'&&v.firstChild){}else{render();v.scrollTop=y;requestAnimationFrame(()=>{v.scrollTop=y})}}
@@ -4155,11 +4156,11 @@ function pageSnippet(pg){const b=(pg||[]).find(x=>x.t&&x.k!=='n');return b?Strin
 let AI_ST=null,aiScope='chap';
 const AI_ACTS=[['summary','لخّص','text-align-right'],['ideas','الأفكار الرئيسية','lightbulb'],['terms','اشرح المصطلحات','book-open-text'],['quiz','أسئلة مراجعة','exam'],['notes','لخّص ملاحظاتي','note-pencil']];
 function blocksText(pg){return (pg||[]).map(b=>b.t?(b.k==='p'||b.k==='q'?b.t:'## '+b.t):'').filter(Boolean).join('\n')}
-function aiRange(){const e=S.lib[R.id]||{},p=e.p||1,N=R.pages.length;if(aiScope==='page')return [p,Math.min(N,p+1)];
+function aiRange(){if(R.pdfDoc){const N=R.pdfN,p=R.pdfP||1;return aiScope==='page'?[p,p]:[Math.max(1,p-2),Math.min(N,p+3)]}const e=S.lib[R.id]||{},p=e.p||1,N=R.pages.length;if(aiScope==='page')return [p,Math.min(N,p+1)];
  const hs=[];(R.toc&&R.toc.length?R.toc.map(t=>+t.page):[]).forEach(x=>x&&hs.push(x));if(!hs.length)R.pages.forEach((pg,i)=>{if(pg.some(b=>/^[hHn]$/.test(b.k)))hs.push(i+1)});
  const st=Math.max(...hs.filter(x=>x<=p),Math.max(1,p-6));const nx=hs.filter(x=>x>p).sort((a,b)=>a-b)[0];const en=Math.min(N,nx?nx-1:p+6,st+19);return [st,Math.max(st,en)]}
 function aiFmt(t){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<h5>$1</h5>').replace(/^\s*[-•*]\s+(.+)$/gm,'<li>$1</li>').replace(/^\s*(\d+)[.)-]\s+(.+)$/gm,'<li><b>$1.</b> $2</li>');
- h=h.replace(/\((?:ص|صفحة)\s*([\d٠-٩]+)\)/g,(m,n)=>{const v=+String(n).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);return v&&v<=R.pages.length?`<button class="pref" data-tj="${v}">ص ${ar(v)}</button>`:m});
+ h=h.replace(/\((?:ص|صفحة)\s*([\d٠-٩]+)\)/g,(m,n)=>{const v=+String(n).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);return v&&v<=(R.pages?R.pages.length:R.pdfN||0)?`<button class="pref" data-tj="${v}">ص ${ar(v)}</button>`:m});
  return h.split(/\n{2,}/).map(x=>/^<(h5|li)/.test(x.trim())?x.replace(/(<li>[\s\S]*<\/li>)/,'<ul>$1</ul>'):`<p>${x.replace(/\n/g,'<br>')}</p>`).join('')}
 async function aiPanel(out){const p=$('#raip');if(!p)return;
  if(AI_ST===null){p.innerHTML='<div class="lstate"><span class="spin">◌</span></div>';try{AI_ST=(await getJSON('/api/ai',8000)).provider||''}catch(e){AI_ST='x'}}
@@ -4167,7 +4168,7 @@ async function aiPanel(out){const p=$('#raip');if(!p)return;
  p.innerHTML=`<div class="aih"><span class="aiic"><i class="ph-fill ph-sparkle"></i></span><div><b>المساعد الذكي</b><small class="mut">يشرح ويحلّل انطلاقاً من نص الكتاب، ويحيل إلى الصفحات</small></div></div>
  ${!AI_ST||AI_ST==='x'?`<div class="ainote"><i class="ph-duotone ph-info"></i><span>${AI_ST==='x'?'تعذّر الاتصال بخادم المساعد.':'المساعد الذكي غير مفعّل بعد على هذا التطبيق.'}</span></div>`:''}
  <div class="aiscope"><button class="${aiScope==='page'?'on':''}" data-aisc="page">هذه الصفحة</button><button class="${aiScope==='chap'?'on':''}" data-aisc="chap">الفصل الحالي</button><button class="${aiScope==='book'?'on':''}" data-aisc="book">الكتاب كله</button></div>
- <p class="mut" style="font-size:12px;margin:6px 0 10px">${aiScope==='book'?`النطاق: الكتاب كله (${ar(R.pages.length)} صفحة) — يختار المساعد أنسب الصفحات لسؤالك`:`النطاق: ${a===b?`صفحة ${ar(a)}`:`الصفحات ${ar(a)}–${ar(b)}`}`}</p>
+ <p class="mut" style="font-size:12px;margin:6px 0 10px">${aiScope==='book'?`النطاق: الكتاب كله (${ar(R.pages?R.pages.length:R.pdfN)} صفحة) — يختار المساعد أنسب الصفحات لسؤالك`:`النطاق: ${a===b?`صفحة ${ar(a)}`:`الصفحات ${ar(a)}–${ar(b)}`}`}</p>
  <div class="aiacts">${AI_ACTS.map(([k,l,ic])=>`<button data-ait="${k}" ${k==='notes'&&!notes?'disabled title="لا توجد ملاحظات أو تظليلات بعد"':''}><i class="ph-duotone ph-${ic}"></i>${l}</button>`).join('')}</div>
  <form class="aiask" data-aiform="1"><input id="aiq" placeholder="${aiScope==='book'?'اسأل عن أي موضوع بالكتاب، قارن، لخّص…':'اسأل عن محتوى هذا الجزء…'}" autocomplete="off" dir="auto"><button type="submit" aria-label="إرسال"><i class="ph-fill ph-paper-plane-tilt"></i></button></form>
  <div class="aiout" id="aiout">${out||''}</div>`;
@@ -4229,6 +4230,16 @@ function openAsk(){let v=$('#askv');if(!v){v=document.createElement('div');v.id=
    if(t.dataset.asks!=null){const host=t.closest('[data-ak]');const m=ASKH[+(host?host.dataset.ak:ASKH.length-1)];if(m&&m.src)askOpenSrc(m.src[+t.dataset.asks].o)}})}
  v.classList.add('on');askRender();askQuran().catch(()=>{});askCorpus().catch(()=>{})}
 function closeAsk(){const v=$('#askv');if(v)v.classList.remove('on')}
+/* كتب PDF: نقرأ نص الصفحة إذا موجود، وإذا الصفحة ممسوحة (صورة) نرسل صورتها ليقرأها الذكاء مباشرة */
+async function pdfText(i){if(R.pdfTx[i]!=null)return R.pdfTx[i];let t='';try{const pg=await R.pdfDoc.getPage(i);const tc=await pg.getTextContent();t=tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').trim();try{pg.cleanup()}catch(e){}}catch(e){}return R.pdfTx[i]=t}
+const pdfTxOk=t=>{const n=(t.match(/[\u0621-\u064A]/g)||[]).length;return t.length>=80&&n/t.length>.35&&!/[\uFE70-\uFEFF]{20}/.test(t)};
+async function pdfImg(i){const pg=await R.pdfDoc.getPage(i);const vp0=pg.getViewport({scale:1}),sc=Math.min(2,1150/vp0.width),vp=pg.getViewport({scale:sc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;try{pg.cleanup()}catch(e){}const d=c.toDataURL('image/jpeg',.7);c.width=c.height=0;return d.split(',')[1]}
+async function pdfCtx(a,z,box){const out=[];let im=0;for(let i=a;i<=z;i++){if(box)box.innerHTML=`<div class="aiload"><span class="spin">◌</span> يقرأ صفحة ${ar(i)}…</div>`;const t=await pdfText(i);if(pdfTxOk(t))out.push({p:i,text:t.slice(0,3500)});else if(im<8){out.push({p:i,img:await pdfImg(i)});im++}}return out}
+async function pdfPickPages(q,box){const N=R.pdfN,T=askTerms(q);let ok=0;const sc=[];
+ for(let i=1;i<=N;i++){if(i%10===1&&box)box.innerHTML=`<div class="aiload"><span class="spin">◌</span> يقرأ الكتاب: ${ar(i)} / ${ar(N)}…</div>`;const t=await pdfText(i);if(pdfTxOk(t)){ok++;if(T.length){const v=askScore(askN(t),T);if(v>0)sc.push([v,i])}}if(i===40&&ok<8)return null}
+ if(ok<N*.3)return null;sc.sort((x,y)=>y[0]-x[0]);const pick=new Set();sc.slice(0,9).forEach(([v,i])=>{pick.add(i);if(i<N)pick.add(i+1)});
+ if(pick.size<4){const step=Math.max(1,Math.floor(N/14));for(let i=1;i<=N&&pick.size<14;i+=step)if(pdfTxOk(R.pdfTx[i]||''))pick.add(i)}
+ return [...pick].sort((a,b)=>a-b).slice(0,16).map(i=>({p:i,text:R.pdfTx[i].slice(0,1700)}))}
 /* الكتاب كله: نختار الصفحات الأقرب للسؤال (وما حولها)، أو عيّنة موزّعة على الكتاب للتلخيص */
 function askPickPages(q,task){const N=R.pages.length,T=askTerms(q+' '+((AIT[R.id]||[]).slice(-1).map(x=>x.q).join(' ')));const sc=[];
  if(T.length){R.pages.forEach((pg,i)=>{const t=askN(blocksText(pg));if(t){const v=askScore(t,T);if(v>0)sc.push([v,i])}});sc.sort((x,y)=>y[0]-x[0])}
@@ -4238,9 +4249,10 @@ function askPickPages(q,task){const N=R.pages.length,T=askTerms(q+' '+((AIT[R.id
 const AIT={};
 async function aiRun(task,q){const box=$('#aiout');if(!box)return;const b=R.b||{};let ctx=[];
  if(task==='notes'){const m=ANN()[R.id]||{};ctx=Object.entries(m).map(([k,v])=>({p:+k.split(':')[1]||0,text:[v.text,v.note?'ملاحظتي: '+v.note:''].filter(Boolean).join('\n')})).filter(x=>x.text)}
+ else if(R.pdfDoc){if(aiScope==='book'){ctx=await pdfPickPages(q||'',box);if(!ctx){box.innerHTML='<div class="ainote"><i class="ph-duotone ph-info"></i><span>هذا الكتاب صفحاته صور ممسوحة، فالبحث بالكتاب كله غير متاح. اختر «هذه الصفحة» أو «الفصل الحالي» والذكاء يقرأ صور الصفحات مباشرة.</span></div>';return}}else{const [a,z]=aiRange();ctx=await pdfCtx(a,z,box)}}
  else if(aiScope==='book'){ctx=askPickPages(q||'',task)}
  else{const [a,z]=aiRange();for(let i=a;i<=z;i++)ctx.push({p:i,text:blocksText(R.pages[i-1])})}
- if(!ctx.some(x=>x.text&&x.text.trim())){box.innerHTML='<div class="ainote"><i class="ph-duotone ph-warning"></i><span>لا يوجد نص قابل للقراءة في هذا النطاق.</span></div>';return}
+ if(!ctx.some(x=>(x.text&&x.text.trim())||x.img)){box.innerHTML='<div class="ainote"><i class="ph-duotone ph-warning"></i><span>لا يوجد نص قابل للقراءة في هذا النطاق.</span></div>';return}
  const key=`ai:${R.id}:${task}:${aiScope}:${ctx[0].p}-${ctx[ctx.length-1].p}:${q||''}`;
  const cached=task==='ask'?null:await IDB.get(key).catch(()=>null);if(cached){box.innerHTML=`<div class="aians">${aiFmt(cached)}</div><p class="mut aisrc">من الذاكرة المحلية · اعتمد على صفحات ${ar(ctx[0].p)}–${ar(ctx[ctx.length-1].p)}</p>`;return}
  const TH=task==='ask'?(AIT[R.id]=AIT[R.id]||[]):null;const thr=()=>TH&&TH.length?TH.map(x=>`<div class="aiq2"><i class="ph-fill ph-user"></i>${esc(x.q)}</div><div class="aians">${aiFmt(x.a)}</div>`).join(''):'';
@@ -4401,7 +4413,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='rclose')closeReader();
  else if(a==='next')turn(1);else if(a==='prev')turn(-1);
  else if(a==='rset'){$('#rtocp').classList.remove('on');$('#raip').classList.remove('on');$('#rsetp').classList.toggle('on')}
- else if(a==='rai'){if(!R||!R.pages)return;$('#rtocp').classList.remove('on');$('#rsetp').classList.remove('on');const p=$('#raip');p.classList.toggle('on');if(p.classList.contains('on'))aiPanel()}
+ else if(a==='rai'){if(!R||(!R.pages&&!R.pdfDoc)){toast(R&&R.pdf?'انتظر لحد ما يفتح الكتاب':'المساعد متاح للكتب النصية وكتب PDF');return}$('#rtocp').classList.remove('on');$('#rsetp').classList.remove('on');const p=$('#raip');p.classList.toggle('on');if(p.classList.contains('on'))aiPanel()}
  else if(a==='rfind')openFind();
  else if(a==='rfvclose')closeFind();
  else if(a==='rfclr'){const i=$('#rfind');if(i){i.value='';i.oninput();i.focus()}}

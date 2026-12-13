@@ -134,9 +134,9 @@ async function aiHandler(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' } });
   if (request.method === 'GET' && new URL(request.url).searchParams.get('ping') && env.GEMINI_API_KEY) {
     /* فحص سريع للمفتاح: يرجّع نجاح أو رسالة الخطأ من Google بدون كشف المفتاح */
-    const m = env.GEMINI_MODEL || 'gemini-flash-latest';
+    const m0 = String(env.GEMINI_MODEL || '').trim(); const m = /^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(m0.replace(/^models\//, '')) ? m0.replace(/^models\//, '').toLowerCase() : 'gemini-flash-latest';
     try { const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة: تم' }] }], generationConfig: { maxOutputTokens: 400 } }) });
-      const j = await r.json().catch(() => ({})); return J({ ok: r.ok, status: r.status, model: m, answer: r.ok ? ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('') : undefined, error: r.ok ? undefined : (j.error && j.error.message) });
+      const j = await r.json().catch(() => ({})); return J({ ok: r.ok, status: r.status, model: m, envModel: env.GEMINI_MODEL ? JSON.stringify(String(env.GEMINI_MODEL)).slice(0, 80) : null, answer: r.ok ? ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('') : undefined, error: r.ok ? undefined : (j.error && j.error.message) });
     } catch (e) { return J({ ok: false, error: String(e.message || e) }) } }
   if (request.method === 'GET') return J({ ok: true, provider: env.GEMINI_API_KEY ? 'gemini' : env.ANTHROPIC_API_KEY ? 'claude' : env.AI ? 'workers-ai' : null });
   if (request.method !== 'POST') return J({ error: 'method' }, 405);
@@ -173,7 +173,8 @@ async function aiHandler(request, env) {
   try {
     /* Gemini (مفتاح مجاني من Google AI Studio) — المفتاح يبقى بإعدادات الخادم فقط */
     if (env.GEMINI_API_KEY) {
-      const models = [...new Set([env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'].filter(Boolean))];
+      const envM = String(env.GEMINI_MODEL || '').trim().replace(/^models\//, '').toLowerCase(); /* قيمة غلط بإعدادات Cloudflare ما تكسر الخدمة */
+      const models = [...new Set([/^[a-z0-9][a-z0-9.\-]{2,60}$/.test(envM) ? envM : '', 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'].filter(Boolean))];
       let lastErr = '', busy = false, quota = false;
       for (const [mi, m] of models.flatMap((m, i) => i === 0 ? [[0, m], [0, m]] : [[i, m]]).entries()) {
         if (mi === 1) await new Promise(r => setTimeout(r, 1500));
@@ -182,7 +183,7 @@ async function aiHandler(request, env) {
         const j = await r.json().catch(() => ({}));
         if (r.ok) { const ans = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim(); if (ans) return J({ ok: true, provider: 'gemini', answer: ans }); lastErr = 'empty'; continue }
         lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); if (r.status === 503 || r.status === 500) busy = true; if (r.status === 429) quota = true;
-        /* ضغط على النموذج أو حدّ الاستخدام أو نموذج قديم: نجرّب التالي */ if (![400, 404, 429, 500, 503].includes(r.status) || (r.status === 400 && !/no longer|not found|not supported|deprecat/i.test(lastErr))) break;
+        /* ضغط على النموذج أو حدّ الاستخدام أو نموذج قديم: نجرّب التالي */ if (![400, 404, 429, 500, 503].includes(r.status) || (r.status === 400 && !/no longer|not found|not supported|deprecat|model name|unexpected model/i.test(lastErr))) break;
       }
       if (!env.ANTHROPIC_API_KEY && !env.AI) return J({ error: 'provider', message: quota ? 'وصلت حدّ الاستخدام المجاني لـGemini حالياً، جرّب بعد شوي' : busy ? 'خوادم Gemini مضغوطة هسه، جرّب بعد دقيقة' : lastErr }, 502);
     }

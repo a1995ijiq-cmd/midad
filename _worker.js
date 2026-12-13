@@ -168,14 +168,14 @@ async function aiHandler(request, env) {
   try {
     /* Gemini (مفتاح مجاني من Google AI Studio) — المفتاح يبقى بإعدادات الخادم فقط */
     if (env.GEMINI_API_KEY) {
-      const models = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean);
+      const models = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'].filter(Boolean);
       let lastErr = '';
       for (const m of models) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
           body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { maxOutputTokens: 6000, temperature: 0.3 } }) });
         const j = await r.json().catch(() => ({}));
         if (r.ok) { const ans = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim(); if (ans) return J({ ok: true, provider: 'gemini', answer: ans }); lastErr = 'empty'; continue }
-        lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); if (r.status !== 404) break;
+        lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); /* ضغط على النموذج أو حدّ الاستخدام: نجرّب النموذج التالي */ if (![404, 429, 500, 503].includes(r.status)) break;
       }
       if (!env.ANTHROPIC_API_KEY && !env.AI) return J({ error: 'provider', message: lastErr }, 502);
     }

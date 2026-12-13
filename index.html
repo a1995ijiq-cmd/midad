@@ -4209,10 +4209,42 @@ async function askRetrieve(q){const out=[];const nq=askN(q);
  if(T.length){
   if(Q&&!ref){const vs=Q.v.map(x=>[askScore(x.n,T),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,7);vs.forEach(([sc,x])=>{const [s,a]=x.k.split(':').map(Number);if(!out.some(o=>o.o.q===s&&o.o.a===a))out.push({s:`القرآن الكريم — سورة ${(Q.ch[s-1]||{}).name_arabic}، الآية ${a}`,text:x.t,o:{q:s,a}})});
    if(!ref&&wantTaf&&vs[0]){const [s,a]=vs[0][1].k.split(':').map(Number);await tafsir(s,a)}}
+  for(const id of (S.askIdx||[]).slice(-30)){const c=await IDB.get('askbk:'+id).catch(()=>null);const b=getB(id);if(!c||!c.chunks||!b)continue;c.chunks.map(x=>[askScore(askN(x.t),T),x]).filter(x=>x[0]>0).sort((a,z)=>z[0]-a[0]).slice(0,2).forEach(([v,x])=>out.push({s:`كتاب «${b.t}» — ${x.seg?'مقطع':'صفحة'} ${x.p}`,text:x.t.slice(0,2000),o:{bk:id},_v:v}))}
   const C=await askCorpus();C.map(x=>[askScore(x.n,T)*((bNj&&x.o.nj)||(bMf&&x.o.mf)?2.5:1),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,10).forEach(([sc,x])=>out.push(x))}
  return out.slice(0,20)}
+/* ===== «اسأل مداد» يشمل كل الكتب: إذا ذكرت كتاباً نلگاه (مكتبتك أو المصادر) ونقرأ نصه ثم نختار أنسب المقاطع لسؤالك ===== */
+const askTxOk=t=>{t=String(t||'');const L=(t.match(/\p{L}/gu)||[]).length;return t.length>=80&&L/t.length>.5&&!/[\uFE70-\uFEFF]{20}/.test(t)};
+const askChunk=(txt,sz=1800)=>{const out=[];let buf='';String(txt||'').split(/\n+/).forEach(l=>{l=l.trim();if(!l)return;if(buf.length+l.length>sz&&buf){out.push(buf);buf=''}buf+=(buf?'\n':'')+l;while(buf.length>sz*1.6){out.push(buf.slice(0,sz));buf=buf.slice(sz)}});if(buf)out.push(buf);return out};
+async function askPdfText(srcObj,onp){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+ const doc=await pdfjsLib.getDocument({...srcObj,cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/'}).promise;const N=Math.min(doc.numPages,700);const pages=[];let ok=0;
+ for(let i=1;i<=N;i++){let t='';try{const pg=await doc.getPage(i);const tc=await pg.getTextContent();t=tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').trim();try{pg.cleanup()}catch(e){}}catch(e){}if(askTxOk(t))ok++;pages.push(t);if(onp&&i%10===1)onp(`يقرأ صفحات الكتاب ${ar(i)} / ${ar(N)}…`);if(i===20&&ok<5){try{doc.destroy()}catch(e){}return {scanned:true}}}
+ try{doc.destroy()}catch(e){}return {pages}}
+async function askBookText(b,onp){const ck='askbk:'+b.id;const c=await IDB.get(ck).catch(()=>null);if(c)return c;let res=null;
+ const keep=r=>{if(r&&r.chunks&&r.chunks.length){IDB.set(ck,r).catch(()=>{});S.askIdx=[...(S.askIdx||[]).filter(x=>x!==b.id),b.id].slice(-30);save()}return r};
+ const d=S.dl[b.id];
+ if(d&&d.kind==='pdf'){const blob=await IDB.get('pdf:'+b.id).catch(()=>null);if(blob){const r=await askPdfText({data:new Uint8Array(await blob.arrayBuffer())},onp);if(r.scanned)return {scanned:true};return keep({chunks:r.pages.map((t,i)=>({p:i+1,t})).filter(x=>askTxOk(x.t))})}}
+ if(isTxtKind(b)){onp&&onp('يجيب نص الكتاب…');const parts=await bookParts(b,(i,n)=>onp&&onp(`يجيب نص الكتاب ${ar(i)} / ${ar(n)}…`));const txt=parts.map(p=>(p.t?'## '+p.t+'\n':'')+p.blocks.map(x=>x.t||'').join('\n')).join('\n');return keep({chunks:askChunk(txt).map((t,i)=>({p:i+1,t,seg:1}))})}
+ if(b.kind==='ia'||b.src==='ia'){onp&&onp('يجيب نص الكتاب من أرشيف الإنترنت…');try{const m=await(await getVia(`https://archive.org/metadata/${enc(b.ref)}`,20000)).r.json();const f=(m.files||[]).find(x=>/_djvu\.txt$/i.test(x.name));if(f){const g=await getVia(`https://archive.org/download/${enc(b.ref)}/${f.name.split('/').map(enc).join('/')}`,60000);const txt=await g.r.text();const ch=askChunk(txt);const good=ch.filter(t=>askTxOk(t));if(good.length>=Math.max(3,ch.length*.3))return keep({chunks:ch.map((t,i)=>({p:i+1,t,seg:1}))});return {scanned:true}}}catch(e){}}
+ let url='';if(b.src==='af'){try{onp&&onp('يجهّز ملف الكتاب…');const P=await afParts(b);url=(P.parts.find(p=>p.u)||{}).u||''}catch(e){}}else if(b.src==='who'||/\.pdf($|\?)/i.test(b.link||''))url=b.link;
+ if(url){const r=await askPdfText({url:location.origin+PROXY+encodeURIComponent(url),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true},onp);if(r.scanned)return {scanned:true};return keep({chunks:r.pages.map((t,i)=>({p:i+1,t})).filter(x=>askTxOk(x.t))})}
+ return {none:true}}
+function askBookQ(q){const n=String(q);const m=n.match(/كتاب\s*[«"“]?([^،؟?\n«»"”]{2,70}?)[»"”]?(?=\s*(?:[،؟?]|$|\s+(?:لخص|لخّص|اشرح|ما|ماذا|شنو|شلون|كيف|ليش|لماذا|عن|حول|بخصوص|موضوع|وضح|وضّح|اعطني|أعطني|قارن|الفرق|هل|من\s|في\s)))/);return m?m[1].trim():''}
+const askSim=(a,b)=>{const A=askN(a).split(' ').filter(w=>w.length>1),B=askN(b);if(!A.length)return 0;let h=0;A.forEach(w=>{if(B.includes(w.replace(/^ال/,'')))h++});return h/A.length};
+async function askFindBook(title,onp){const loc=Object.values(S.books||{}).map(b=>[askSim(title,b.t),b]).filter(x=>x[0]>=.75).sort((a,b)=>b[0]-a[0]);if(loc.length)return loc[0][1];
+ onp&&onp(`يدوّر على كتاب «${title}» بالمصادر…`);const pref=['tr','hw','wiki','ia','af','libiq','gut','who'];const srcs=enabled().map(s=>s.id).sort((a,b)=>(pref.indexOf(a)<0?99:pref.indexOf(a))-(pref.indexOf(b)<0?99:pref.indexOf(b)));
+ const res=await Promise.all(srcs.map(src=>Promise.race([runJob({src,q:title,o:{ar:true}},1).catch(()=>[]),new Promise(r=>setTimeout(()=>r([]),14000))])));
+ const all=[];res.forEach((l,k)=>(l||[]).slice(0,8).forEach(b=>all.push([askSim(title,b.t)+(pref.includes(srcs[k])?.05*(8-pref.indexOf(srcs[k]))/8:0),b])));all.sort((a,b)=>b[0]-a[0]);return all.length&&all[0][0]>=.6?all[0][1]:null}
+async function askBookRetrieve(q,title,st){const b=await askFindBook(title,st);if(!b)return {err:`ما لگيت كتاب «${title}» بمكتبتك ولا بالمصادر. تأكد من الاسم أو ابحث عنه وافتحه، وبعدين اسأل من داخله بزر ✨.`};
+ MEM[b.id]=MEM[b.id]||b;st&&st(`لگيت «${b.t}» — يقرأ الكتاب…`);let T;try{T=await askBookText(b,st)}catch(e){T={none:true}}
+ if(T.scanned)return {book:b,err:`لگيت «${b.t}» بس صفحاته صور ممسوحة بدون نص. افتح الكتاب واستعمل زر ✨ داخله، والذكاء يقرأ صور الصفحات اللي تحددها.`};
+ if(T.none||!T.chunks||!T.chunks.length)return {book:b,err:`لگيت «${b.t}» بس مصدره ما يوفّر نص الكتاب للقراءة الآلية. افتحه واستعمل زر ✨ داخله إذا چان نصياً أو PDF.`};
+ const tw=new Set(askTerms(title));const Tm=askTerms(q).filter(w=>!tw.has(w));const C=T.chunks;let pick=[];
+ if(Tm.length){const sc=C.map((x,i)=>[askScore(askN(x.t),Tm),i]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,10).map(x=>x[1]);const set=new Set();sc.forEach(i=>{set.add(i);if(i+1<C.length&&set.size<14)set.add(i+1)});pick=[...set]}
+ if(pick.length<3){const step=Math.max(1,Math.floor(C.length/14));for(let i=0;i<C.length&&pick.length<14;i+=step)if(!pick.includes(i))pick.push(i)}
+ pick.sort((a,b)=>a-b);const lbl=x=>x.seg?`مقطع ${x.p}`:`صفحة ${x.p}`;
+ return {book:b,src:pick.slice(0,14).map(i=>({s:`كتاب «${b.t}»${b.a?' — '+b.a:''} — ${lbl(C[i])}`,text:C[i].t.slice(0,2000),o:{bk:b.id}}))}}
 const ASKH=[];
-function askOpenSrc(o){if(!o)return;closeAsk();if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mf){mfRead(o.mf)}else if(o.nj){openNahj()}}
+function askOpenSrc(o){if(!o)return;closeAsk();if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mf){mfRead(o.mf)}else if(o.nj){openNahj()}else if(o.bk){openBook(o.bk)}}
 function askFmt(t,src){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<h5>$1</h5>').replace(/^\s*[-•*]\s+(.+)$/gm,'<li>$1</li>');
  h=h.replace(/\[(\d{1,2})(?:[،,\s]+(\d{1,2}))*\]/g,m=>m.match(/\d{1,2}/g).map(n=>src[n-1]?`<button class="pref" data-asks="${n-1}">${ar(+n)}</button>`:'').join(''));
  return h.split(/\n{2,}/).map(x=>/^<(h5|li)/.test(x.trim())?x.replace(/(<li>[\s\S]*<\/li>)/,'<ul>$1</ul>'):`<p>${x.replace(/\n/g,'<br>')}</p>`).join('')}
@@ -4221,7 +4253,11 @@ function askRender(){const L=$('#askl');if(!L)return;
  :`<div class="askwel"><span class="aiic"><i class="ph-fill ph-sparkle"></i></span><b>اسأل مداد</b><p class="mut">اسأل عن آية وتفسيرها، أو دعاء، أو موضوع بنهج البلاغة، وتحاور ويّاه. الجواب من محتويات التطبيق فقط مع ذكر المصدر.</p><div class="askex">${['ما تفسير آية الكرسي؟','ماذا قال الإمام علي عن الصبر؟','دعاء لقضاء الحاجة','ما معنى الآية 2:286؟'].map(x=>`<button data-askx="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
  L.scrollTop=L.scrollHeight}
 async function askSend(q){q=String(q||'').trim();if(!q)return;const m={q,a:null,st:'يبحث في القرآن والتفاسير والمفاتيح ونهج البلاغة…'};ASKH.push(m);askRender();const inp=$('#askq');if(inp)inp.value='';
- try{const prev=ASKH.filter(x=>x!==m&&x.a).slice(-4);const src=await askRetrieve(q+(prev.length&&q.length<25?' '+prev[prev.length-1].q:''));m.src=src;
+ try{const prev=ASKH.filter(x=>x!==m&&x.a).slice(-4);const st=t=>{m.st=t;askRender()};
+  /* كتاب مذكور بالسؤال (أو بالسؤال السابق ونفس المحادثة مستمرة) */
+  let title=askBookQ(q);if(!title&&prev.length&&prev[prev.length-1].bookT&&!/(?:آية|اية|سورة|دعاء|زيارة|نهج)/.test(q))title=prev[prev.length-1].bookT;
+  let src;if(title){const R2=await askBookRetrieve(q,title,st);m.bookT=title;if(R2.err&&!R2.src){m.a='';m.err=R2.err;if(R2.book)m.src=[{s:`كتاب «${R2.book.t}»`,text:R2.book.a||'',o:{bk:R2.book.id}}];askRender();return}src=R2.src}
+  else src=await askRetrieve(q+(prev.length&&q.length<25?' '+prev[prev.length-1].q:''));m.src=src;
   if(!src.length){m.a='';m.err='ما لگيت شي يخص سؤالك بمحتويات مداد. جرّب كلمات ثانية أو اذكر اسم السورة ورقم الآية.';askRender();return}
   m.st='يكتب الجواب من '+ar(src.length)+' مقطع…';askRender();
   const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({task:'lib',q,ctx:src.map(x=>({s:x.s,text:x.text})),hist:prev.map(x=>({q:x.q,a:x.a}))})});const j=await r.json().catch(()=>({}));

@@ -2450,7 +2450,7 @@ function zFill(){const box=$('#zcard');if(!box)return;const z=ZS[zSel],el=ZEL[z.
   <div class="zluck"><span>المزاج <b class="zst">${stars(D.mood)}</b></span><span>رقم الحظ <b>${ar(+D.lucky_number||7)}</b></span><span>لون الحظ <b>${esc(D.lucky_color||z.col)}</b></span></div>`:'<div class="aiload"><span class="spin">◌</span> يجيب توقعات اليوم…</div>')
  :zTab==='trait'?`<p class="zgen">${z.desc}</p><h4>✨ نقاط القوة</h4><ul>${z.s.map(x=>`<li>${x}</li>`).join('')}</ul><h4>⚠️ نقاط يحتاج ينتبه لها</h4><ul>${z.w.map(x=>`<li>${x}</li>`).join('')}</ul>`
  :`<p class="zgen">أكثر الأبراج انسجاماً ويّا ${z.n}:</p><div class="zmatch">${z.cp.map(n=>{const x=ZS.find(y=>y.n===n);return `<button data-zi="${ZS.indexOf(x)}" style="--zc:${x.c}"><em>${x.e}</em><b>${x.n}</b><small>${x.g} · ${x.el}</small></button>`}).join('')}</div><p class="mut" style="font-size:12px">التوافق حسب العنصر: النار ويّا الهواء، والتراب ويّا الماء.</p>`}</div>
- <p class="znote">للتسلية فقط · التوقعات تتجدد كل يوم</p>`}
+ <p class="znote">التوقعات تتجدد كل يوم</p>`}
 function zSelect(i){zSel=i;const w=$('#zwheel');if(!w)return;const z=ZS[i];
  /* أقصر دوران للعجلة نحو البرج المختار */const cur=parseFloat(w.style.getPropertyValue('--rot'))||0;let t=-i*30;while(t-cur>180)t-=360;while(cur-t>180)t+=360;w.style.setProperty('--rot',t+'deg');
  w.querySelectorAll('.zb').forEach((b,k)=>b.classList.toggle('on',k===i));const c=w.querySelector('.zcore');c.style.setProperty('--zc',z.c);c.innerHTML=`<em>${z.e}</em><b>${z.g}</b><strong>${z.n}</strong><small>${z.d}</small>`;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');zFill()}

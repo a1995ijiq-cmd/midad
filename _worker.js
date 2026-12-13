@@ -176,16 +176,17 @@ async function aiHandler(request, env) {
       const envM = String(env.GEMINI_MODEL || '').trim().replace(/^models\//, '').toLowerCase(); /* قيمة غلط بإعدادات Cloudflare ما تكسر الخدمة */
       const models = [...new Set([/^[a-z0-9][a-z0-9.\-]{2,60}$/.test(envM) ? envM : '', 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'].filter(Boolean))];
       let lastErr = '', busy = false, quota = false;
-      for (const [mi, m] of models.flatMap((m, i) => i === 0 ? [[0, m], [0, m]] : [[i, m]]).entries()) {
-        if (mi === 1) await new Promise(r => setTimeout(r, 1500));
+      let again = false;
+      for (let k = 0; k < models.length; k++) {
+        const m = models[k];
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
           body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }, ...imgs.flatMap(x => [{ text: `[ص ${x.p}] صورة الصفحة:` }, { inline_data: { mime_type: 'image/jpeg', data: x.data } }])] }], generationConfig: { maxOutputTokens: 8000, temperature: 0.5 } }) });
         const j = await r.json().catch(() => ({}));
         if (r.ok) { const ans = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim(); if (ans) return J({ ok: true, provider: 'gemini', answer: ans }); lastErr = 'empty'; continue }
-        lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); if (r.status === 503 || r.status === 500) busy = true; if (r.status === 429) quota = true;
+        lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); if (r.status === 503 || r.status === 500) { busy = true; /* ضغط مؤقت: إعادة واحدة بعد ثانية ونص على نفس النموذج */ if (!again) { again = true; await new Promise(z => setTimeout(z, 1500)); k--; continue } } if (r.status === 429) quota = true;
         /* ضغط على النموذج أو حدّ الاستخدام أو نموذج قديم: نجرّب التالي */ if (![400, 404, 429, 500, 503].includes(r.status) || (r.status === 400 && !/no longer|not found|not supported|deprecat|model name|unexpected model/i.test(lastErr))) break;
       }
-      if (!env.ANTHROPIC_API_KEY && !env.AI) return J({ error: 'provider', message: quota ? 'وصلت حدّ الاستخدام المجاني لـGemini حالياً، جرّب بعد شوي' : busy ? 'خوادم Gemini مضغوطة هسه، جرّب بعد دقيقة' : lastErr }, 502);
+      if (!env.ANTHROPIC_API_KEY && !env.AI) return J({ error: 'provider', message: quota ? 'خلص عدد الأسئلة المجانية اليومي من Google لـGemini — يتجدد باچر، أو فعّل الدفع بمفتاحك لحدود أعلى' : busy ? 'خوادم Gemini مضغوطة هسه، جرّب بعد دقيقة' : lastErr }, 502);
     }
     if (env.ANTHROPIC_API_KEY) {
       const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },

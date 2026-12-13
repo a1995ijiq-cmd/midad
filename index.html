@@ -4207,7 +4207,10 @@ function askAyahRef(q,ch){const n=askN(q);let m=n.match(/(\d{1,3})\s*[:،,\/-]\s
 async function askRetrieve(q){const out=[];const nq=askN(q);
  /* تلميحات المصدر: «الإمام علي/نهج» ترجّح نهج البلاغة، «دعاء/زيارة/أعمال» ترجّح المفاتيح، وتُحذف هالكلمات من البحث نفسه */
  const bNj=/(امام علي|امير المومنين|علي عليه|نهج|خطبه|حكمه)/.test(nq),bMf=/(دعاء|ادعيه|زياره|اعمال|صلاه|مناجاه|تعقيب)/.test(nq);
- const T=askTerms(q).filter(w=>!/^(امام|علي|امير|مومنين|عليه|سلام|نهج|بلاغه|مفاتيح|جنان|دعاء|زياره|اعمال|قران|كريم)$/.test(w));
+ const T=askTerms(q).filter(w=>!/^(امام|علي|امير|مومنين|عليه|سلام|نهج|بلاغه|مفاتيح|جنان|دعاء|زياره|اعمال|قران|كريم|منهاج|صالحين|سيستاني|مساله|مسأله|مسايل|مسيله|مسيله|اولي|ثانيه|ثالثه|اشرحها|اشرحه)$/.test(w));
+ /* منهاج الصالحين (رسالة السيد السيستاني): أسئلة الأحكام والمسائل */
+ const bMh=/(منهاج|صالحين|سيستاني|مسيله|مساله|مسأله|مسايل|حكم|يجوز|يجب|فتوي|فتوى|رساله عمليه|زكاه|خمس|صلاه|صوم|صيام|حج|طهاره|وضوء|غسل|تيمم|نجس|نجاسه|بيع|نكاح|زواج|طلاق|ارث|ميراث|وصيه|ربا|اجاره|ذبح|ذباحه|نذر|كفاره|اعتكاف|قضاء|تقليد|مجتهد|احتياط)/.test(nq);
+ if(bMh&&T.length){try{const M=await askMinhaj(nq,T);out.push(...M)}catch(e){}}
  let Q=null;try{Q=await askQuran()}catch(e){}
  const ref=Q?askAyahRef(q,Q.ch):null;const wantTaf=/تفسير|فسر|معنى|شرح|يعني/.test(q);
  const tafsir=async(s,a)=>{const add=(lbl,j)=>{if(j&&j.ok&&j.paras&&j.paras.length)out.push({s:`${lbl} — ${(Q.ch[s-1]||{}).name_arabic||s}:${a}`,text:j.paras.join('\n').slice(0,2800),o:{q:s,a}})};
@@ -4263,7 +4266,18 @@ const ASKH=[];
 /* فتح المصدر فوق المحادثة، وبعد السكر نرجع لنفس المحادثة */
 let ASKBACK=false;
 function askBackNow(){if(!ASKBACK)return;setTimeout(()=>{if(!ASKBACK||$('#reader.on')||$('#sheet.on'))return;ASKBACK=false;const v=$('#askv');if(v){v.classList.add('on');const L=$('#askl');if(L&&v._st!=null)L.scrollTop=v._st}},60)}
-function askOpenSrc(o){if(!o)return;const v=$('#askv'),L=$('#askl');if(v&&L)v._st=L.scrollTop;closeAsk();ASKBACK=true;if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mf){mfRead(o.mf,o.j||0,o.j?null:undefined)}else if(o.nj){const b=NJB();ASKJ={id:b.id,snip:o.snip};njGo(null)}else if(o.bk){ASKJ={id:o.bk,snip:o.snip,p:o.p,seg:o.seg};const b=getB(o.bk);if(b){remember(b);openReader(o.bk)}else{ASKBACK=false;toast('تعذّر فتح الكتاب');askBackNow()}}}
+async function askMinhaj(nq,T){const out=[];const ord=/(الاولي|الاول\b|اول مساله|1\b)/.test(nq);
+ for(const P of MH_PARTS){let TC;try{TC=await mhToc(P.b)}catch(e){continue}const N=await mhNodes(P.b);
+  const lab=e=>`منهاج الصالحين — ${P.t} — ${e.t.split('»').map(x=>x.trim()).filter(Boolean).slice(-2).join(' » ').slice(0,90)}`;
+  const tsc=TC.toc.map((e,i)=>[askScore(askN(e.t),T),i]).filter(x=>x[0]>0).sort((a,b)=>ord?a[1]-b[1]:b[0]-a[0]||a[1]-b[1]).slice(0,3);
+  for(const [v,i] of tsc){const e=TC.toc[i];let x=N[e.n];if(!x){try{x=await mhNode(P.b,e.n)}catch(err){continue}}if(!x||!x.p)continue;
+   const ps=x.p.map((t,j)=>[ord&&j<4?100-j:askScore(askN(t),T),j]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]).slice(0,3).sort((a,b)=>a[1]-b[1]);
+   const j0=ps.length?ps[0][1]:0;const txt=(ps.length?ps.map(z=>x.p[z[1]]):x.p.slice(0,3)).join('\n').slice(0,2600);if(txt)out.push({s:lab(e),text:txt,o:{mh:P.b,n:e.n,j:j0},_v:v+50})}
+  /* المسائل المحفوظة مسبقاً بالجهاز: بحث بالنص الكامل */
+  const hits=[];for(const e of TC.toc){const x=N[e.n];if(!x||!x.p)continue;x.p.forEach((t,j)=>{const v=askScore(askN(t),T);if(v>0)hits.push([v,e,j,t])})}
+  hits.sort((a,b)=>b[0]-a[0]).slice(0,3).forEach(([v,e,j,t])=>{if(!out.some(o=>o.o.n===e.n))out.push({s:lab(e),text:t.slice(0,2000),o:{mh:P.b,n:e.n,j},_v:v})})}
+ return out.sort((a,b)=>b._v-a._v).slice(0,7)}
+function askOpenSrc(o){if(!o)return;const v=$('#askv'),L=$('#askl');if(v&&L)v._st=L.scrollTop;closeAsk();ASKBACK=true;if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mh){mhRead(o.mh,o.n,o.j||0)}else if(o.mf){mfRead(o.mf,o.j||0,o.j?null:undefined)}else if(o.nj){const b=NJB();ASKJ={id:b.id,snip:o.snip};njGo(null)}else if(o.bk){ASKJ={id:o.bk,snip:o.snip,p:o.p,seg:o.seg};const b=getB(o.bk);if(b){remember(b);openReader(o.bk)}else{ASKBACK=false;toast('تعذّر فتح الكتاب');askBackNow()}}}
 function askFmt(t,src){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<h5>$1</h5>').replace(/^\s*[-•*]\s+(.+)$/gm,'<li>$1</li>');
  h=h.replace(/\[(\d{1,2})(?:[،,\s]+(\d{1,2}))*\]/g,m=>m.match(/\d{1,2}/g).map(n=>src[n-1]?`<button class="pref" data-asks="${n-1}">${ar(+n)}</button>`:'').join(''));
  return h.split(/\n{2,}/).map(x=>/^<(h5|li)/.test(x.trim())?x.replace(/(<li>[\s\S]*<\/li>)/,'<ul>$1</ul>'):`<p>${x.replace(/\n/g,'<br>')}</p>`).join('')}

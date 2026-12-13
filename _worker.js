@@ -132,6 +132,12 @@ const AI_TASKS = {
 async function aiHandler(request, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   if (request.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' } });
+  if (request.method === 'GET' && new URL(request.url).searchParams.get('ping') && env.GEMINI_API_KEY) {
+    /* فحص سريع للمفتاح: يرجّع نجاح أو رسالة الخطأ من Google بدون كشف المفتاح */
+    const m = env.GEMINI_MODEL || 'gemini-flash-latest';
+    try { const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة: تم' }] }], generationConfig: { maxOutputTokens: 20 } }) });
+      const j = await r.json().catch(() => ({})); return J({ ok: r.ok, status: r.status, model: m, answer: r.ok ? ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('') : undefined, error: r.ok ? undefined : (j.error && j.error.message) });
+    } catch (e) { return J({ ok: false, error: String(e.message || e) }) } }
   if (request.method === 'GET') return J({ ok: true, provider: env.GEMINI_API_KEY ? 'gemini' : env.ANTHROPIC_API_KEY ? 'claude' : env.AI ? 'workers-ai' : null });
   if (request.method !== 'POST') return J({ error: 'method' }, 405);
   let b; try { b = await request.json(); } catch { return J({ error: 'bad json' }, 400); }

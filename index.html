@@ -3124,7 +3124,7 @@ async function openScribd(url){const m=String(url).match(SCRIBD_RE);
  return true}
 function doSearch(term){if(SCRIBD_RE.test(term)){openScribd(term);return}q=term;curTitle='';curSec=null;tab='explore';S.recent=[term,...S.recent.filter(x=>x!==term)].slice(0,6);save();render();searchAll(term);$('#view').scrollTop=0}
 const sheetOn=h=>{$('#sheet').innerHTML='<div class="grab"></div>'+h;$('#sheet').classList.add('on');$('#scrim').classList.add('on')};
-const closeSheet=()=>{$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');add=null;setTimeout(()=>{if(!$('#sheet').classList.contains('on')){$('#sheet').classList.remove('shz');$('#scrim').classList.remove('shz')}},350)};
+const closeSheet=()=>{if($('#sheet').classList.contains('on'))setTimeout(askBackNow,250);$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');add=null;setTimeout(()=>{if(!$('#sheet').classList.contains('on')){$('#sheet').classList.remove('shz');$('#scrim').classList.remove('shz')}},350)};
 
 /* ---------- صفحة الكتاب ---------- */
 function openBook(id,keep){
@@ -4090,7 +4090,7 @@ async function turn(d){
  e.p=n;e.last=Date.now();if(d>0)S.stat.pages=(S.stat.pages||0)+1;save();drawPage(d);if(R.lazy)prefetchTr(n);
 }
 function stopTTS(){try{speechSynthesis.cancel()}catch(e){}$('#tts').classList.remove('on')}
-function closeReader(){S.lastOpen=null;document.querySelectorAll('.qresume').forEach(x=>x.remove());closeFind();{const fb=$('#fbar');if(fb)fb.classList.remove('on')}try{save()}catch(e){}setTimeout(()=>{try{const qa=$('#qaudio');if(window.__pendingSW&&!(qa&&!qa.paused))location.reload()}catch(e){}},400);
+function closeReader(){S.lastOpen=null;setTimeout(askBackNow,30);document.querySelectorAll('.qresume').forEach(x=>x.remove());closeFind();{const fb=$('#fbar');if(fb)fb.classList.remove('on')}try{save()}catch(e){}setTimeout(()=>{try{const qa=$('#qaudio');if(window.__pendingSW&&!(qa&&!qa.paused))location.reload()}catch(e){}},400);
  stopTTS();try{if(R&&R.audio)R.audio.pause()}catch(e){}setTimeout(qMini,50);
  $('#rmta').style.display='';$('[data-act=rmsave]').style.display='';{const qb=$('#qtaf');if(qb)qb.remove()}
  const mins=Math.max(1,Math.round((Date.now()-rStart)/60000));
@@ -4242,7 +4242,7 @@ async function askFindBook(title,onp){const loc=Object.values(S.books||{}).map(b
  const res=await Promise.all(srcs.map(src=>Promise.race([runJob({src,q:title,o:{ar:true}},1).catch(()=>[]),new Promise(r=>setTimeout(()=>r([]),14000))])));
  const all=[];res.forEach((l,k)=>(l||[]).slice(0,8).forEach(b=>all.push([askSim(title,b.t)+(pref.includes(srcs[k])?.05*(8-pref.indexOf(srcs[k]))/8:0),b])));all.sort((a,b)=>b[0]-a[0]);return all.length&&all[0][0]>=.6?all[0][1]:null}
 async function askBookRetrieve(q,title,st){const b=await askFindBook(title,st);if(!b)return {err:`ما لگيت كتاب «${title}» بمكتبتك ولا بالمصادر. تأكد من الاسم أو ابحث عنه وافتحه، وبعدين اسأل من داخله بزر ✨.`};
- MEM[b.id]=MEM[b.id]||b;st&&st(`لگيت «${b.t}» — يقرأ الكتاب…`);let T;try{T=await askBookText(b,st)}catch(e){T={none:true}}
+ MEM[b.id]=MEM[b.id]||b;remember(b);st&&st(`لگيت «${b.t}» — يقرأ الكتاب…`);let T;try{T=await askBookText(b,st)}catch(e){T={none:true}}
  if(T.scanned)return {book:b,err:`لگيت «${b.t}» بس صفحاته صور ممسوحة بدون نص. افتح الكتاب واستعمل زر ✨ داخله، والذكاء يقرأ صور الصفحات اللي تحددها.`};
  if(T.none||!T.chunks||!T.chunks.length)return {book:b,err:`لگيت «${b.t}» بس مصدره ما يوفّر نص الكتاب للقراءة الآلية. افتحه واستعمل زر ✨ داخله إذا چان نصياً أو PDF.`};
  const tw=new Set(askTerms(title));const Tm=askTerms(q).filter(w=>!tw.has(w));const C=T.chunks;let pick=[];
@@ -4260,7 +4260,10 @@ function askSugg(){const R=a=>a[Math.floor(Math.random()*a.length)];const out=[R
  if(bk.length)out.push(R(['لخّص كتاب «X»','ما أهم أفكار كتاب «X»؟','في كتاب «X» شنو الخلاصة؟']).replace('X',R(bk)));else out.push(R([...ASK_POOL.q,...ASK_POOL.n].filter(x=>!out.includes(x))));
  return out.sort(()=>Math.random()-.5)}
 const ASKH=[];
-function askOpenSrc(o){if(!o)return;closeAsk();if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mf){mfRead(o.mf,o.j||0,o.j?null:undefined)}else if(o.nj){const b=NJB();ASKJ={id:b.id,snip:o.snip};njGo(null)}else if(o.bk){ASKJ={id:o.bk,snip:o.snip,p:o.p,seg:o.seg};const b=getB(o.bk);if(b){remember(b);openReader(o.bk)}else openBook(o.bk)}}
+/* فتح المصدر فوق المحادثة، وبعد السكر نرجع لنفس المحادثة */
+let ASKBACK=false;
+function askBackNow(){if(!ASKBACK)return;setTimeout(()=>{if(!ASKBACK||$('#reader.on')||$('#sheet.on'))return;ASKBACK=false;const v=$('#askv');if(v){v.classList.add('on');const L=$('#askl');if(L&&v._st!=null)L.scrollTop=v._st}},60)}
+function askOpenSrc(o){if(!o)return;const v=$('#askv'),L=$('#askl');if(v&&L)v._st=L.scrollTop;closeAsk();ASKBACK=true;if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mf){mfRead(o.mf,o.j||0,o.j?null:undefined)}else if(o.nj){const b=NJB();ASKJ={id:b.id,snip:o.snip};njGo(null)}else if(o.bk){ASKJ={id:o.bk,snip:o.snip,p:o.p,seg:o.seg};const b=getB(o.bk);if(b){remember(b);openReader(o.bk)}else{ASKBACK=false;toast('تعذّر فتح الكتاب');askBackNow()}}}
 function askFmt(t,src){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<h5>$1</h5>').replace(/^\s*[-•*]\s+(.+)$/gm,'<li>$1</li>');
  h=h.replace(/\[(\d{1,2})(?:[،,\s]+(\d{1,2}))*\]/g,m=>m.match(/\d{1,2}/g).map(n=>src[n-1]?`<button class="pref" data-asks="${n-1}">${ar(+n)}</button>`:'').join(''));
  return h.split(/\n{2,}/).map(x=>/^<(h5|li)/.test(x.trim())?x.replace(/(<li>[\s\S]*<\/li>)/,'<ul>$1</ul>'):`<p>${x.replace(/\n/g,'<br>')}</p>`).join('')}

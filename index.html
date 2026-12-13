@@ -178,6 +178,16 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 /* reader */
 .reader{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;background:var(--rbg);color:var(--rink);transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .reader.on{transform:none}
+#askv{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;background:var(--bg);color:var(--ink)}#askv.on{display:flex;animation:qmin .28s cubic-bezier(.23,1,.32,1)}
+#askv header{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;border-bottom:1px solid var(--line)}#askv header b{flex:1;text-align:center;font-size:16px}#askv header b i{color:var(--gold)}#askv header button{width:40px;height:40px;border-radius:12px;font-size:20px;color:var(--ink)}
+#askl{flex:1;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px}
+#askf{display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--line);background:var(--bg)}#askf input{flex:1;min-height:46px;border-radius:16px;border:1px solid var(--line);padding:0 14px;font:15px Tajawal,sans-serif;background:var(--card);color:var(--ink)}#askf button{width:46px;border-radius:16px;background:var(--gold,#c9a24a);color:#fff;font-size:20px}
+.aiq2{align-self:flex-start;max-width:88%;background:color-mix(in srgb,var(--gold,#c9a24a) 16%,transparent);padding:9px 13px;border-radius:16px 16px 16px 4px;font-size:14.5px;line-height:1.7;display:flex;gap:6px;align-items:baseline}.aiq2 i{font-size:12px;opacity:.6}
+#askl .aians{background:var(--card);border:1px solid var(--line);border-radius:4px 16px 16px 16px;padding:12px 14px;font-size:15px;line-height:1.9}#askl .aians p{margin:0 0 8px}
+.asksrc{font-size:13px}.asksrc summary{cursor:pointer;color:var(--mute);padding:4px 2px}.asksrc button{display:flex;gap:10px;text-align:right;width:100%;padding:8px 6px;border-bottom:1px solid var(--line);color:var(--ink)}.asksrc button>b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--gold,#c9a24a);color:#fff;font-size:11px}.asksrc span{display:grid;gap:2px;min-width:0}.asksrc em{font-style:normal;font-weight:700;font-size:12.5px}.asksrc small{color:var(--mute);font-size:12px;line-height:1.6}
+.askwel{margin:auto 0;text-align:center;display:grid;justify-items:center;gap:8px;padding:20px 6px}.askwel b{font-size:20px}.askwel .aiic{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:color-mix(in srgb,var(--gold,#c9a24a) 18%,transparent);color:var(--gold,#c9a24a);font-size:28px}
+.askex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px}.askex button{padding:9px 14px;border-radius:99px;border:1px solid var(--line);font-size:13.5px;color:var(--ink);background:var(--card)}
+.askcard .qstar{background:linear-gradient(135deg,#6b3fa0,#c9a24a)!important;color:#fff}
 #qmini{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:60;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;border-radius:20px;background:#163d2e;color:#fff;box-shadow:0 10px 30px rgb(0 0 0/.25);animation:qmin .3s cubic-bezier(.23,1,.32,1)}
 @keyframes qmin{from{opacity:0;transform:translateY(12px)}}
 #qmini button{color:#fff;display:inline-flex;align-items:center;gap:8px;min-height:44px;transition:transform .16s cubic-bezier(.23,1,.32,1)}#qmini button:active{transform:scale(.96)}
@@ -2480,7 +2490,7 @@ function home(){
  const n=reading.length||1;
  return `<div class="top"><div class="logo"><img class="lgimg" src="icons/icon-192.png?v=2" alt="">مداد</div><span class="mut greet"><i class="ph-duotone ph-${h<12?'sun-horizon':h<18?'sun':'moon-stars'}"></i>${h<12?'صباح الخير':h<18?'نهارك سعيد':'مساء الخير'}</span></div>
  ${installCard()}
- <button class="qcard" data-act="qopen"><span class="qstar"><i class="ph-fill ph-book-open"></i></span><span><b>القرآن الكريم</b><small>١١٤ سورة · تلاوات مرتّلة ومجوّدة وتعليمية · تفاسير</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard njcard" data-act="nahj"><span class="qstar"><i class="ph-fill ph-scroll"></i></span><span><b>نهج البلاغة</b><small>المتن · ٢٠ كتاباً بين شرح ودراسة مع شرح محتوى كل كتاب</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mfcard" data-mfhome="1"><span class="qstar"><i class="ph-fill ph-key"></i></span><span><b>مفاتيح الجنان</b><small>الأدعية · الزيارات · أعمال الشهور والأيام</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mhcard" data-mhhome="1"><span class="qstar"><i class="ph-fill ph-scales"></i></span><span><b>منهاج الصالحين</b><small>رسالة السيد السيستاني · مع البحث بالمسائل</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard ntcard" data-tab="notes"><span class="qstar">${MI('notes')}</span><span><b>دفتري</b><small>${(S.nbs||[]).length?ar(S.nbs.length)+' دفتر · ':''}دفاتر بأقلام احترافية وسبورة</small></span><i class="ph-bold ph-caret-left"></i></button>
+ <button class="qcard askcard" data-act="askopen"><span class="qstar"><i class="ph-fill ph-sparkle"></i></span><span><b>اسأل مداد</b><small>حوار بالذكاء من القرآن والتفاسير والمفاتيح ونهج البلاغة</small></span></button><button class="qcard" data-act="qopen"><span class="qstar"><i class="ph-fill ph-book-open"></i></span><span><b>القرآن الكريم</b><small>١١٤ سورة · تلاوات مرتّلة ومجوّدة وتعليمية · تفاسير</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard njcard" data-act="nahj"><span class="qstar"><i class="ph-fill ph-scroll"></i></span><span><b>نهج البلاغة</b><small>المتن · ٢٠ كتاباً بين شرح ودراسة مع شرح محتوى كل كتاب</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mfcard" data-mfhome="1"><span class="qstar"><i class="ph-fill ph-key"></i></span><span><b>مفاتيح الجنان</b><small>الأدعية · الزيارات · أعمال الشهور والأيام</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mhcard" data-mhhome="1"><span class="qstar"><i class="ph-fill ph-scales"></i></span><span><b>منهاج الصالحين</b><small>رسالة السيد السيستاني · مع البحث بالمسائل</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard ntcard" data-tab="notes"><span class="qstar">${MI('notes')}</span><span><b>دفتري</b><small>${(S.nbs||[]).length?ar(S.nbs.length)+' دفتر · ':''}دفاتر بأقلام احترافية وسبورة</small></span><i class="ph-bold ph-caret-left"></i></button>
  <button class="sbar" data-tab="explore" data-focus="1"><i class="ph-duotone ph-magnifying-glass"></i>ابحث في ${ar(enabled().length)} مصادر…</button>
  <div class="feat" id="feat">${hero}</div>
  ${n>1?`<div class="dots">${[...Array(Math.min(n,3))].map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
@@ -4156,21 +4166,88 @@ async function aiPanel(out){const p=$('#raip');if(!p)return;
  const [a,b]=aiRange();const notes=Object.keys((ANN()[R.id])||{}).length;
  p.innerHTML=`<div class="aih"><span class="aiic"><i class="ph-fill ph-sparkle"></i></span><div><b>المساعد الذكي</b><small class="mut">يجيب من نص هذا الكتاب فقط، ويحيل إلى الصفحات</small></div></div>
  ${!AI_ST||AI_ST==='x'?`<div class="ainote"><i class="ph-duotone ph-info"></i><span>${AI_ST==='x'?'تعذّر الاتصال بخادم المساعد.':'المساعد الذكي غير مفعّل بعد على هذا التطبيق.'}</span></div>`:''}
- <div class="aiscope"><button class="${aiScope==='page'?'on':''}" data-aisc="page">هذه الصفحة</button><button class="${aiScope==='chap'?'on':''}" data-aisc="chap">الفصل الحالي</button></div>
- <p class="mut" style="font-size:12px;margin:6px 0 10px">النطاق: ${a===b?`صفحة ${ar(a)}`:`الصفحات ${ar(a)}–${ar(b)}`}</p>
+ <div class="aiscope"><button class="${aiScope==='page'?'on':''}" data-aisc="page">هذه الصفحة</button><button class="${aiScope==='chap'?'on':''}" data-aisc="chap">الفصل الحالي</button><button class="${aiScope==='book'?'on':''}" data-aisc="book">الكتاب كله</button></div>
+ <p class="mut" style="font-size:12px;margin:6px 0 10px">${aiScope==='book'?`النطاق: الكتاب كله (${ar(R.pages.length)} صفحة) — يختار المساعد أنسب الصفحات لسؤالك`:`النطاق: ${a===b?`صفحة ${ar(a)}`:`الصفحات ${ar(a)}–${ar(b)}`}`}</p>
  <div class="aiacts">${AI_ACTS.map(([k,l,ic])=>`<button data-ait="${k}" ${k==='notes'&&!notes?'disabled title="لا توجد ملاحظات أو تظليلات بعد"':''}><i class="ph-duotone ph-${ic}"></i>${l}</button>`).join('')}</div>
- <form class="aiask" data-aiform="1"><input id="aiq" placeholder="اسأل عن محتوى هذا الجزء…" autocomplete="off" dir="auto"><button type="submit" aria-label="إرسال"><i class="ph-fill ph-paper-plane-tilt"></i></button></form>
+ <form class="aiask" data-aiform="1"><input id="aiq" placeholder="${aiScope==='book'?'اسأل عن أي موضوع بالكتاب، قارن، لخّص…':'اسأل عن محتوى هذا الجزء…'}" autocomplete="off" dir="auto"><button type="submit" aria-label="إرسال"><i class="ph-fill ph-paper-plane-tilt"></i></button></form>
  <div class="aiout" id="aiout">${out||''}</div>`;
  const f=p.querySelector('[data-aiform]');f.onsubmit=ev=>{ev.preventDefault();const v=$('#aiq').value.trim();if(v)aiRun('ask',v)}}
+/* ===== «اسأل مداد»: حوار بالذكاء يعتمد فقط على محتويات التطبيق =====
+   الاسترجاع يصير هنا بالجهاز (القرآن، مفاتيح الجنان، نهج البلاغة، وتفاسير الآية عند السؤال عنها)،
+   ثم تُرسل أنسب المقاطع للخادم ليكتب الجواب منها فقط مع الإحالة لرقم كل مقطع */
+const askN=t=>String(t||'').replace(/[ً-ٰٟۖ-ۭـ]/g,'').replace(/[ٱأإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^ء-ي0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+const ASK_STOP=new Set('ما ماذا ماهو ماهي شنو شنهي شلون شكد ليش لماذا كيف هل من عن في على الى الي إلى او أو و ثم هذا هذه هذي ذلك تلك التي الذي اللي هو هي هم كان يكون مع بين عند كل اي أي قال قول يقول اريد أريد ابي اعرف أعرف معنى شرح اشرح وضح وضّح فسر فسّر تفسير الايه الايات ايه آية الاية اية سوره سورة كتاب الكتاب فرق الفرق خلاصه الخلاصه لخص ممكن رجاء لو قد لا لم لن ان إن انه أنه'.split(' ').map(askN));
+function askTerms(q){const W=askN(q).split(' ').filter(w=>w.length>1&&!ASK_STOP.has(w));const out=new Set();W.forEach(w=>{let x=w.replace(/^(وال|بال|فال|كال|لل|ال)/,'');if(x.length<2)x=w;out.add(x)});return [...out].slice(0,10)}
+function askScore(t,T){let s=0,d=0;for(const w of T){let i=t.indexOf(w),c=0;while(i>=0&&c<4){c++;i=t.indexOf(w,i+w.length)}if(c){d++;s+=c}}if(!d)return 0;const need=T.length>=3?2:1;return d<need?0:d*10+s}
+let ASKC=null;
+async function askCorpus(){if(ASKC)return ASKC;const C=[];
+ try{const I=await mfIndex();const ps=I&&I.parts?I.parts:[];const tt={};ps.forEach(p=>p.ch.forEach(c=>c.it.forEach(x=>tt[x.i]={t:mfClean(x.t),part:p.id})));
+  const files=await Promise.all(ps.map(p=>mfPartData(p.id).catch(()=>({}))));
+  files.forEach(f=>Object.entries(f).forEach(([i,bl])=>{const ttl=(tt[i]||{}).t||'';let buf='';const push=()=>{if(buf.trim())C.push({s:`مفاتيح الجنان — ${ttl}`,text:buf.trim(),n:askN(ttl+' '+buf),o:{mf:i}});buf=''};(bl||[]).forEach(b=>{const x=Array.isArray(b)?b[1]:b&&b.t;if(!x)return;buf+=x+'\n';if(buf.length>1100)push()});push()}))}catch(e){}
+ try{const d=await nahjData();const L={khutab:'الخطبة',kutub:'الكتاب',hikam:'الحكمة'};d.secs.forEach(sc=>sc.items.forEach((it,n)=>{const lb=`نهج البلاغة — ${sc.k==='intro'?sc.t:`${L[sc.k]||sc.t} ${n+1}`}${it.t?' '+String(it.t).replace(/^\(|\)$/g,'').slice(0,60):''}`;let buf='';const push=()=>{if(buf.trim())C.push({s:lb,text:buf.trim(),n:askN(buf),o:{nj:1}});buf=''};(it.b||[]).forEach(x=>{buf+=x+'\n';if(buf.length>1100)push()});push()}))}catch(e){}
+ return ASKC=C}
+let ASKQ=null;
+async function askQuran(){if(ASKQ)return ASKQ;let d=await IDB.get('ask:quran').catch(()=>null);
+ if(!d){const g=await getVia(QB+'/quran/verses/uthmani',40000);const j=await g.r.json();d=(j.verses||[]).map(v=>[v.verse_key,v.text_uthmani]);if(d.length>6000)IDB.set('ask:quran',d).catch(()=>{})}
+ let ch=[];try{QS=QS||(await qget('/chapters?language=ar','q:ch')).chapters;ch=QS}catch(e){}return ASKQ={v:d.map(([k,t])=>({k,t,n:askN(t)})),ch}}
+function askAyahRef(q,ch){const n=askN(q);let m=n.match(/(\d{1,3})\s*[:،,\/-]\s*(\d{1,3})/);if(m)return [+m[1],+m[2]];
+ if(/الكرسي/.test(n))return [2,255];if(/النور\s*\d*$/.test(n)&&/ايه النور/.test(n))return [24,35];
+ for(const c of ch){const nm=askN(c.name_arabic);if(nm.length>1&&new RegExp('(سوره\\s*|^|\\s)'+nm+'(\\s|$)').test(n)){const a=n.slice(n.indexOf(nm)+nm.length).match(/(\d{1,3})/);if(a)return [c.id,+a[1]]}}return null}
+async function askRetrieve(q){const out=[];const nq=askN(q);
+ /* تلميحات المصدر: «الإمام علي/نهج» ترجّح نهج البلاغة، «دعاء/زيارة/أعمال» ترجّح المفاتيح، وتُحذف هالكلمات من البحث نفسه */
+ const bNj=/(امام علي|امير المومنين|علي عليه|نهج|خطبه|حكمه)/.test(nq),bMf=/(دعاء|ادعيه|زياره|اعمال|صلاه|مناجاه|تعقيب)/.test(nq);
+ const T=askTerms(q).filter(w=>!/^(امام|علي|امير|مومنين|عليه|سلام|نهج|بلاغه|مفاتيح|جنان|دعاء|زياره|اعمال|قران|كريم)$/.test(w));
+ let Q=null;try{Q=await askQuran()}catch(e){}
+ const ref=Q?askAyahRef(q,Q.ch):null;const wantTaf=/تفسير|فسر|معنى|شرح|يعني/.test(q);
+ const tafsir=async(s,a)=>{const add=(lbl,j)=>{if(j&&j.ok&&j.paras&&j.paras.length)out.push({s:`${lbl} — ${(Q.ch[s-1]||{}).name_arabic||s}:${a}`,text:j.paras.join('\n').slice(0,2800),o:{q:s,a}})};
+  await Promise.all([getJSON(`/api/shtaf?b=almizan&s=${s}&a=${a}`,30000).then(j=>add('تفسير الميزان',j)).catch(()=>{}),getJSON(`/api/amthal?s=${s}&a=${a}`,40000).then(j=>add('تفسير الأمثل',j)).catch(()=>{}),getJSON(`/api/shtaf?b=noor&s=${s}&a=${a}`,30000).then(j=>add('نور الثقلين (روايات أهل البيت)',j)).catch(()=>{})])};
+ if(Q&&ref){const k=ref.join(':'),v=Q.v.find(x=>x.k===k);if(v){out.push({s:`القرآن الكريم — سورة ${(Q.ch[ref[0]-1]||{}).name_arabic}، الآية ${ref[1]}`,text:v.t,o:{q:ref[0],a:ref[1]}});await tafsir(ref[0],ref[1])}}
+ if(T.length){
+  if(Q){const vs=Q.v.map(x=>[askScore(x.n,T),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,7);vs.forEach(([sc,x])=>{const [s,a]=x.k.split(':').map(Number);if(!out.some(o=>o.o.q===s&&o.o.a===a))out.push({s:`القرآن الكريم — سورة ${(Q.ch[s-1]||{}).name_arabic}، الآية ${a}`,text:x.t,o:{q:s,a}})});
+   if(!ref&&wantTaf&&vs[0]){const [s,a]=vs[0][1].k.split(':').map(Number);await tafsir(s,a)}}
+  const C=await askCorpus();C.map(x=>[askScore(x.n,T)*((bNj&&x.o.nj)||(bMf&&x.o.mf)?2.5:1),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,10).forEach(([sc,x])=>out.push(x))}
+ return out.slice(0,20)}
+const ASKH=[];
+function askOpenSrc(o){if(!o)return;closeAsk();if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mf){mfRead(o.mf)}else if(o.nj){openNahj()}}
+function askFmt(t,src){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<h5>$1</h5>').replace(/^\s*[-•*]\s+(.+)$/gm,'<li>$1</li>');
+ h=h.replace(/\[(\d{1,2})(?:[،,\s]+(\d{1,2}))*\]/g,m=>m.match(/\d{1,2}/g).map(n=>src[n-1]?`<button class="pref" data-asks="${n-1}">${ar(+n)}</button>`:'').join(''));
+ return h.split(/\n{2,}/).map(x=>/^<(h5|li)/.test(x.trim())?x.replace(/(<li>[\s\S]*<\/li>)/,'<ul>$1</ul>'):`<p>${x.replace(/\n/g,'<br>')}</p>`).join('')}
+function askRender(){const L=$('#askl');if(!L)return;
+ L.innerHTML=ASKH.length?ASKH.map((m,k)=>`<div class="aiq2"><i class="ph-fill ph-user"></i>${esc(m.q)}</div>${m.a==null?'<div class="aiload"><span class="spin">◌</span> '+esc(m.st||'يبحث في محتويات مداد…')+'</div>':`<div class="aians" data-ak="${k}">${m.err?`<div class="ainote"><i class="ph-duotone ph-warning"></i><span>${esc(m.err)}</span></div>`:''}${m.a?askFmt(m.a,m.src):''}</div>${m.src&&m.src.length?`<details class="asksrc"${m.a?'':' open'}><summary>المصادر (${ar(m.src.length)})</summary>${m.src.map((x,n)=>`<button data-asks="${n}" data-ak="${k}"><b>${ar(n+1)}</b><span><em>${esc(x.s)}</em><small>${esc(x.text.slice(0,140))}…</small></span></button>`).join('')}</details>`:''}`}`).join('')
+ :`<div class="askwel"><span class="aiic"><i class="ph-fill ph-sparkle"></i></span><b>اسأل مداد</b><p class="mut">اسأل عن آية وتفسيرها، أو دعاء، أو موضوع بنهج البلاغة، وتحاور ويّاه. الجواب من محتويات التطبيق فقط مع ذكر المصدر.</p><div class="askex">${['ما تفسير آية الكرسي؟','ماذا قال الإمام علي عن الصبر؟','دعاء لقضاء الحاجة','ما معنى الآية 2:286؟'].map(x=>`<button data-askx="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
+ L.scrollTop=L.scrollHeight}
+async function askSend(q){q=String(q||'').trim();if(!q)return;const m={q,a:null,st:'يبحث في القرآن والتفاسير والمفاتيح ونهج البلاغة…'};ASKH.push(m);askRender();const inp=$('#askq');if(inp)inp.value='';
+ try{const prev=ASKH.filter(x=>x!==m&&x.a).slice(-4);const src=await askRetrieve(q+(prev.length&&q.length<25?' '+prev[prev.length-1].q:''));m.src=src;
+  if(!src.length){m.a='';m.err='ما لگيت شي يخص سؤالك بمحتويات مداد. جرّب كلمات ثانية أو اذكر اسم السورة ورقم الآية.';askRender();return}
+  m.st='يكتب الجواب من '+ar(src.length)+' مقطع…';askRender();
+  const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({task:'lib',q,ctx:src.map(x=>({s:x.s,text:x.text})),hist:prev.map(x=>({q:x.q,a:x.a}))})});const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.answer){m.a='';m.err=j.error==='not_configured'?'الذكاء غير مفعّل بالخادم بعد — هذي المقاطع اللي لگيتها لسؤالك:':(j.message||'تعذّر الحصول على جواب')+' — هذي المقاطع اللي لگيتها:'}else m.a=j.answer}
+ catch(e){m.a='';m.err='تعذّر الاتصال: '+(e.message||'')}askRender()}
+function openAsk(){let v=$('#askv');if(!v){v=document.createElement('div');v.id='askv';v.innerHTML=`<header><button data-askclose="1" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><b><i class="ph-fill ph-sparkle"></i> اسأل مداد</b><button data-asknew="1" aria-label="محادثة جديدة"><i class="ph-bold ph-plus"></i></button></header><div id="askl"></div><form id="askf"><input id="askq" placeholder="اسأل عن آية، دعاء، خطبة، موضوع…" autocomplete="off" dir="auto"><button type="submit" aria-label="إرسال"><i class="ph-fill ph-paper-plane-tilt"></i></button></form>`;document.body.appendChild(v);
+  v.querySelector('#askf').onsubmit=e=>{e.preventDefault();askSend($('#askq').value)};
+  v.addEventListener('click',e=>{const t=e.target.closest('[data-askclose],[data-asknew],[data-askx],[data-asks]');if(!t)return;if(t.dataset.askclose){closeAsk();return}if(t.dataset.asknew){ASKH.length=0;askRender();return}if(t.dataset.askx){askSend(t.dataset.askx);return}
+   if(t.dataset.asks!=null){const host=t.closest('[data-ak]');const m=ASKH[+(host?host.dataset.ak:ASKH.length-1)];if(m&&m.src)askOpenSrc(m.src[+t.dataset.asks].o)}})}
+ v.classList.add('on');askRender();askQuran().catch(()=>{});askCorpus().catch(()=>{})}
+function closeAsk(){const v=$('#askv');if(v)v.classList.remove('on')}
+/* الكتاب كله: نختار الصفحات الأقرب للسؤال (وما حولها)، أو عيّنة موزّعة على الكتاب للتلخيص */
+function askPickPages(q,task){const N=R.pages.length,T=askTerms(q+' '+((AIT[R.id]||[]).slice(-1).map(x=>x.q).join(' ')));const sc=[];
+ if(T.length){R.pages.forEach((pg,i)=>{const t=askN(blocksText(pg));if(t){const v=askScore(t,T);if(v>0)sc.push([v,i])}});sc.sort((x,y)=>y[0]-x[0])}
+ let pick=new Set();sc.slice(0,9).forEach(([v,i])=>{pick.add(i);if(i+1<N&&pick.size<16)pick.add(i+1)});
+ if(pick.size<4){const step=Math.max(1,Math.floor(N/14));for(let i=0;i<N&&pick.size<14;i+=step)pick.add(i)}
+ return [...pick].sort((a,b)=>a-b).slice(0,16).map(i=>({p:i+1,text:blocksText(R.pages[i]).slice(0,1700)}))}
+const AIT={};
 async function aiRun(task,q){const box=$('#aiout');if(!box)return;const b=R.b||{};let ctx=[];
  if(task==='notes'){const m=ANN()[R.id]||{};ctx=Object.entries(m).map(([k,v])=>({p:+k.split(':')[1]||0,text:[v.text,v.note?'ملاحظتي: '+v.note:''].filter(Boolean).join('\n')})).filter(x=>x.text)}
+ else if(aiScope==='book'){ctx=askPickPages(q||'',task)}
  else{const [a,z]=aiRange();for(let i=a;i<=z;i++)ctx.push({p:i,text:blocksText(R.pages[i-1])})}
  if(!ctx.some(x=>x.text&&x.text.trim())){box.innerHTML='<div class="ainote"><i class="ph-duotone ph-warning"></i><span>لا يوجد نص قابل للقراءة في هذا النطاق.</span></div>';return}
  const key=`ai:${R.id}:${task}:${aiScope}:${ctx[0].p}-${ctx[ctx.length-1].p}:${q||''}`;
- const cached=await IDB.get(key).catch(()=>null);if(cached){box.innerHTML=`<div class="aians">${aiFmt(cached)}</div><p class="mut aisrc">من الذاكرة المحلية · اعتمد على صفحات ${ar(ctx[0].p)}–${ar(ctx[ctx.length-1].p)}</p>`;return}
- box.innerHTML='<div class="aiload"><span class="spin">◌</span> يقرأ المساعد النص…</div>';
- try{const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({task,q,title:b.t,author:b.a,ctx})});const j=await r.json();
+ const cached=task==='ask'?null:await IDB.get(key).catch(()=>null);if(cached){box.innerHTML=`<div class="aians">${aiFmt(cached)}</div><p class="mut aisrc">من الذاكرة المحلية · اعتمد على صفحات ${ar(ctx[0].p)}–${ar(ctx[ctx.length-1].p)}</p>`;return}
+ const TH=task==='ask'?(AIT[R.id]=AIT[R.id]||[]):null;const thr=()=>TH&&TH.length?TH.map(x=>`<div class="aiq2"><i class="ph-fill ph-user"></i>${esc(x.q)}</div><div class="aians">${aiFmt(x.a)}</div>`).join(''):'';
+ box.innerHTML=thr()+(task==='ask'?`<div class="aiq2"><i class="ph-fill ph-user"></i>${esc(q)}</div>`:'')+'<div class="aiload"><span class="spin">◌</span> يقرأ المساعد النص…</div>';
+ try{const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({task,q,title:b.t,author:b.a,ctx,hist:TH?TH.slice(-4):[]})});const j=await r.json();
   if(!r.ok||!j.answer)throw new Error(j.message||'تعذّر الحصول على إجابة');
+  if(TH){TH.push({q,a:j.answer});const inp=$('#aiq');if(inp)inp.value='';box.innerHTML=thr()+`<p class="mut aisrc">اعتمد على صفحات ${ctx.map(x=>ar(x.p)).slice(0,10).join('، ')}${ctx.length>10?'…':''} · قد يخطئ المساعد، راجع الصفحات المذكورة</p>`;box.lastElementChild.scrollIntoView({block:'nearest'});return}
   IDB.set(key,j.answer).catch(()=>{});box.innerHTML=`<div class="aians">${aiFmt(j.answer)}</div><p class="mut aisrc">اعتمد على صفحات ${ar(ctx[0].p)}–${ar(ctx[ctx.length-1].p)} من الكتاب · قد يخطئ المساعد، راجع الصفحات المذكورة</p>`}
  catch(e){box.innerHTML=`<div class="ainote"><i class="ph-duotone ph-warning"></i><span>${esc(e.message||'تعذّر الاتصال')}</span></div>`}}
 function toc(){
@@ -4271,6 +4348,7 @@ document.addEventListener('click',async ev=>{
  if(d.annj){const [id,pt,pp]=d.annj.split('|');openReader(id,{part:+pt,p:+pp});return}
  const a=d.act;
  if(a==='qopen'){openQuran();return}
+ if(a==='askopen'){openAsk();return}
  if(a==='nahj'){openNahj();return}
  if(a==='nhome'){tab='home';render();return}
  if(a==='njall'){openSection('nahj');return}

@@ -126,6 +126,7 @@ const AI_TASKS = {
   terms: 'استخرج المصطلحات والكلمات الصعبة أو الغريبة من النص التالي، واشرح كل واحدة بإيجاز بحسب سياقها في النص.',
   quiz: 'أنشئ 5 أسئلة مراجعة اختيار من متعدد (4 خيارات) من النص التالي فقط، واذكر الإجابة الصحيحة وموضعها بعد كل سؤال.',
   ask: 'أجب عن سؤال القارئ اعتماداً على النص التالي فقط.',
+  lib: 'أجب عن سؤال المستخدم اعتماداً على المقاطع المرفقة من مكتبة مداد فقط.',
   notes: 'حوّل ملاحظات القارئ وتظليلاته التالية إلى ملخص شخصي منظّم بعناوين قصيرة ونقاط.'
 };
 async function aiHandler(request, env) {
@@ -137,17 +138,27 @@ async function aiHandler(request, env) {
   const task = AI_TASKS[b.task] ? b.task : 'ask';
   const ctx = (Array.isArray(b.ctx) ? b.ctx : []).filter(x => x && x.text).slice(0, 40);
   let text = '', used = 0;
-  for (const c of ctx) { const t = String(c.text).slice(0, 4000); if (used + t.length > 22000) break; text += `\n[ص ${+c.p || '?'}]\n${t}\n`; used += t.length; }
+  const LIB = task === 'lib';
+  ctx.forEach((c, n) => { const t = String(c.text).slice(0, LIB ? 3000 : 4000); if (used + t.length > (LIB ? 28000 : 22000)) return; text += LIB ? `\n[${n + 1}] ${String(c.s || '').slice(0, 160)}\n${t}\n` : `\n[ص ${+c.p || '?'}]\n${t}\n`; used += t.length; });
   if (!text.trim()) return J({ error: 'no_text', message: 'لا يوجد نص قابل للقراءة لهذا الكتاب.' }, 422);
   const q = String(b.q || '').slice(0, 600);
   const book = `«${String(b.title || '').slice(0, 150)}»${b.author ? ' — ' + String(b.author).slice(0, 100) : ''}`;
-  const system = `أنت مساعد قراءة داخل تطبيق «مداد». تعمل على كتاب ${book}.
+  const system0 = `أنت مساعد قراءة داخل تطبيق «مداد». تعمل على كتاب ${book}.
 قواعد صارمة:
 - اعتمد فقط على النص المرفق بين وسوم <النص>. لا تضف معلومات من خارجه ولا تنسب للكتاب ما لم يرد فيه.
 - كل مقطع مسبوق برقم صفحته مثل [ص 12]. عند ذكر معلومة، أحِل إلى صفحتها بالصيغة (ص 12).
 - إذا لم يكن الجواب موجوداً في النص فقل بوضوح: «لا يذكر النص المرفق ذلك» ولا تخمّن.
 - اكتب بالعربية الفصحى المبسّطة، بإيجاز ووضوح، ونسّق بنقاط عند الحاجة. لا تستخدم Markdown معقداً (عناوين قصيرة ونقاط فقط).`;
-  const user = `${AI_TASKS[task]}${task === 'ask' ? `\nسؤال القارئ: ${q}` : ''}\n<النص>${text}</النص>`;
+  const hist = (Array.isArray(b.hist) ? b.hist : []).slice(-4).map(h => `س: ${String(h.q || '').slice(0, 300)}\nج: ${String(h.a || '').slice(0, 700)}`).join('\n\n');
+  const sysLib = `أنت «مساعد مداد»، مساعد بحث داخل تطبيق مداد للكتب العربية. مصدرك الوحيد هو المقاطع المرفقة من محتويات التطبيق (القرآن الكريم وتفاسيره، ومفاتيح الجنان، ونهج البلاغة، وغيرها).
+قواعد صارمة:
+- أجب فقط مما ورد في المقاطع بين وسوم <المقاطع>. لا تضف معلومات من خارجها ولا من معرفتك العامة، ولا تنسب لكتاب ما لم يرد فيه.
+- كل مقطع مسبوق برقم ومصدره مثل [3] نهج البلاغة — الخطبة 1. بعد كل معلومة اذكر رقم مقطعها بالصيغة [3].
+- انقل النصوص المقدسة (الآيات والأدعية والروايات) كما وردت في المقطع دون تغيير.
+- إذا لم تجد الجواب في المقاطع فقل بوضوح: «ما وجدت جواباً لهذا في محتويات مداد المتاحة» واقترح صياغة أخرى للسؤال، ولا تخمّن.
+- اكتب بالعربية الفصحى المبسّطة، بوضوح وإيجاز، ونسّق بنقاط عند الحاجة.`;
+  const system = task === 'lib' ? sysLib : system0;
+  const user = LIB ? `${hist ? `سياق المحادثة السابقة:\n${hist}\n\n` : ''}سؤال المستخدم: ${q}\n<المقاطع>${text}</المقاطع>` : `${hist ? `سياق المحادثة السابقة:\n${hist}\n\n` : ''}${AI_TASKS[task]}${task === 'ask' ? `\nسؤال القارئ: ${q}` : ''}\n<النص>${text}</النص>`;
   try {
     /* Gemini (مفتاح مجاني من Google AI Studio) — المفتاح يبقى بإعدادات الخادم فقط */
     if (env.GEMINI_API_KEY) {
@@ -155,7 +166,7 @@ async function aiHandler(request, env) {
       let lastErr = '';
       for (const m of models) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { maxOutputTokens: 1500, temperature: 0.3 } }) });
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { maxOutputTokens: 2200, temperature: 0.3 } }) });
         const j = await r.json().catch(() => ({}));
         if (r.ok) { const ans = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').trim(); if (ans) return J({ ok: true, provider: 'gemini', answer: ans }); lastErr = 'empty'; continue }
         lastErr = (j.error && j.error.message) || ('HTTP ' + r.status); if (r.status !== 404) break;

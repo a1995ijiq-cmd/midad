@@ -4297,7 +4297,9 @@ async function askRetrieve(q){const out=[];const nq=askN(q);
  /* منهاج الصالحين (رسالة السيد السيستاني): أسئلة الأحكام والمسائل */
  const bMh=/(منهاج|صالحين|سيستاني|مسيله|مساله|مسأله|مسايل|حكم|يجوز|يجب|فتوي|فتوى|رساله عمليه|زكاه|خمس|صلاه|صوم|صيام|حج|طهاره|وضوء|غسل|تيمم|نجس|نجاسه|بيع|نكاح|زواج|طلاق|ارث|ميراث|وصيه|ربا|اجاره|ذبح|ذباحه|نذر|كفاره|اعتكاف|قضاء|تقليد|مجتهد|احتياط)/.test(nq);
  if(bMh&&T.length){try{const M=await askMinhaj(nq,T);out.push(...M)}catch(e){}}
- let Q=null;try{Q=await askQuran()}catch(e){}
+ try{out.push(...await askApp(q,nq,T))}catch(e){}
+ const appOnly=out.some(o=>o.o.zi!=null||o.o.sec);
+ let Q=null;if(!appOnly)try{Q=await askQuran()}catch(e){}
  const ref=Q?askAyahRef(q,Q.ch):null;const wantTaf=/تفسير|فسر|معنى|شرح|يعني/.test(q);
  const tafsir=async(s,a)=>{const add=(lbl,j)=>{if(j&&j.ok&&j.paras&&j.paras.length)out.push({s:`${lbl} — ${(Q.ch[s-1]||{}).name_arabic||s}:${a}`,text:j.paras.join('\n').slice(0,2800),o:{q:s,a}})};
   await Promise.all([getJSON(`/api/shtaf?b=almizan&s=${s}&a=${a}`,30000).then(j=>add('تفسير الميزان',j)).catch(()=>{}),getJSON(`/api/amthal?s=${s}&a=${a}`,40000).then(j=>add('تفسير الأمثل',j)).catch(()=>{}),getJSON(`/api/shtaf?b=noor&s=${s}&a=${a}`,30000).then(j=>add('نور الثقلين (روايات أهل البيت)',j)).catch(()=>{})])};
@@ -4306,8 +4308,26 @@ async function askRetrieve(q){const out=[];const nq=askN(q);
   if(Q&&!ref){const vs=Q.v.map(x=>[askScore(x.n,T),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,7);vs.forEach(([sc,x])=>{const [s,a]=x.k.split(':').map(Number);if(!out.some(o=>o.o.q===s&&o.o.a===a))out.push({s:`القرآن الكريم — سورة ${(Q.ch[s-1]||{}).name_arabic}، الآية ${a}`,text:x.t,o:{q:s,a}})});
    if(!ref&&wantTaf&&vs[0]){const [s,a]=vs[0][1].k.split(':').map(Number);await tafsir(s,a)}}
   for(const id of (S.askIdx||[]).slice(-30)){const c=await IDB.get('askbk:'+id).catch(()=>null);const b=getB(id);if(!c||!c.chunks||!b)continue;c.chunks.map(x=>[askScore(askN(x.t),T),x]).filter(x=>x[0]>0).sort((a,z)=>z[0]-a[0]).slice(0,2).forEach(([v,x])=>out.push({s:`كتاب «${b.t}» — ${x.seg?'مقطع':'صفحة'} ${x.p}`,text:x.t.slice(0,2000),o:{bk:id,p:x.p,seg:!!x.seg,snip:x.t.slice(0,120)},_v:v}))}
-  const C=await askCorpus();C.map(x=>[askScore(x.n,T)*((bNj&&x.o.nj)||(bMf&&x.o.mf)?2.5:1),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,10).forEach(([sc,x])=>out.push(x))}
+  if(!appOnly){const C=await askCorpus();C.map(x=>[askScore(x.n,T)*((bNj&&x.o.nj)||(bMf&&x.o.mf)?2.5:1),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,10).forEach(([sc,x])=>out.push(x))}}
  return out.slice(0,20)}
+/* ===== «اسأل مداد» يوصل لكل أقسام التطبيق: الأبراج، أقسام المكتبة (كتبها من المصادر)، ودليل التطبيق ===== */
+const ASK_APP=[['القرآن الكريم','تلاوة بأصوات قراء متعددين، تحميل السور، تفاسير الميزان والأمثل ونور الثقلين ومجمع البيان وغيرها'],['مفاتيح الجنان','الأدعية والزيارات والأعمال مع تلاوات صوتية'],['نهج البلاغة','خطب وكتب وحكم الإمام علي عليه السلام'],['منهاج الصالحين','رسالة السيد السيستاني العملية مسائلها مرتبة بالأبواب'],['الأبراج','توقعات يومية متجددة لكل برج، صفاته، عنصره، كوكبه، توافقه، وكتب الأبراج والفلك'],['الأقسام','أقسام كتب: '+SECTIONS.map(x=>x.t).join('، ')],['مكتبتي','كتبك المحفوظة والمحمّلة والمقروءة مؤخراً'],['اسأل مداد','حوار بالذكاء مع كل محتويات التطبيق'],['المساعد داخل الكتاب','اسأل عن الصفحة أو الفصل أو الكتاب كله حتى ملفات PDF']];
+async function askApp(q,nq,T){const out=[];
+ /* الأبراج */const zHit=ZS.map((z,i)=>[i,askN(z.n)]).filter(([i,n])=>new RegExp('(^|\\s)(برج\\s*)?(ال)?'+n.replace(/^ال/,'')+'(\\s|$)').test(nq)).map(x=>x[0]);
+ const zGen=/(برج|ابراج|بروج|طالع|حظ اليوم|توقعات اليوم)/.test(nq);
+ if(zGen){let D=null;try{D=await zLoad()}catch(e){}const idx=zHit.length?zHit:(S.set&&S.set.mysign!=null&&!/كل|جميع/.test(nq)?[+S.set.mysign]:ZS.map((z,i)=>i));
+  idx.slice(0,12).forEach(i=>{const z=ZS[i],t=D&&D.signs&&D.signs[z.k];const full=idx.length<=3;
+   out.push({s:`قسم الأبراج — برج ${z.n} ${z.g}${t?' (توقعات اليوم '+D.d+')':''}`,text:(t?`توقعات اليوم: ${t.general}\nالحب: ${t.love}\nالعمل والمال: ${t.work}\nالصحة: ${t.health}\nنصيحة اليوم: ${t.advice}\nرقم الحظ: ${t.lucky_number}، لون الحظ: ${t.lucky_color}\n`:'')+(full?`تاريخه: ${z.d}. العنصر: ${z.el}. الكوكب: ${z.pl}. الطبيعة: ${z.q}. يومه: ${z.day}. لونه: ${z.col}. حجره: ${z.st}.\nنقاط القوة: ${z.s.join('، ')}. نقاط الضعف: ${z.w.join('، ')}.\nيتوافق مع: ${z.cp.join('، ')}.\n${z.desc}`:`${z.d}، ${z.el}`),o:{zi:i}})})}
+ /* أقسام المكتبة: إذا السؤال يخص قسم أو يطلب كتب بموضوع */
+ const wantBooks=/(كتب|قسم|اقسام|رشح|اقترح|انصح|روايات|مانجا)/.test(nq);const TS=T.filter(w=>!/^(كتب|كتاب|قسم|اقسام|رشح|اقترح|انصح|لي|عن|في|افضل|احسن|بعض)$/.test(w));
+ const secs=!wantBooks||!TS.length?[]:SECTIONS.map(x=>[askScore(askN(x.t+' '+x.d),TS)+(nq.includes(askN(x.t).replace(/^ال/,''))?3:0),x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,2);
+ for(const [v,sec] of secs){if(sec.k==='abraj'&&out.length)continue;const jobs=secJobs(sec).slice(0,4);
+  const res=await Promise.all(jobs.map(j=>Promise.race([runJob(j,1).catch(()=>[]),new Promise(r=>setTimeout(()=>r([]),12000))])));
+  const seen=new Set(),bk=[];res.forEach(l=>(l||[]).forEach(b=>{const k=askN(b.t);if(b.t&&!seen.has(k)&&bk.length<14){seen.add(k);bk.push(b)}}));
+  out.push({s:`قسم «${sec.t}» في مداد`,text:`${sec.d}.`+(bk.length?`\nمن الكتب المتوفرة بالقسم:\n`+bk.map(b=>'- '+b.t+(b.a?' — '+b.a:'')).join('\n'):''),o:{sec:sec.k}})}
+ /* دليل التطبيق */
+ if(/(تطبيق|مداد|اقسام|قسم|ميزات|مزايا|شنو بي|شنو يحتوي|ماذا يحتوي|محتويات)/.test(nq)&&!out.length)out.push({s:'دليل تطبيق مداد',text:ASK_APP.map(([a,b])=>`${a}: ${b}`).join('\n'),o:{app:1}});
+ return out}
 /* ===== «اسأل مداد» يشمل كل الكتب: إذا ذكرت كتاباً نلگاه (مكتبتك أو المصادر) ونقرأ نصه ثم نختار أنسب المقاطع لسؤالك ===== */
 const askTxOk=t=>{t=String(t||'');const L=(t.match(/\p{L}/gu)||[]).length;return t.length>=80&&L/t.length>.5&&!/[\uFE70-\uFEFF]{20}/.test(t)};
 const askChunk=(txt,sz=1800)=>{const out=[];let buf='';String(txt||'').split(/\n+/).forEach(l=>{l=l.trim();if(!l)return;if(buf.length+l.length>sz&&buf){out.push(buf);buf=''}buf+=(buf?'\n':'')+l;while(buf.length>sz*1.6){out.push(buf.slice(0,sz));buf=buf.slice(sz)}});if(buf)out.push(buf);return out};
@@ -4363,7 +4383,7 @@ async function askMinhaj(nq,T){const out=[];const ord=/(الاولي|الاول\
   const hits=[];for(const e of TC.toc){const x=N[e.n];if(!x||!x.p)continue;x.p.forEach((t,j)=>{const v=askScore(askN(t),T);if(v>0)hits.push([v,e,j,t])})}
   hits.sort((a,b)=>b[0]-a[0]).slice(0,3).forEach(([v,e,j,t])=>{if(!out.some(o=>o.o.n===e.n))out.push({s:lab(e),text:t.slice(0,2000),o:{mh:P.b,n:e.n,j},_v:v})})}
  return out.sort((a,b)=>b._v-a._v).slice(0,7)}
-function askOpenSrc(o){if(!o)return;const v=$('#askv'),L=$('#askl');if(v&&L)v._st=L.scrollTop;closeAsk();ASKBACK=true;if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mh){mhRead(o.mh,o.n,o.j||0)}else if(o.mf){mfRead(o.mf,o.j||0,o.j?null:undefined)}else if(o.nj){const b=NJB();ASKJ={id:b.id,snip:o.snip};njGo(null)}else if(o.bk){ASKJ={id:o.bk,snip:o.snip,p:o.p,seg:o.seg};const b=getB(o.bk);if(b){remember(b);openReader(o.bk)}else{ASKBACK=false;toast('تعذّر فتح الكتاب');askBackNow()}}}
+function askOpenSrc(o){if(!o)return;const v=$('#askv'),L=$('#askl');if(v&&L)v._st=L.scrollTop;closeAsk();ASKBACK=true;if(o.zi!=null||o.sec||o.app){ASKBACK=false;if(o.sec)openSection(o.sec);else{openAbraj();if(o.zi!=null)setTimeout(()=>{zSelect(o.zi);const w=$('#zwheel');w&&w.scrollIntoView({block:'center'})},250)}return}if(o.q){openQuran(o.q).then(async()=>{for(let n=0;n<40;n++){const el=document.querySelector(`#qview .qa[data-k="${o.q}:${o.a}"]`);if(el){const v=$('#qview'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();v.scrollTop+=r.top-vr.top-vr.height*.25;el.classList.add('qflash');setTimeout(()=>el.classList.remove('qflash'),1800);return}await new Promise(r=>setTimeout(r,120))}})}else if(o.mh){mhRead(o.mh,o.n,o.j||0)}else if(o.mf){mfRead(o.mf,o.j||0,o.j?null:undefined)}else if(o.nj){const b=NJB();ASKJ={id:b.id,snip:o.snip};njGo(null)}else if(o.bk){ASKJ={id:o.bk,snip:o.snip,p:o.p,seg:o.seg};const b=getB(o.bk);if(b){remember(b);openReader(o.bk)}else{ASKBACK=false;toast('تعذّر فتح الكتاب');askBackNow()}}}
 function askFmt(t,src){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<h5>$1</h5>').replace(/^\s*[-•*]\s+(.+)$/gm,'<li>$1</li>');
  h=h.replace(/\[(\d{1,2})(?:[،,\s]+(\d{1,2}))*\]/g,m=>m.match(/\d{1,2}/g).map(n=>src[n-1]?`<button class="pref" data-asks="${n-1}">${ar(+n)}</button>`:'').join(''));
  return h.split(/\n{2,}/).map(x=>/^<(h5|li)/.test(x.trim())?x.replace(/(<li>[\s\S]*<\/li>)/,'<ul>$1</ul>'):`<p>${x.replace(/\n/g,'<br>')}</p>`).join('')}
@@ -4371,7 +4391,7 @@ function askRender(){const L=$('#askl');if(!L)return;
  L.innerHTML=ASKH.length?ASKH.map((m,k)=>`<div class="aiq2"><i class="ph-fill ph-user"></i>${esc(m.q)}</div>${m.a==null?'<div class="aiload"><span class="spin">◌</span> '+esc(m.st||'يبحث في محتويات مداد…')+'</div>':`<div class="aians" data-ak="${k}">${m.err?`<div class="ainote"><i class="ph-duotone ph-warning"></i><span>${esc(m.err)}</span></div>`:''}${m.a?askFmt(m.a,m.src):''}</div>${(()=>{if(!m.src||!m.src.length)return'';/* المصادر المذكورة بالجواب فقط، بنفس أرقامها */const cited=m.a?[...new Set((m.a.match(/\[[\d،,\s]+\]/g)||[]).join(' ').match(/\d{1,2}/g)||[])].map(Number).filter(n=>n>=1&&n<=m.src.length).sort((a,b)=>a-b):[];const L=m.a?cited:m.src.map((x,n)=>n+1);if(!L.length)return'';return `<details class="asksrc"${m.a?'':' open'}><summary>المصادر (${ar(L.length)})</summary>${L.map(n=>{const x=m.src[n-1];return `<button data-asks="${n-1}" data-ak="${k}"><b>${ar(n)}</b><span><em>${esc(x.s)}</em><small>${esc(x.text.slice(0,140))}…</small></span></button>`}).join('')}</details>`})()}`}`).join('')
  :`<div class="askwel"><span class="aiic"><i class="ph-fill ph-sparkle"></i></span><b>اسأل مداد</b><p class="mut">اسأل عن آية وتفسيرها، أو دعاء، أو حكمة بنهج البلاغة، أو أي كتاب بمكتبتك والمصادر، وتحاور ويّاه. الجواب مع ذكر المصدر.</p><div class="askex">${askSugg().map(x=>`<button data-askx="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
  L.scrollTop=L.scrollHeight}
-async function askSend(q){q=String(q||'').trim();if(!q)return;const m={q,a:null,st:'يبحث في القرآن والتفاسير والمفاتيح ونهج البلاغة…'};ASKH.push(m);askRender();const inp=$('#askq');if(inp)inp.value='';
+async function askSend(q){q=String(q||'').trim();if(!q)return;const m={q,a:null,st:'يبحث في كل أقسام مداد…'};ASKH.push(m);askRender();const inp=$('#askq');if(inp)inp.value='';
  try{const prev=ASKH.filter(x=>x!==m&&x.a).slice(-4);const st=t=>{m.st=t;askRender()};
   /* كتاب مذكور بالسؤال (أو بالسؤال السابق ونفس المحادثة مستمرة) */
   let title=askBookQ(q);if(!title&&prev.length&&prev[prev.length-1].bookT&&!/(?:آية|اية|سورة|دعاء|زيارة|نهج)/.test(q))title=prev[prev.length-1].bookT;

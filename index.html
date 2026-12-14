@@ -1275,6 +1275,7 @@ input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select{f
 .njc:not(.open) .njb>div{content-visibility:hidden}
 
 
+/* مؤشر الكتابة أثناء بث الجواب */.askcur{display:inline-block;width:.5em;height:1em;margin-inline-start:2px;vertical-align:-2px;border-radius:2px;background:var(--gold,#c79a2b);animation:askcur 1s steps(2) infinite}@keyframes askcur{50%{opacity:0}}
 /* ===== الأبراج ===== */
 .zcardh{background:linear-gradient(135deg,#3a1f6b,#120a2e);margin-top:10px;box-shadow:0 12px 28px rgb(30 15 70/.35)}
 .zhero{position:relative;margin:6px 14px 0;border-radius:26px;padding:22px 0 14px;background:radial-gradient(120% 90% at 50% 0%,#3b2470 0%,#170d33 60%,#0b0620 100%);overflow:hidden;color:#fff}
@@ -4313,7 +4314,7 @@ async function askRetrieve(q){const out=[];const nq=askN(q);
 /* ===== «اسأل مداد» يوصل لكل أقسام التطبيق: الأبراج، أقسام المكتبة (كتبها من المصادر)، ودليل التطبيق ===== */
 const ASK_APP=[['القرآن الكريم','تلاوة بأصوات قراء متعددين، تحميل السور، تفاسير الميزان والأمثل ونور الثقلين ومجمع البيان وغيرها'],['مفاتيح الجنان','الأدعية والزيارات والأعمال مع تلاوات صوتية'],['نهج البلاغة','خطب وكتب وحكم الإمام علي عليه السلام'],['منهاج الصالحين','رسالة السيد السيستاني العملية مسائلها مرتبة بالأبواب'],['الأبراج','توقعات يومية متجددة لكل برج، صفاته، عنصره، كوكبه، توافقه، وكتب الأبراج والفلك'],['الأقسام','أقسام كتب: '+SECTIONS.map(x=>x.t).join('، ')],['مكتبتي','كتبك المحفوظة والمحمّلة والمقروءة مؤخراً'],['اسأل مداد','حوار بالذكاء مع كل محتويات التطبيق'],['المساعد داخل الكتاب','اسأل عن الصفحة أو الفصل أو الكتاب كله حتى ملفات PDF']];
 async function askApp(q,nq,T){const out=[];
- /* الأبراج */const zHit=ZS.map((z,i)=>[i,askN(z.n)]).filter(([i,n])=>new RegExp('(^|\\s)(برج\\s*)?(ال)?'+n.replace(/^ال/,'')+'(\\s|$)').test(nq)).map(x=>x[0]);
+ /* الأبراج */const zHit=ZS.map((z,i)=>[i,askN(z.n)]).filter(([i,n])=>new RegExp('(^|\\s)و?(برج\\s*)?(ال)?'+n.replace(/^ال/,'')+'(\\s|$)').test(nq)).map(x=>x[0]);
  const zGen=/(برج|ابراج|بروج|طالع|حظ اليوم|توقعات اليوم)/.test(nq);
  if(zGen){let D=null;try{D=await zLoad()}catch(e){}const idx=zHit.length?zHit:(S.set&&S.set.mysign!=null&&!/كل|جميع/.test(nq)?[+S.set.mysign]:ZS.map((z,i)=>i));
   idx.slice(0,12).forEach(i=>{const z=ZS[i],t=D&&D.signs&&D.signs[z.k];const full=idx.length<=3;
@@ -4399,7 +4400,14 @@ async function askSend(q){q=String(q||'').trim();if(!q)return;const m={q,a:null,
   else src=await askRetrieve(q+(prev.length&&q.length<25?' '+prev[prev.length-1].q:''));m.src=src;
   if(!src.length){m.a='';m.err='ما لگيت شي يخص سؤالك بمحتويات مداد. جرّب كلمات ثانية أو اذكر اسم السورة ورقم الآية.';askRender();return}
   m.st='يكتب الجواب من '+ar(src.length)+' مقطع…';askRender();
-  const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({task:'lib',q,ctx:src.map(x=>({s:x.s,text:x.text})),hist:prev.map(x=>({q:x.q,a:x.a}))})});const j=await r.json().catch(()=>({}));
+  const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({task:'lib',stream:1,q,ctx:src.map(x=>({s:x.s,text:x.text})),hist:prev.map(x=>({q:x.q,a:x.a}))})});
+  /* الجواب يوصل كلمة كلمة: نكتبه أول بأول بدل ما ننتظر يخلص كله */
+  if(r.ok&&r.body&&/text\/plain/.test(r.headers.get('content-type')||'')){const rd=r.body.getReader(),dec=new TextDecoder();let acc='',tm=0;const k=ASKH.indexOf(m);
+   const paint=()=>{tm=0;const L=$('#askl');let el=L&&L.querySelector(`.aians[data-ak="${k}"]`);if(!el){askRender();return}const nb=L.scrollHeight-L.scrollTop-L.clientHeight<120;el.innerHTML=askFmt(acc,m.src)+'<span class="askcur"></span>';if(nb)L.scrollTop=L.scrollHeight};
+   m.a='';askRender();
+   try{for(;;){const {done,value}=await rd.read();if(done)break;acc+=dec.decode(value,{stream:true});m.a=acc;if(!tm)tm=setTimeout(paint,70)}}catch(e){if(!acc)throw e;m.err='انقطع الاتصال قبل ما يكمل الجواب'}
+   clearTimeout(tm);m.a=acc.trim();if(!m.a){m.err='ما وصل جواب، جرّب مرة ثانية'}askRender();return}
+  const j=await r.json().catch(()=>({}));
   if(!r.ok||!j.answer){m.a='';m.err=j.error==='not_configured'?'الذكاء غير مفعّل بالخادم بعد — هذي المقاطع اللي لگيتها لسؤالك:':(j.message||'تعذّر الحصول على جواب')+' — هذي المقاطع اللي لگيتها:'}else m.a=j.answer}
  catch(e){m.a='';m.err='تعذّر الاتصال: '+(e.message||'')}askRender()}
 function openAsk(){let v=$('#askv');if(!v){v=document.createElement('div');v.id='askv';v.innerHTML=`<header><button data-askclose="1" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><b><i class="ph-fill ph-sparkle"></i> اسأل مداد</b><button data-asknew="1" aria-label="محادثة جديدة"><i class="ph-bold ph-plus"></i></button></header><div id="askl"></div><form id="askf"><input id="askq" placeholder="اسأل عن آية، دعاء، خطبة، موضوع…" autocomplete="off" dir="auto"><button type="submit" aria-label="إرسال"><i class="ph-fill ph-paper-plane-tilt"></i></button></form>`;document.body.appendChild(v);

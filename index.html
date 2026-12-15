@@ -4001,7 +4001,7 @@ const qDlKey=(rid,ch)=>`qa:${rid}:${ch}`;
 /* تنزيل سريع: الملف يتقسّم لقطع ٤ ميگا تنزل ٤ بنفس الوقت (Range)، كل قطعة تعيد المحاولة لوحدها، والتكملة من وين ما وقف */
 const qDlACs=new Set();
 async function qFetchPar(url,key,onp){const PART=4194304,CONC=4;let st=await IDB.get(key+':st').catch(()=>null);
- if(st&&!(st.par&&st.url===url))return null;/* تنزيل قديم متسلسل: نكمله بالطريقة القديمة */
+ if(st&&!(st.par&&st.url===url)){/* بقايا تنزيل قديم بطيء (أو رابط تغيّر): نمسحها ونبدي بالطريقة السريعة */for(let i=0;i<(st.n||0)+2;i++)IDB.del(`${key}:p${i}`).catch(()=>{});await IDB.del(key+':st').catch(()=>{});st=null}
  let route=+(localStorage.getItem('qdlRoute')||0),total=st?st.total:0,type=st?st.type:'audio/mpeg';const done=new Set(st?st.done:[]);
  const U=r=>r?PROXY+enc(url):url;
  const probe=async r=>{const ac=new AbortController();qDlACs.add(ac);const tm=setTimeout(()=>ac.abort(),20000);try{const x=await fetch(U(r),{signal:ac.signal,headers:{Range:'bytes=0-0'}});const cr=x.headers.get('content-range')||'';try{ac.abort()}catch(e){}if(x.status!==206||!/\/(\d+)/.test(cr))return 0;const ct=x.headers.get('content-type')||'';if(/audio/.test(ct))type=ct;return +cr.match(/\/(\d+)/)[1]}catch(e){return 0}finally{clearTimeout(tm);qDlACs.delete(ac)}};
@@ -4017,11 +4017,11 @@ async function qFetchPar(url,key,onp){const PART=4194304,CONC=4;let st=await IDB
  const todo=[];for(let i=0;i<N;i++)if(!done.has(i))todo.push(i);
  const online=()=>navigator.onLine?Promise.resolve():new Promise(r=>{const f=()=>{removeEventListener('online',f);r()};addEventListener('online',f);setTimeout(f,90000)});
  let fatal=null;
- const worker=async()=>{while(todo.length&&!fatal){const i=todo.shift();let r=route,ok=false;
-   for(let t=0;t<10&&!ok;t++){if(qDlStop){fatal=new Error('cancel');return}await online();try{await one(i,r);ok=true;route=r}catch(e){if(qDlStop){fatal=new Error('cancel');return}if(/quota|space/i.test(e&&e.name+e.message)){fatal=e;return}r=1-r;await new Promise(z=>setTimeout(z,500+t*700))}}
-   if(!ok){fatal=new Error('net');return}}};
+ const worker=async()=>{while(todo.length&&!fatal){const i=todo.shift();let r=route,ok=false,le=null;
+   for(let t=0;t<16&&!ok;t++){if(qDlStop){fatal=new Error('cancel');return}await online();try{await one(i,r);ok=true;route=r}catch(e){if(qDlStop){fatal=new Error('cancel');return}if(/quota|space/i.test(e&&e.name+e.message)){fatal=e;return}le=e;r=1-r;await new Promise(z=>setTimeout(z,500+t*700))}}
+   if(!ok){fatal=new Error(String(le&&(le.name==='AbortError'?'انقطع الاتصال':le.message)||'net'));return}}};
  await Promise.all(Array.from({length:CONC},worker));
- if(fatal){if(fatal.message!=='net')throw fatal;throw fatal}
+ if(fatal)throw fatal
  try{localStorage.setItem('qdlRoute',route)}catch(e){}onp(total,total);const man={parts:N,size:total,type};await IDB.set(key,man);IDB.del(key+':st').catch(()=>{});return man}
 async function qFetchParts(url,key,onp){const par=await qFetchPar(url,key,onp);if(par)return par;const PART=8388608;let got=0,total=0,type='audio/mpeg',n=0,buf=[],blen=0,lt=0;
  const st=await IDB.get(key+':st').catch(()=>null);if(st&&st.url===url){got=st.got;n=st.n;total=st.total||0}
@@ -4059,7 +4059,7 @@ async function qDownload(ch,quiet){const rid=S.quran.rid,k=rid+':'+ch;if(qDlHas(
   S.quran.dl=S.quran.dl||{};S.quran.dl[k]=man.size;save();if(isIQ(rid)&&S.quran.ch===ch&&S.quran.rid===rid)setTimeout(()=>qSync(rid,ch,'',blob),500);
   const b=btn();if(b)b.innerHTML='<i class="ph-fill ph-check-circle"></i>';if(!quiet||quiet===2)toast(`حُفظت تلاوة سورة ${(QS[ch-1]||{}).name_arabic||''} بجهازك ✓`);return true}
  catch(e){if(e.message==='cancel'||qDlStop){qDlPend=null;const key=qDlKey(rid,ch);IDB.get(key+':st').then(st=>{for(let i=0;i<((st&&(st.n||(st.total&&Math.ceil(st.total/4194304))))||60);i++)IDB.del(`${key}:p${i}`).catch(()=>{});IDB.del(key+':st').catch(()=>{})}).catch(()=>{});if(quiet!==true)toast('أُلغي التنزيل');const b=document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);if(b)b.innerHTML='<i class="ph-bold ph-download-simple"></i>';return false}
-  const net=e.message!=='na'&&!/quota|space/i.test(e&&e.name+e.message)&&e.message!=='bad';if(net)qDlPend={ch,rid};if(!quiet)toast(e.message==='na'?'تنزيل هذا القارئ غير متاح — اختر قارئاً آخر':/quota|space/i.test(e&&e.name+e.message)?'ما بقت مساحة كافية بالجهاز للتلاوة':'النت ضعيف — راح يكمل التنزيل تلقائياً من وين وقف أول ما يتحسن');const b=document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);if(b)b.innerHTML='<i class="ph-bold ph-download-simple"></i>';return false}
+  const net=e.message!=='na'&&!/quota|space/i.test(e&&e.name+e.message)&&e.message!=='bad';if(net)qDlPend={ch,rid};if(!quiet)toast(e.message==='na'?'تنزيل هذا القارئ غير متاح — اختر قارئاً آخر':/quota|space/i.test(e&&e.name+e.message)?'ما بقت مساحة كافية بالجهاز للتلاوة':'تعذّر إكمال التنزيل'+(e&&e.message&&!/^net$/.test(e.message)?' ('+String(e.message).slice(0,40)+')':'')+' — راح يكمل تلقائياً من وين وقف، خلي التطبيق مفتوح');const b=document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);if(b)b.innerHTML='<i class="ph-bold ph-download-simple"></i>';return false}
  finally{qDlBusy=null;if(!qDlAll)qDlPillHide()}}
 let qDlHide=false,qDlStop=false,qDlAC=null;
 function qDlPill(ch,pct,label){if(qDlHide)return;let p=$('#dlpill');if(!p){p=document.createElement('div');p.id='dlpill';p.className='dlpill';$('#app').appendChild(p);

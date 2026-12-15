@@ -270,6 +270,33 @@ async function e3rabApi(url) {
   }
   return J({ ok: false }, 3600);
 }
+
+/* التفسير بصوت بشري: نص تفسير الآية (الأمثل/شبّر/تقريب القرآن) يتحول لصوت طبيعي بـ Gemini TTS، مقسّم لمقاطع، وكل مقطع يتخزّن بالكاش */
+const ttsClean = t => String(t || '').replace(/[﴿﴾«»"“”\[\]{}]/g, ' ').replace(/\(\s*\d+\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/(\.\s*){2,}/g, '. ').trim();
+const ttsChunks = t => { const out = []; let buf = '', lim = 700; for (const w of t.split(/(?<=[.،؛:!؟?])\s+/)) { if ((buf + ' ' + w).length > lim && buf) { out.push(buf); buf = w; lim = 2200 } else buf = (buf ? buf + ' ' : '') + w; while (buf.length > lim * 1.5) { out.push(buf.slice(0, lim)); buf = buf.slice(lim); lim = 2200 } } if (buf) out.push(buf); return out };
+const wavOf = (pcm, rate = 24000) => { const h = new ArrayBuffer(44), v = new DataView(h), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) }; w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length, true); const o = new Uint8Array(44 + pcm.length); o.set(new Uint8Array(h), 0); o.set(pcm, 44); return o };
+async function ttsApi(url, env) {
+  const s = +url.searchParams.get('s'), a = +url.searchParams.get('a'), i = +(url.searchParams.get('i') || 0), b = ['amthal', 'shubbar', 'taqreeb'].includes(url.searchParams.get('b')) ? url.searchParams.get('b') : 'amthal';
+  const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-expose-headers': 'x-parts' } });
+  if (!(s >= 1 && s <= 114) || !(a >= 1 && a <= 286) || !(i >= 0 && i < 40)) return J({ error: 'bad params' }, 400);
+  if (!env.GEMINI_API_KEY) return J({ error: 'not_configured' }, 503);
+  const ck = new Request(`https://midad.cache/tts-v1/${b}/${s}/${a}/${i}`); const cache = caches.default; const hit = await cache.match(ck); if (hit) return hit;
+  let j; try { const r = b === 'amthal' ? await amthalApi(new URL(`https://x/api/amthal?s=${s}&a=${a}`)) : await shTafsir(new URL(`https://x/api/shtaf?b=${b}&s=${s}&a=${a}`)); j = await r.json() } catch (e) { return J({ error: 'no_text' }, 404) }
+  if (!j || !j.ok || !(j.paras || []).length) return J({ error: 'no_text' }, 404);
+  const parts = ttsChunks(ttsClean(j.paras.join('. ')).slice(0, 20000)); if (i >= parts.length) return J({ error: 'end', parts: parts.length }, 404);
+  const envM = String(env.GEMINI_TTS_MODEL || '').trim().toLowerCase();
+  const models = [...new Set([/^[a-z0-9][a-z0-9.\-]{2,60}$/.test(envM) ? envM : '', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter(Boolean))];
+  let last = '', quota = false;
+  for (const m of models) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: `اقرأ النص التالي بالعربية الفصحى بصوت رجل هادئ وقور، بنبرة شيخ يشرح تفسير القرآن، وبإلقاء واضح متمهّل:\n${parts[i]}` }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: env.GEMINI_TTS_VOICE || 'Charon' } } } } }) });
+    const g = await r.json().catch(() => ({}));
+    if (r.ok) { const d = ((((g.candidates || [])[0] || {}).content || {}).parts || []).map(x => (x.inlineData || x.inline_data || {}).data).filter(Boolean).join(''); if (d) { const bin = Uint8Array.from(atob(d), c => c.charCodeAt(0)); const res = new Response(wavOf(bin), { headers: { ...CORS, 'content-type': 'audio/wav', 'cache-control': 'public, max-age=2592000', 'x-parts': String(parts.length), 'access-control-expose-headers': 'x-parts' } }); try { await cache.put(ck, res.clone()) } catch (e) {} return res } last = 'empty'; continue }
+    last = (g.error && g.error.message) || 'HTTP ' + r.status; if (r.status === 429) quota = true; if (![400, 404, 429, 500, 503].includes(r.status)) break;
+  }
+  return J({ error: quota ? 'quota' : 'provider', message: last, parts: parts.length }, 502);
+}
+
 /* التفسير الصوتي: «الخلاصة من تفسير الطبري» من mp3quran.net (واجهة مجانية)، مقاطع حسب مجموعة آيات */
 async function tafAudioApi() {
   const ck = new Request('https://midad.cache/tafaudio-v1'); const cache = caches.default; const hit = await cache.match(ck); if (hit) return hit;
@@ -596,6 +623,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env);
     if (url.pathname.replace(/\/$/, '') === '/api/e3rab') return e3rabApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/tafaudio') return tafAudioApi();
+    if (url.pathname.replace(/\/$/, '') === '/api/tts') return ttsApi(url, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {
       const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9_]/gi, '');

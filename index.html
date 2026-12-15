@@ -3986,7 +3986,32 @@ function qPrep(ch){ch=ch||S.quran.ch;if(!ch)return Promise.resolve();const key=c
 let qDlBusy=null,qDlAll=false;
 const qDlKey=(rid,ch)=>`qa:${rid}:${ch}`;
 /* التلاوات الطويلة (المجوّد يوصل ١٦٠ م.ب) ما تنحمل بالذاكرة مرة وحدة: ننزلها أجزاء كل ٨ م.ب وتنحفظ بالجهاز أول بأول، وإذا انقطع النت تكمل من آخر جزء */
-async function qFetchParts(url,key,onp){const PART=8388608;let got=0,total=0,type='audio/mpeg',n=0,buf=[],blen=0,lt=0;
+/* تنزيل سريع: الملف يتقسّم لقطع ٤ ميگا تنزل ٤ بنفس الوقت (Range)، كل قطعة تعيد المحاولة لوحدها، والتكملة من وين ما وقف */
+const qDlACs=new Set();
+async function qFetchPar(url,key,onp){const PART=4194304,CONC=4;let st=await IDB.get(key+':st').catch(()=>null);
+ if(st&&!(st.par&&st.url===url))return null;/* تنزيل قديم متسلسل: نكمله بالطريقة القديمة */
+ let route=+(localStorage.getItem('qdlRoute')||0),total=st?st.total:0,type=st?st.type:'audio/mpeg';const done=new Set(st?st.done:[]);
+ const U=r=>r?PROXY+enc(url):url;
+ const probe=async r=>{const ac=new AbortController();qDlACs.add(ac);const tm=setTimeout(()=>ac.abort(),20000);try{const x=await fetch(U(r),{signal:ac.signal,headers:{Range:'bytes=0-0'}});const cr=x.headers.get('content-range')||'';try{ac.abort()}catch(e){}if(x.status!==206||!/\/(\d+)/.test(cr))return 0;const ct=x.headers.get('content-type')||'';if(/audio/.test(ct))type=ct;return +cr.match(/\/(\d+)/)[1]}catch(e){return 0}finally{clearTimeout(tm);qDlACs.delete(ac)}};
+ if(!total){if(qDlStop)throw new Error('cancel');total=await probe(route);if(!total){route=1-route;total=await probe(route)}if(!total)return null}
+ const N=Math.ceil(total/PART);const inflight=new Map();let lt=0;
+ const prog=()=>{if(Date.now()-lt<200)return;lt=Date.now();let g=0;for(let i=0;i<N;i++)if(done.has(i))g+=Math.min(PART,total-i*PART);inflight.forEach(v=>g+=v);onp(Math.min(g,total),total)};
+ const saveSt=()=>IDB.set(key+':st',{url,par:1,total,type,done:[...done]}).catch(()=>{});await saveSt();
+ const one=async(i,r)=>{const a=i*PART,z=Math.min(total,a+PART)-1,ac=new AbortController();qDlACs.add(ac);let tm=setTimeout(()=>ac.abort(),25000);
+  try{const x=await fetch(U(r),{signal:ac.signal,headers:{Range:`bytes=${a}-${z}`}});if(x.status!==206)throw new Error('http '+x.status);
+   const rd=x.body.getReader(),bufs=[];let n=0;for(;;){clearTimeout(tm);tm=setTimeout(()=>ac.abort(),30000);const {done:d,value}=await rd.read();if(d)break;bufs.push(value);n+=value.length;inflight.set(i,n);prog()}
+   if(n!==z-a+1)throw new Error('short');await IDB.set(`${key}:p${i}`,new Blob(bufs,{type}));done.add(i);inflight.delete(i);saveSt();prog()}
+  finally{clearTimeout(tm);qDlACs.delete(ac);inflight.delete(i)}};
+ const todo=[];for(let i=0;i<N;i++)if(!done.has(i))todo.push(i);
+ const online=()=>navigator.onLine?Promise.resolve():new Promise(r=>{const f=()=>{removeEventListener('online',f);r()};addEventListener('online',f);setTimeout(f,90000)});
+ let fatal=null;
+ const worker=async()=>{while(todo.length&&!fatal){const i=todo.shift();let r=route,ok=false;
+   for(let t=0;t<10&&!ok;t++){if(qDlStop){fatal=new Error('cancel');return}await online();try{await one(i,r);ok=true;route=r}catch(e){if(qDlStop){fatal=new Error('cancel');return}if(/quota|space/i.test(e&&e.name+e.message)){fatal=e;return}r=1-r;await new Promise(z=>setTimeout(z,500+t*700))}}
+   if(!ok){fatal=new Error('net');return}}};
+ await Promise.all(Array.from({length:CONC},worker));
+ if(fatal){if(fatal.message!=='net')throw fatal;throw fatal}
+ try{localStorage.setItem('qdlRoute',route)}catch(e){}onp(total,total);const man={parts:N,size:total,type};await IDB.set(key,man);IDB.del(key+':st').catch(()=>{});return man}
+async function qFetchParts(url,key,onp){const par=await qFetchPar(url,key,onp);if(par)return par;const PART=8388608;let got=0,total=0,type='audio/mpeg',n=0,buf=[],blen=0,lt=0;
  const st=await IDB.get(key+':st').catch(()=>null);if(st&&st.url===url){got=st.got;n=st.n;total=st.total||0}
  const flush=async()=>{if(!blen)return;await IDB.set(`${key}:p${n}`,new Blob(buf,{type}));n++;buf=[];blen=0;await IDB.set(key+':st',{url,got,n,total})};
  const attempt=async(u)=>{const ac=new AbortController();qDlAC=ac;let tm=setTimeout(()=>ac.abort(),30000);
@@ -4021,14 +4046,14 @@ async function qDownload(ch,quiet){const rid=S.quran.rid,k=rid+':'+ch;if(qDlHas(
   if(man.size<20000)throw new Error('bad');const blob=isIQ(rid)?await qDlBlob(rid,ch):null;
   S.quran.dl=S.quran.dl||{};S.quran.dl[k]=man.size;save();if(isIQ(rid)&&S.quran.ch===ch&&S.quran.rid===rid)setTimeout(()=>qSync(rid,ch,'',blob),500);
   const b=btn();if(b)b.innerHTML='<i class="ph-fill ph-check-circle"></i>';if(!quiet||quiet===2)toast(`حُفظت تلاوة سورة ${(QS[ch-1]||{}).name_arabic||''} بجهازك ✓`);return true}
- catch(e){if(e.message==='cancel'||qDlStop){qDlPend=null;const key=qDlKey(rid,ch);IDB.get(key+':st').then(st=>{for(let i=0;i<((st&&st.n)||40);i++)IDB.del(`${key}:p${i}`).catch(()=>{});IDB.del(key+':st').catch(()=>{})}).catch(()=>{});if(quiet!==true)toast('أُلغي التنزيل');const b=document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);if(b)b.innerHTML='<i class="ph-bold ph-download-simple"></i>';return false}
+ catch(e){if(e.message==='cancel'||qDlStop){qDlPend=null;const key=qDlKey(rid,ch);IDB.get(key+':st').then(st=>{for(let i=0;i<((st&&(st.n||(st.total&&Math.ceil(st.total/4194304))))||60);i++)IDB.del(`${key}:p${i}`).catch(()=>{});IDB.del(key+':st').catch(()=>{})}).catch(()=>{});if(quiet!==true)toast('أُلغي التنزيل');const b=document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);if(b)b.innerHTML='<i class="ph-bold ph-download-simple"></i>';return false}
   const net=e.message!=='na'&&!/quota|space/i.test(e&&e.name+e.message)&&e.message!=='bad';if(net)qDlPend={ch,rid};if(!quiet)toast(e.message==='na'?'تنزيل هذا القارئ غير متاح — اختر قارئاً آخر':/quota|space/i.test(e&&e.name+e.message)?'ما بقت مساحة كافية بالجهاز للتلاوة':'النت ضعيف — راح يكمل التنزيل تلقائياً من وين وقف أول ما يتحسن');const b=document.querySelector(`[data-act=qdl][data-ch="${ch}"]`);if(b)b.innerHTML='<i class="ph-bold ph-download-simple"></i>';return false}
  finally{qDlBusy=null;if(!qDlAll)qDlPillHide()}}
 let qDlHide=false,qDlStop=false,qDlAC=null;
 function qDlPill(ch,pct,label){if(qDlHide)return;let p=$('#dlpill');if(!p){p=document.createElement('div');p.id='dlpill';p.className='dlpill';$('#app').appendChild(p);
   p.addEventListener('click',e=>{const b=e.target.closest('[data-dlx]');if(!b)return;e.stopPropagation();if(b.dataset.dlx==='hide'){qDlHide=true;p.classList.remove('on');toast('التنزيل يكمل بالخلفية — تشوف النسبة على زر السورة')}else qDlCancel()})}
  p.innerHTML=`<i class="ph-bold ph-download-simple"></i><span><b>تلاوة سورة ${esc((QS[ch-1]||{}).name_arabic||'')}${qDlAll?` · ${ar(qDlAll.done)}/${ar(qDlAll.n)}`:''}</b><small>${esc(label)}</small></span><em>${ar(Math.round(pct))}٪</em><button class="dlb" data-dlx="hide" aria-label="إخفاء"><i class="ph-bold ph-caret-down"></i></button><button class="dlb x" data-dlx="cancel" aria-label="إلغاء التنزيل"><i class="ph-bold ph-x"></i></button><i class="bar" style="width:${pct}%"></i>`;p.classList.add('on')}
-function qDlCancel(){if(!qDlBusy&&!qDlAll)return;qDlStop=true;if(qDlAll)qDlAll.stop=1;try{qDlAC&&qDlAC.abort()}catch(e){}const p=$('#dlpill');if(p)p.classList.remove('on')}
+function qDlCancel(){if(!qDlBusy&&!qDlAll)return;qDlStop=true;if(qDlAll)qDlAll.stop=1;try{qDlAC&&qDlAC.abort()}catch(e){}qDlACs.forEach(a=>{try{a.abort()}catch(e){}});const p=$('#dlpill');if(p)p.classList.remove('on')}
 function qDlPillHide(){const p=$('#dlpill');if(p)setTimeout(()=>p.classList.remove('on'),800)}
 async function qDownloadAll(){if(qDlAll){qDlAll.stop=1;toast('يتوقف التنزيل بعد السورة الحالية');return}
  const todo=[];for(let c=1;c<=114;c++)if(!qDlHas(c))todo.push(c);if(!todo.length){toast('كل السور محفوظة بجهازك لهذا القارئ ✓');return}

@@ -251,8 +251,8 @@ async function e3rabApi(url) {
   const s = +url.searchParams.get('s'), a = +url.searchParams.get('a');
   if (!(s >= 1 && s <= 114) || !(a >= 1 && a <= 286)) return err('bad params', 400);
   const J = (o, c = 604800) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${c}` } });
-  const ck = new Request(`https://midad.cache/e3rab-v1/${s}/${a}`); const cache = caches.default; const hit = await cache.match(ck); if (hit) return hit;
-  const clean = h => decEnt(String(h || '').replace(/<div class="foot-notes">[\s\S]*?<\/div>/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '')).split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x && !/^ج\s*[٠-٩\d]+\s*،\s*ص\s*:/.test(x));
+  const ck = new Request(`https://midad.cache/e3rab-v2/${s}/${a}`); const cache = caches.default; const hit = await cache.match(ck); if (hit) return hit;
+  const clean = h => decEnt(String(h || '').replace(/<div class="foot-notes">[\s\S]*?<\/div>/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '')).replace(/\[سورة /g, '\n[سورة ').replace(/(\[سورة [^\]]*\])/g, '$1\n').split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x && !/^ج\s*[٠-٩\d]+\s*،\s*ص\s*:/.test(x));
   for (const [id, name, author] of E3B) {
     try {
       const r = await fetch(`https://api.quranpedia.net/v1/ayah/${s}/${a}/book/${id}`, { headers: { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)', accept: 'application/json' }, cf: { cacheTtl: 604800, cacheEverything: true } });

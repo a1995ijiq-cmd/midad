@@ -40,10 +40,13 @@ async function onRequestGet({ request }) {
   if (!RAW && /pdf|epub|octet-stream|^image\/|^audio\//i.test(ct)) {
     if (!r.ok) return err('upstream ' + r.status, 502);
     // يُمرَّر الملف كتدفّق بدون تحميله بالذاكرة، فلا حاجة لحدّ حجم (قارئ PDF يطلب أوّل طلب بدون Range ثم يقطعه)
-    const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
+    const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400, no-transform', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
     if (/bytes/i.test(r.headers.get('accept-ranges') || '') || r.status === 206) h['accept-ranges'] = 'bytes';
     if (r.headers.get('content-length')) h['content-length'] = r.headers.get('content-length');
     if (r.status === 206 && r.headers.get('content-range')) h['content-range'] = r.headers.get('content-range');
+    /* مهم للكتب الكبيرة: نثبت طول الملف (Content-Length) حتى يقرأ عارض PDF الصفحات قطعة قطعة بدل ما ينزّل الملف كله قبل ما يفتح */
+    const len = +(r.headers.get('content-length') || 0);
+    if (len > 0 && r.body && typeof FixedLengthStream !== 'undefined') { const fl = new FixedLengthStream(len); r.body.pipeTo(fl.writable).catch(() => {}); return new Response(fl.readable, { status: r.status === 206 ? 206 : 200, headers: h }); }
     return new Response(r.body, { status: r.status === 206 ? 206 : 200, headers: h });
   }
   if (!RAW && !/xml|json|html|text|atom|opds/i.test(ct)) return err('unsupported content type: ' + ct, 415);

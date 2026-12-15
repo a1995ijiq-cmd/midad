@@ -3531,6 +3531,14 @@ async function exportPDF(id){
 
 /* ---------- عارض PDF داخل التطبيق (pdf.js) ---------- */
 let pdfIO=null;
+/* فتح سريع للكتب الكبيرة: نعرف حجم الملف من أول قطعة، ونعطي العارض قطع الصفحات اللي يحتاجها بس (Range) بدل تنزيل الملف كله */
+async function pdfRangeSrc(src,LD){const U=location.origin+PROXY+encodeURIComponent(src),CH=262144;
+ const get=async(b,e,n=0)=>{try{const r=await fetch(U,{headers:{Range:`bytes=${b}-${e}`}});if(r.status!==206)throw new Error('s'+r.status);return r}catch(x){if(n<3){await new Promise(z=>setTimeout(z,600*(n+1)));return get(b,e,n+1)}throw x}};
+ let r;try{r=await get(0,CH-1)}catch(e){return null}const cr=r.headers.get('content-range')||'';const tot=+(cr.split('/')[1]||0);if(!tot)return null;
+ const first=new Uint8Array(await r.arrayBuffer());if(tot<=first.length)return {data:first};
+ let got=first.length;const tr=new pdfjsLib.PDFDataRangeTransport(tot,first);
+ tr.requestDataRange=(b,e)=>{get(b,Math.min(e,tot)-1).then(x=>x.arrayBuffer()).then(ab=>{got+=ab.byteLength;if(LD)LD.set(Math.min(95,8+got/Math.min(tot,8e6)*87));tr.onDataRange(b,new Uint8Array(ab))}).catch(()=>{})};
+ return {range:tr,length:tot}}
 async function openPDF(id,vk,src){
  const b=S.books[id]||getB(id);const vols=src?null:(S.dl[id]||{}).vols,rv=src&&b&&b.rvols&&b.rvols.length>1&&b.rvols.some(v=>v.u===src)?b.rvols:null;if(vk==null&&S.lib[id]&&S.lib[id].pdfv!=null)vk=S.lib[id].pdfv;if(vk==null&&vols&&vols.length>1&&vols[0].l==='الغلاف')vk=1;vk=+vk||0;const blob=src?null:await IDB.get(vk?`pdf:${id}:${vk}`:'pdf:'+id).catch(()=>null);if(!blob&&!src){toast('ملف PDF غير موجود');return}
  closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);
@@ -3541,7 +3549,7 @@ async function openPDF(id,vk,src){
  try{
   await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const LD=ldRun($('#pdfv'));const lt=pdfjsLib.getDocument({...(src?{url:location.origin+PROXY+encodeURIComponent(src),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}:{data:new Uint8Array(await blob.arrayBuffer())}),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:S.set.pdfFF!=='face'});lt.onProgress=x=>{if(x&&x.total>0)LD.set(Math.min(95,x.loaded/x.total*100))};const doc=await lt.promise;LD.done();if(b&&b.up&&!b.cover)pdfCover(doc,b);if(R&&R.id===id){R.pdfDoc=doc;R.pdfN=doc.numPages;R.pdfTx={};R.pdfV=vk;rd.classList.add('pdfai')}
+  const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';const LD=ldRun($('#pdfv'));const RS=src?await pdfRangeSrc(src,LD):null;const lt=pdfjsLib.getDocument({...(src?(RS?{...RS,rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}:{url:location.origin+PROXY+encodeURIComponent(src),rangeChunkSize:262144,disableAutoFetch:true,disableStream:true}):{data:new Uint8Array(await blob.arrayBuffer())}),cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/',useSystemFonts:false,disableFontFace:S.set.pdfFF!=='face'});if(!RS||!RS.range)lt.onProgress=x=>{if(x&&x.total>0)LD.set(Math.min(95,x.loaded/x.total*100))};const doc=await lt.promise;LD.done();if(b&&b.up&&!b.cover)pdfCover(doc,b);if(R&&R.id===id){R.pdfDoc=doc;R.pdfN=doc.numPages;R.pdfTx={};R.pdfV=vk;rd.classList.add('pdfai')}
   const v=$('#pdfv');if(!v)return;v.innerHTML='';const p1=await doc.getPage(1);const vp1=p1.getViewport({scale:1});
   for(let i=1;i<=doc.numPages;i++){const d=document.createElement('div');d.className='pp';d.dataset.n=i;d.style.aspectRatio=`${vp1.width}/${vp1.height}`;d.innerHTML=`<span class="pn">${ar(i)}</span>`;v.appendChild(d)}
   const draw=async el=>{if(el.dataset.done)return;el.dataset.done=1;const pg=await doc.getPage(+el.dataset.n);const sc=el.clientWidth*(window.devicePixelRatio||1)/pg.getViewport({scale:1}).width;let vp=pg.getViewport({scale:Math.min(sc,2)});if(vp.width*vp.height>3e6)vp=pg.getViewport({scale:Math.min(sc,2)*Math.sqrt(3e6/(vp.width*vp.height))});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;keepPlace(v,el,()=>{el.style.aspectRatio=`${vp.width}/${vp.height}`;el.prepend(c)});try{await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(e){}finally{try{pg.cleanup()}catch(e){}}};

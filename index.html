@@ -3991,9 +3991,18 @@ async function qVerseJoin(){const ch=S.quran.ch,rid=S.quran.rid,L=QV;if(!L||QMOD
   QTS=ts;QMODE='ch';QV=null;qLastK='';au.dataset.k=key;au.dataset.url=url;qSeekTo=null;
   au.addEventListener('loadedmetadata',()=>{try{au.currentTime=off}catch(e){}if(playing)au.play().catch(()=>{})},{once:true});au.src=url;au.load();
   qSession(au)}catch(e){if(qJoinK===key)qJoinK=''}}
-function qPrep(ch){ch=ch||S.quran.ch;if(!ch)return Promise.resolve();const key=ch+':'+S.quran.rid;if(qPrepP&&qPrepP.key===key&&(!qPrepP.done||qReady()))return qPrepP;
+function qPrep(ch){ch=ch||S.quran.ch;if(!ch)return Promise.resolve();
+ /* السورة محمّلة بقارئ ثاني؟ نشغّلها بصوته مباشرة من الجهاز بدل ما ننتظر النت */
+ if(!qDlHas(ch)){const alt=qDlRidFor(ch);if(alt!=null&&String(alt)!==String(S.quran.rid)){S.quran.rid=alt;save();setTimeout(()=>{const nm=qNames().r;toast(`تشغيل من جهازك بصوت ${nm||'القارئ اللي حمّلت عليه'}`)},50)}}
+ const key=ch+':'+S.quran.rid;if(qPrepP&&qPrepP.key===key&&(!qPrepP.done||qReady()))return qPrepP;
  const p=(async()=>{
+  /* السورة محمّلة بقارئ ثاني؟ نشغّلها بصوته مباشرة من الجهاز بدل ما ننتظر النت */
   const offl=qDlHas(ch)?await qDlBlob(S.quran.rid,ch):null;const offU=offl?URL.createObjectURL(offl):null;
+  if(offl&&!isIQ(S.quran.rid)){const rid=S.quran.rid,k=ch+':'+rid,au=qAudio();QMODE='ch';QV=null;if(au.dataset.k!==k){au.dataset.k=k;au.dataset.url=offU;au.src=offU;au.load()}S.quran.cur=k;
+   /* توقيت الآيات: من الكاش أو النت، وإذا ماكو نت نوزّعها تقريبياً */
+   try{const j=await Promise.race([qget(`/chapter_recitations/${rid}/${ch}?segments=true`,`q:cr2:${rid}:${ch}`),new Promise((_,r)=>setTimeout(()=>r(new Error('t')),navigator.onLine?8000:1500))]);const af=j.audio_file||{};if(S.quran.ch!==ch||S.quran.rid!==rid)return;
+    QTS=(af.timestamps||[]).map(t=>({k:t.verse_key,f:+t.timestamp_from,t:+t.timestamp_to}));QTS._map={};(af.timestamps||[]).forEach(t=>{const sg=qSegs(t.segments,1,+t.timestamp_from);if(sg)QTS._map[t.verse_key]=sg});QAPPROX=!QTS.length;if(QAPPROX)QTS=null}
+   catch(e){QTS=null;QAPPROX=true;if(au.readyState>=1)qBuildApprox()}return}
   if(isIQ(S.quran.rid)){const R0=QIRAQ.find(x=>x.id===S.quran.rid);if(R0){const au=qAudio(),k=ch+':'+R0.id,url=offU||R0.u+String(ch).padStart(3,'0')+'.mp3';QMODE='ch';QV=null;QAPPROX=true;QTS=null;if(au.dataset.k!==k){au.dataset.k=k;au.dataset.url=url;au.src=url;au.load()}else if(au.readyState>=1)qBuildApprox();S.quran.cur=k;if(offl)setTimeout(()=>qSync(R0.id,ch,'',offl),300);return}S.quran.rid=8;save()}
   QAPPROX=false;const rs=await qRecs();if(rs.length&&!rs.some(r=>r.id===S.quran.rid)){S.quran.rid=rs.some(r=>r.id===8)?8:rs[0].id;save()}
   const rid=S.quran.rid,k=ch+':'+rid,au=qAudio();
@@ -4052,6 +4061,8 @@ async function qFetchParts(url,key,onp){const par=await qFetchPar(url,key,onp);i
 /* يرجّع ملف التلاوة المحفوظ: إما ملف واحد (التنزيلات القديمة) أو أجزاء نجمعها */
 async function qDlBlob(rid,ch){const v=await IDB.get(qDlKey(rid,ch)).catch(()=>null);if(!v)return null;if(v instanceof Blob)return v;if(v.parts){const ps=[];for(let k=0;k<v.parts;k++){const b=await IDB.get(`${qDlKey(rid,ch)}:p${k}`).catch(()=>null);if(!b)return null;ps.push(b)}return new Blob(ps,{type:v.type||'audio/mpeg'})}return null}
 const qDlHas=(ch,rid=S.quran.rid)=>!!(S.quran.dl&&S.quran.dl[rid+':'+ch]);
+/* أي قارئ نزّلت عليه هالسورة (يرجّع رقم القارئ بنفس نوعه) */
+const qDlRidFor=ch=>{const ks=Object.keys(S.quran.dl||{}).filter(k=>k.endsWith(':'+ch)&&S.quran.dl[k]);if(!ks.length)return null;const r=ks[0].slice(0,ks[0].lastIndexOf(':'));return /^\d+$/.test(r)?+r:r};
 /* السورة محمّلة كاملة بأي قارئ */const qDlAny=ch=>!!S.quran.dl&&Object.keys(S.quran.dl).some(k=>k.endsWith(':'+ch)&&S.quran.dl[k]);
 /* إذا ملف السورة مو موجود بالرابط المعتاد (404) ندوّر رابط بديل: قائمة ملفات أرشيف الإنترنت للقارئ، أو واجهة quran.com الثانية */
 const qAltGet=(rid,ch)=>{try{return (JSON.parse(localStorage.getItem('qAlt')||'{}'))[rid+':'+ch]||''}catch(e){return ''}};

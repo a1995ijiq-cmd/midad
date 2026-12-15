@@ -244,6 +244,44 @@ async function aiHandler(request, env) {
   } catch (e) { return J({ error: 'failed', message: String(e && e.message || e) }, 502); }
 }
 
+/* إعراب الآية من واجهة الموسوعة القرآنية (quranpedia.net — مجانية للتطبيقات): «الجدول في إعراب القرآن» ثم «التبيان» احتياطاً */
+const E3B = [[1772, 'الجدول في إعراب القرآن الكريم', 'محمود صافي'], [309, 'التبيان في إعراب القرآن', 'أبو البقاء العكبري'], [318, 'إعراب القرآن', 'أبو جعفر النحاس']];
+const toAD = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+async function e3rabApi(url) {
+  const s = +url.searchParams.get('s'), a = +url.searchParams.get('a');
+  if (!(s >= 1 && s <= 114) || !(a >= 1 && a <= 286)) return err('bad params', 400);
+  const J = (o, c = 604800) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${c}` } });
+  const ck = new Request(`https://midad.cache/e3rab-v1/${s}/${a}`); const cache = caches.default; const hit = await cache.match(ck); if (hit) return hit;
+  const clean = h => decEnt(String(h || '').replace(/<div class="foot-notes">[\s\S]*?<\/div>/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '')).split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x && !/^ج\s*[٠-٩\d]+\s*،\s*ص\s*:/.test(x));
+  for (const [id, name, author] of E3B) {
+    try {
+      const r = await fetch(`https://api.quranpedia.net/v1/ayah/${s}/${a}/book/${id}`, { headers: { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)', accept: 'application/json' }, cf: { cacheTtl: 604800, cacheEverything: true } });
+      if (!r.ok) continue; const j = await r.json(); const L = clean((j.content || []).map(c => c.text).join('\n'));
+      if (!L.length) continue;
+      /* نقطع مقطع هالآية بس: من علامة «آية N» إلى علامة الآية اللي بعدها */
+      const mk = L.findIndex(x => /^\[سورة .+ آية/.test(x) && new RegExp('آية\\s*' + toAD(a) + '(\\D|$)').test(x));
+      let out = L;
+      if (mk >= 0) { let e = L.findIndex((x, i) => i > mk && /^\[سورة .+ آية/.test(x)); out = L.slice(mk + 1, e < 0 ? undefined : e) }
+      else if (L.some(x => /^\[سورة .+ آية/.test(x))) { const prev = L.map((x, i) => [x, i]).filter(([x]) => /^\[سورة .+ آية/.test(x)); if (prev.length) out = L.slice(prev[0][1] + 1) }
+      out = out.filter(x => !/^\[سورة .+ آية/.test(x));
+      if (out.join('').length < 20) continue;
+      return (async () => { const res = J({ ok: true, paras: out.slice(0, 400), book: name, author, src: `https://quranpedia.net/embed?surah=${s}&ayah=${a}&type=e3rab` }); try { await cache.put(ck, res.clone()) } catch (e) {} return res })();
+    } catch (e) {}
+  }
+  return J({ ok: false }, 3600);
+}
+/* التفسير الصوتي: «الخلاصة من تفسير الطبري» من mp3quran.net (واجهة مجانية)، مقاطع حسب مجموعة آيات */
+async function tafAudioApi() {
+  const ck = new Request('https://midad.cache/tafaudio-v1'); const cache = caches.default; const hit = await cache.match(ck); if (hit) return hit;
+  try {
+    const r = await fetch('https://mp3quran.net/api/v3/tafsir?tafsir=1&language=ar', { headers: { 'user-agent': 'MidadReader/1.0' } }); const j = await r.json();
+    const t = j.tafasir || {}; const seg = (t.soar || []).map(x => { const m = String(x.url || '').match(/(\d{3})(?:-(\d+)-(\d+))?\.mp3$/); return { s: +x.sura_id, a1: m && m[2] ? +m[2] : 1, a2: m && m[3] ? +m[3] : 999, n: x.name, u: String(x.url || '').replace(/^http:/, 'https:') } }).filter(x => x.u);
+    const res = new Response(JSON.stringify({ ok: seg.length > 0, name: t.name || 'التفسير الصوتي', seg }), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=604800' } });
+    if (seg.length) try { await cache.put(ck, res.clone()) } catch (e) {}
+    return res;
+  } catch (e) { return err('tafaudio failed', 502) }
+}
+
 /* تفاسير أهل البيت (ع) حسب الآية: الميزان ونور الثقلين من holyquran.net (عرض للقراءة مع ذكر المصدر) */
 const SHT = { almizan: 'almizan', noor: 'noor', majma: 'majma', taqreeb: 'taqreeb', shubbar: 'shubbar', tebyan: 'tebyan' };
 const decEnt = t => t.replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
@@ -556,6 +594,8 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env);
+    if (url.pathname.replace(/\/$/, '') === '/api/e3rab') return e3rabApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/tafaudio') return tafAudioApi();
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {
       const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9_]/gi, '');

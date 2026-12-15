@@ -614,9 +614,6 @@ html[dir=rtl] .npill{right:auto;left:0}
 }
 @media (min-width:1100px){
  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
- .qcard{display:inline-flex;width:calc(50% - 6px);vertical-align:top}
- .qcard+.qcard:nth-of-type(even){margin-inline-start:12px}
- .qcard{margin-top:16px!important;min-height:76px}
 }
 .qfrom{margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:8px}
 
@@ -1612,6 +1609,39 @@ body.nt-open .nav{display:none}
 .nbaddp{display:flex;align-items:center;justify-content:center;gap:8px;max-width:820px;width:100%;margin:0 auto;height:56px;border-radius:14px;border:2px dashed color-mix(in srgb,var(--plum) 30%,var(--line));color:var(--plum);font-weight:700;font-size:14px;background:transparent}
 .nbselbar{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:4px;padding:6px;border-radius:18px;background:#1d1626;color:#fff;box-shadow:0 14px 34px -10px rgb(0 0 0/.5);transform:translate(-50%,140%);transition:transform .25s cubic-bezier(.32,.72,0,1)}.nbselbar.on{transform:translate(-50%,0)}
 .nbselbar button{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:12px;font-size:13px;font-weight:700;color:#fff}.nbselbar button:active{background:rgb(255 255 255/.12)}.nbselbar .mi{width:18px;height:18px}
+
+/* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
+@media (min-width:700px){
+ .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+ .qcards .qcard{margin-top:0!important;min-height:84px}
+ .qcards .qcard:last-child:nth-child(odd){grid-column:1/-1}
+ .qv{max-width:none}
+ .qhero,.qtools,.qgrid{max-width:1080px;margin-inline:auto}
+ .qhero{border-radius:0 0 34px 34px}
+ .qtools,.qgrid{padding-inline:20px}
+ .qgrid{grid-template-columns:repeat(2,1fr);gap:10px}
+ .qtext,.qv .qnext,.qv .qend{max-width:860px;margin-inline:auto}
+}
+@media (min-width:1000px){
+ .qgrid{grid-template-columns:repeat(3,1fr)}
+ .qtools{grid-template-columns:1fr auto auto minmax(320px,auto)}.qtools .qseg{grid-column:auto}
+}
+@media (min-width:1100px){
+ .qcards{grid-template-columns:repeat(6,1fr)}
+ .qcards .qcard{grid-column:span 2}
+ .qcards .qcard:nth-last-child(2):nth-child(4),.qcards .qcard:last-child:nth-child(5){grid-column:span 3}
+}
+@media (min-width:700px){
+ #askl,#askf{padding-inline:max(16px,calc((100% - 820px)/2))}
+}
+@media (min-width:1000px) and (orientation:landscape){
+ .zduo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start;margin:6px 14px 14px}
+ .zduo .zhero{position:sticky;top:12px;margin:0}
+ .zduo .zcard{margin:0}
+}
+@media (min-width:700px) and (orientation:landscape){
+ .page{padding-inline:max(32px,calc((100% - 1040px)/2))}
+}
 </style>
 <link rel="stylesheet" href="fonts/ph.css">
 </head>
@@ -2438,8 +2468,8 @@ function abraj(){if(zSel==null)zSel=S.set.mysign!=null?S.set.mysign:zToday();con
  const wheel=ZS.map((x,i)=>`<button class="zb${i===zSel?' on':''}" data-zi="${i}" style="--a:${i*30}deg;--zc:${x.c}" aria-label="${x.n}"><span>${x.g}</span></button>`).join('');
  setTimeout(()=>{zLoad().then(()=>{if(tab==='abraj')zFill()})},0);
  return `<div class="njtop"><button class="ib" data-act="nhome" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><span>الأبراج</span><span></span></div>
- <section class="zhero"><div class="zstars"></div><div class="zwheel" id="zwheel" style="--rot:${-zSel*30}deg">${wheel}<div class="zcore" style="--zc:${z.c}"><em>${z.e}</em><b>${z.g}</b><strong>${z.n}</strong><small>${z.d}</small></div></div><p class="zhint">اضغط على أي برج</p></section>
- <section class="zcard" id="zcard" style="--zc:${z.c}"></section>
+ <div class="zduo"><section class="zhero"><div class="zstars"></div><div class="zwheel" id="zwheel" style="--rot:${-zSel*30}deg">${wheel}<div class="zcore" style="--zc:${z.c}"><em>${z.e}</em><b>${z.g}</b><strong>${z.n}</strong><small>${z.d}</small></div></div><p class="zhint">اضغط على أي برج</p></section>
+ <section class="zcard" id="zcard" style="--zc:${z.c}"></section></div>
  <section class="njshelf"><h2><span><i class="ph-duotone ph-planet" style="color:#7b4bb8"></i> كتب الأبراج والفلك</span><button data-secall="abraj">عرض الكل<i class="ph-bold ph-caret-left"></i></button></h2><div id="sh-abraj">${'<div class="skel-c"></div>'.repeat(3)}</div></section>`}
 function zFill(){const box=$('#zcard');if(!box)return;const z=ZS[zSel],el=ZEL[z.el],D=ZDATA&&ZDATA.signs[z.k],mine=S.set.mysign===zSel;
  const dt=new Date().toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'long'});
@@ -2583,7 +2613,7 @@ function home(){
  const n=reading.length||1;
  return `<div class="top"><div class="logo"><img class="lgimg" src="icons/icon-192.png?v=2" alt="">مداد</div><span class="mut greet"><i class="ph-duotone ph-${h<12?'sun-horizon':h<18?'sun':'moon-stars'}"></i>${h<12?'صباح الخير':h<18?'نهارك سعيد':'مساء الخير'}</span></div>
  ${installCard()}
- <button class="qcard" data-act="qopen"><span class="qstar"><i class="ph-fill ph-book-open"></i></span><span><b>القرآن الكريم</b><small>١١٤ سورة · تلاوات مرتّلة ومجوّدة وتعليمية · تفاسير</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard njcard" data-act="nahj"><span class="qstar"><i class="ph-fill ph-scroll"></i></span><span><b>نهج البلاغة</b><small>المتن · ٢٠ كتاباً بين شرح ودراسة مع شرح محتوى كل كتاب</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mfcard" data-mfhome="1"><span class="qstar"><i class="ph-fill ph-key"></i></span><span><b>مفاتيح الجنان</b><small>الأدعية · الزيارات · أعمال الشهور والأيام</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mhcard" data-mhhome="1"><span class="qstar"><i class="ph-fill ph-scales"></i></span><span><b>منهاج الصالحين</b><small>رسالة السيد السيستاني · مع البحث بالمسائل</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard ntcard" data-tab="notes"><span class="qstar">${MI('notes')}</span><span><b>دفتري</b><small>${(S.nbs||[]).length?ar(S.nbs.length)+' دفتر · ':''}دفاتر بأقلام احترافية وسبورة</small></span><i class="ph-bold ph-caret-left"></i></button>
+ <div class="qcards"><button class="qcard" data-act="qopen"><span class="qstar"><i class="ph-fill ph-book-open"></i></span><span><b>القرآن الكريم</b><small>١١٤ سورة · تلاوات مرتّلة ومجوّدة وتعليمية · تفاسير</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard njcard" data-act="nahj"><span class="qstar"><i class="ph-fill ph-scroll"></i></span><span><b>نهج البلاغة</b><small>المتن · ٢٠ كتاباً بين شرح ودراسة مع شرح محتوى كل كتاب</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mfcard" data-mfhome="1"><span class="qstar"><i class="ph-fill ph-key"></i></span><span><b>مفاتيح الجنان</b><small>الأدعية · الزيارات · أعمال الشهور والأيام</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard mhcard" data-mhhome="1"><span class="qstar"><i class="ph-fill ph-scales"></i></span><span><b>منهاج الصالحين</b><small>رسالة السيد السيستاني · مع البحث بالمسائل</small></span><i class="ph-bold ph-caret-left"></i></button><button class="qcard ntcard" data-tab="notes"><span class="qstar">${MI('notes')}</span><span><b>دفتري</b><small>${(S.nbs||[]).length?ar(S.nbs.length)+' دفتر · ':''}دفاتر بأقلام احترافية وسبورة</small></span><i class="ph-bold ph-caret-left"></i></button></div>
  <button class="sbar" data-tab="explore" data-focus="1"><i class="ph-duotone ph-magnifying-glass"></i>ابحث في ${ar(enabled().length)} مصادر…</button><button class="askbar" data-act="askopen"><span class="askic"><i class="ph-fill ph-sparkle"></i></span><span class="asktx"><b>اسأل مداد</b><small>اسأل عن آية، دعاء، خطبة… ويجاوبك بالمصادر</small></span><i class="ph-bold ph-caret-left askgo"></i></button>
  <div class="feat" id="feat">${hero}</div>
  ${n>1?`<div class="dots">${[...Array(Math.min(n,3))].map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}

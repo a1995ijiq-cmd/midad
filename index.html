@@ -642,6 +642,7 @@ html[dir=rtl] .npill{right:auto;left:0}
 .qseg{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--rink) 5%,var(--rbg));border:1px solid var(--rline)}
 .qseg button{flex:1;height:34px;border-radius:10px;font-size:14px;color:var(--rmute);transition:background .25s,color .25s}
 .qseg button.on{background:linear-gradient(135deg,#1a6b4c,var(--qg1));color:#fff;box-shadow:0 4px 12px rgb(13 74 53/.3)}
+.qseg button.qsdl{flex:1.9;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:13px;padding:0 6px}.qseg .qsdl i{font-size:13px;color:#c79a2b}.qseg .qsdl.on i{color:#f3d58a}.qseg .qsdl em{font-style:normal;font-size:11px;min-width:18px;height:18px;line-height:18px;border-radius:9px;padding:0 5px;background:color-mix(in srgb,#c79a2b 18%,transparent)}
 .qgrid{display:grid;gap:8px;padding:2px 16px 10px}
 .qsr{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;text-align:start;color:var(--rink);background:color-mix(in srgb,var(--rink) 3%,var(--rbg));border:1px solid var(--rline);transition:transform .15s,border-color .25s,box-shadow .25s;animation:qin .45s var(--d) backwards cubic-bezier(.2,.8,.2,1)}
 @keyframes qin{from{opacity:0;transform:translateY(10px)}}
@@ -1110,7 +1111,7 @@ mark.sfind.cur{background:var(--gold);color:#2a1900;box-shadow:0 0 0 3px rgb(199
 .qa.qflash{animation:qflash 1.8s var(--e-out)}
 @keyframes qflash{0%,40%{background:rgb(199 154 46/.45)}100%{background:transparent}}
 .qvs{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:14px;font-size:var(--fs-sm);font-weight:600;color:#fff;background:linear-gradient(150deg,#1d5f4f,#0f3a31);box-shadow:inset 0 1px 0 rgb(255 255 255/.15);white-space:nowrap}.qvs i{color:#e6c26a}
-.qtools{grid-template-columns:1fr auto}.qtools .qseg{grid-column:1/-1}@media(min-width:900px){.qtools{grid-template-columns:1fr auto 280px}.qtools .qseg{grid-column:auto}}
+.qtools{grid-template-columns:1fr auto}.qtools .qseg{grid-column:1/-1}@media(min-width:900px){.qtools{grid-template-columns:1fr auto minmax(280px,auto)}.qtools .qseg{grid-column:auto}}
 
 /* مؤشر التلاوة: شريط ناعم داخل السطر بدل المربعات المتداخلة، مع لون نص مميز */
 .qa{border-radius:0;padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone;background:linear-gradient(180deg,transparent 18%,var(--qhl,transparent) 18%,var(--qhl,transparent) 86%,transparent 86%);transition:color .4s var(--e-out),--qhl .4s}
@@ -3672,7 +3673,8 @@ let qPlace='all';
 const QSTAR='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2l6.2 8.8L41 9l-1.8 10.8L48 24l-8.8 6.2L41 39l-10.8-1.8L24 46l-6.2-8.8L7 39l1.8-10.8L0 24l8.8-6.2L7 9l10.8 1.8z" fill="currentColor" opacity=".14"/><path d="M24 2l6.2 8.8L41 9l-1.8 10.8L48 24l-8.8 6.2L41 39l-10.8-1.8L24 46l-6.2-8.8L7 39l1.8-10.8L0 24l8.8-6.2L7 9l10.8 1.8z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="13" fill="none" stroke="currentColor" stroke-width=".9" opacity=".6"/></svg>';
 function quranList(f){
  const v=$('#qview');if(!v)return;const typing=f!=null;f=f||'';const nf=norm(f);const q=S.quran;
- const list=QS.filter(c=>(qPlace==='all'||c.revelation_place===qPlace)&&(!nf||norm(c.name_arabic+' '+(c.name_simple||'')+' '+c.id).includes(nf)));
+ const dlN=QS.filter(c=>qDlAny(c.id)).length;if(qPlace==='dl'&&!dlN&&!typing)qPlace='all';
+ const list=QS.filter(c=>(qPlace==='all'||(qPlace==='dl'?qDlAny(c.id):c.revelation_place===qPlace))&&(!nf||norm(c.name_arabic+' '+(c.name_simple||'')+' '+c.id).includes(nf)));
  const L=q.last||(q.ch?{ch:q.ch,ay:q.ay||0}:null),cur=L&&QS[L.ch-1],pct=cur?Math.min(100,Math.round((L.ay||0)/cur.verses_count*100)):0;
  const tot=QS.reduce((a,c)=>a+(+c.verses_count||0),0)||6236;
  const cards=list.map((c,k)=>`<button class="qsr${L&&L.ch===c.id?' cur':''}" data-qch="${c.id}" style="--d:${typing?0:Math.min(k,24)*18}ms"><span class="qstar">${QSTAR}<b>${qd(c.id)}</b></span><span class="qsn"><b>${esc(c.name_arabic)}</b><small dir="auto">${esc(c.name_simple||'')}${c.translated_name&&c.translated_name.name?' · '+esc(c.translated_name.name):''}</small></span><span class="qmeta"><i class="qpl ${c.revelation_place==='makkah'?'mk':'md'}">${c.revelation_place==='makkah'?'مكية':'مدنية'}</i><small dir="rtl"><i class="ph-fill ph-download-simple qdlok" ${qDlHas(c.id)?'':'hidden'}></i><bdi>${qd(c.verses_count)} آية</bdi></small>${(q.pos||{})[c.id]>1?`<i class="qbm" dir="rtl"><bdi>وصلت للآية ${qd(q.pos[c.id])}</bdi></i>`:''}</span></button>`).join('');
@@ -3683,7 +3685,7 @@ function quranList(f){
   ${cur?`<button class="qgo" data-qcont="${L.ch}:${L.ay||0}"><span class="qgoi"><i class="ph-fill ph-book-open-text"></i></span><span class="qgot"><small>تابع التلاوة</small><b>سورة ${esc(cur.name_arabic)}</b><em>${L.ay?`وصلت للآية ${qd(L.ay)} من ${qd(cur.verses_count)}`:'من البداية'}</em><i class="qprog"><i style="width:${pct}%"></i></i></span><i class="ph-bold ph-caret-left"></i></button>`:''}
  </section>
  <div class="qtools"><label class="qsearch"><i class="ph-duotone ph-magnifying-glass"></i><input id="qf" type="search" placeholder="ابحث باسم السورة أو رقمها…" value="${esc(f)}" autocomplete="off"></label><button class="qvs" data-act="rfind"><i class="ph-bold ph-text-aa"></i> ابحث في الآيات</button><button class="qvs qdla" id="qdlall" data-act="qdlall">${qDlAllLabel()}</button>
-  <div class="qseg">${[['all','الكل'],['makkah','مكية'],['madinah','مدنية']].map(([k,l])=>`<button class="${qPlace===k?'on':''}" data-qpl="${k}">${l}</button>`).join('')}</div></div>
+  <div class="qseg">${[['all','الكل'],['makkah','مكية'],['madinah','مدنية'],...(dlN?[['dl',`<i class="ph-fill ph-download-simple"></i> السور المحملة <em>${qd(dlN)}</em>`]]:[])].map(([k,l])=>`<button class="${qPlace===k?'on':''}${k==='dl'?' qsdl':''}" data-qpl="${k}">${l}</button>`).join('')}</div></div>
  <div class="qgrid" id="qgrid">${cards}</div>`;
  const qf=$('#qf');qf.oninput=()=>quranList(qf.value);
 }
@@ -3973,6 +3975,7 @@ async function qFetchParts(url,key,onp){const PART=8388608;let got=0,total=0,typ
 /* يرجّع ملف التلاوة المحفوظ: إما ملف واحد (التنزيلات القديمة) أو أجزاء نجمعها */
 async function qDlBlob(rid,ch){const v=await IDB.get(qDlKey(rid,ch)).catch(()=>null);if(!v)return null;if(v instanceof Blob)return v;if(v.parts){const ps=[];for(let k=0;k<v.parts;k++){const b=await IDB.get(`${qDlKey(rid,ch)}:p${k}`).catch(()=>null);if(!b)return null;ps.push(b)}return new Blob(ps,{type:v.type||'audio/mpeg'})}return null}
 const qDlHas=(ch,rid=S.quran.rid)=>!!(S.quran.dl&&S.quran.dl[rid+':'+ch]);
+/* السورة محمّلة كاملة بأي قارئ */const qDlAny=ch=>!!S.quran.dl&&Object.keys(S.quran.dl).some(k=>k.endsWith(':'+ch)&&S.quran.dl[k]);
 async function qAudioUrl(ch,rid){if(isIQ(rid)){const R0=QIRAQ.find(x=>x.id===rid);return R0?R0.u+String(ch).padStart(3,'0')+'.mp3':''}
  const j=await qget(`/chapter_recitations/${rid}/${ch}?segments=true`,`q:cr2:${rid}:${ch}`);return ((j.audio_file||{}).audio_url||'').replace('http:','https:')}
 /* تكملة تلقائية للتنزيل المنقطع لمن يرجع النت أو ترجع للتطبيق */

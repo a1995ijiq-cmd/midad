@@ -1611,6 +1611,12 @@ body.nt-open .nav{display:none}
 .nbselbar button{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:12px;font-size:13px;font-weight:700;color:#fff}.nbselbar button:active{background:rgb(255 255 255/.12)}.nbselbar .mi{width:18px;height:18px}
 
 .qxrow{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}.qx{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:14px;font:600 14px Tajawal,sans-serif;background:color-mix(in srgb,#0d4a35 9%,var(--card));color:#0d4a35;border:1px solid color-mix(in srgb,#0d4a35 22%,transparent);transition:transform .16s}.qx:active{transform:scale(.97)}.qx i{font-size:19px;color:#b8862b}.qx.on{background:#0d4a35;color:#fff}
+.qtb.e3 .e3ay{font:400 22px/1.9 var(--qfont,'KFGQPC Uthmanic Script HAFS'),Amiri,serif;text-align:center;color:#0d4a35;background:color-mix(in srgb,#0d4a35 6%,transparent);border-radius:14px;padding:10px 12px;margin:0 0 6px}
+.qtb.e3 .e3h{display:flex;align-items:center;gap:6px;margin:16px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line);color:#7a5a12;font-size:17px}.qtb.e3 .e3h i{font-size:20px;color:#b8862b}
+.qtb.e3 .e3i{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:9px 0;border-bottom:1px dashed color-mix(in srgb,var(--line) 80%,transparent)}
+.qtb.e3 .e3i b{min-width:52px;text-align:center;padding:3px 10px;border-radius:10px;background:#0d4a35;color:#fff;font-weight:700;line-height:1.7;white-space:nowrap}
+.qtb.e3 .e3i span{line-height:1.85}
+.qtb.e3 .e3j{display:flex;gap:8px;align-items:flex-start;margin:8px 0;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,#b8862b 10%,transparent);border-inline-start:3px solid #b8862b;line-height:1.8}.qtb.e3 .e3j i{color:#b8862b;margin-top:6px}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -3771,6 +3777,19 @@ async function qtNear(t,su,a,key){const n=(QS[su-1]||{}).verses_count||286;const
  const q=[...cand];await Promise.all([0,1,2,3].map(async()=>{while(q.length)await one(q.shift())}));
  const box=document.querySelector('#qtafx .qtnear');if(!box||S.quran.tid!==t.id)return;found.sort((x,y)=>Math.abs(x-a)-Math.abs(y-a)||x-y);const top=found.slice(0,4).sort((x,y)=>x-y);
  box.innerHTML=top.length?`<small>آيات قريبة بيها روايات:</small><div class="qtnb">${top.map(v=>`<button data-qt="thaq" data-qk="${su}:${v}"><i class="ph-bold ph-scroll"></i> الآية ${ar(v)}</button>`).join('')}</div>`:''}
+/* الإعراب مرتّب كلمة كلمة: كل «(كلمة)» تبدأ سطر بإعرابها، والجمل والصرف بأقسام واضحة */
+const E3REF=/(?:^|\s)(?:بـ|ب|به|بها|على|هو|هي|تقديره|أي|لـ|ل|من|عن|في|إلى|مثل|كـ|بين|مع|عليه|عليها|نحو|وهو|وهي|خبره|خبرها|اسمه|اسمها|بمعنى|كقوله|لفظ|الفعل|الحرف|الاسم|والمصدر|المؤوّل|المؤول)\s*$/;
+function e3Items(p){const out=[];const re=/\(([^()]{1,40})\)/g;let m,last=0,cur=null;const heads=[];
+ while((m=re.exec(p))){const before=p.slice(Math.max(0,m.index-14),m.index);const lead=p.slice(0,m.index).trim();
+  const isHead=!lead||/[.،:؛]\s*$/.test(before)||/(^|\s)و$/.test(before)||(!E3REF.test(before)&&!/[«"]\s*$/.test(before));if(isHead)heads.push([m.index,m[1],re.lastIndex])}
+ if(!heads.length||heads[0][0]>2)return null;
+ heads.forEach(([i,w,e],k)=>{const end=k+1<heads.length?heads[k+1][0]:p.length;let d=p.slice(e,end).trim().replace(/^[،,]\s*/,'').replace(/\s*و$/,'');out.push([w,d])});return out}
+function e3Fmt(P){let h='',sec='';P.forEach((p,n)=>{p=String(p).trim();if(!p)return;
+ const hd=p.match(/^(الإعراب|الصرف|البلاغة|الفوائد|روائع البيان|الإعراب المفصل)\s*:?$/);if(hd){sec=hd[1];h+=`<h5 class="e3h"><i class="ph-duotone ph-${sec==='الإعراب'?'list-numbers':sec==='الصرف'?'puzzle-piece':'sparkle'}"></i>${esc(sec)}</h5>`;return}
+ if(!sec){h+=`<p class="e3ay">${esc(p)}</p>`;return}
+ if(/^جملة|^وجملة|^والجملة/.test(p)){p.split(/(?=(?:^|\s)و?جملة\s*:?)/).map(x=>x.trim()).filter(Boolean).forEach(x=>{h+=`<p class="e3j"><i class="ph-bold ph-brackets-curly"></i>${esc(x)}</p>`});return}
+ const it=e3Items(p);if(!it){h+=`<p>${esc(p)}</p>`;return}
+ h+=it.map(([w,d])=>{const j=d.search(/\s(?:و?جملة\s*:?)/);const dd=(j>0?d.slice(0,j):d).replace(/[،,\s]+$/,''),jj=j>0?d.slice(j).trim():'';return `<div class="e3i"><b>${esc(w)}</b><span>${esc(dd)}</span></div>${jj?jj.split(/\s(?=و?جملة)/).map(x=>`<p class="e3j"><i class="ph-bold ph-brackets-curly"></i>${esc(x.trim())}</p>`).join(''):''}`}).join('')});return h}
 async function loadTafsir(key){const x=$('#qtafx');if(!x)return;const t=QTAFS.find(z=>z.id===S.quran.tid)||QTAFS[0];
  document.querySelectorAll('[data-qt]').forEach(c=>{const on=c.dataset.qt===t.id;c.classList.toggle('on',on);const i=c.querySelector('i');if(i)i.className=(on?'ph-fill ph-':'ph ph-')+(QTAFS.find(z=>z.id===c.dataset.qt)||{}).ic});
  const head=`<div class="qth"><b>${esc(t.full)}</b><small>${esc(t.a)}</small></div>`;
@@ -3779,7 +3798,7 @@ async function loadTafsir(key){const x=$('#qtafx');if(!x)return;const t=QTAFS.fi
  try{let j=await IDB.get(ck).catch(()=>null);if(!j){j=await getJSON(t.api?t.api(s,a):`/api/shtaf?b=${t.b}&s=${s}&a=${a}`,40000);if(j&&j.ok)IDB.set(ck,j).catch(()=>{})}
   if(!$('#qtafx')||S.quran.tid!==t.id)return;
   if(!j||!j.ok){x.innerHTML=head+(t.id==='thaq'?'<p class="qtmsg">ما وردت روايات لهذه الآية في تفسير نور الثقلين.</p><div class="qtnear"></div>':'<p class="qtmsg">لا يوجد تفسير لهذه الآية في هذا الكتاب.</p>');if(t.id==='thaq')qtNear(t,+s,+a,key);return}
-  x.innerHTML=`${head}${j.range?`<div class="qtr"><i class="ph-bold ph-bookmark-simple"></i>${esc(j.range)}</div>`:''}<div class="qtb">${j.paras.map(p=>(/^(قوله تعالى|بيان|بحث روائي|بحث فلسفي|بحث علمي|بحث أخلاقي|بحث قرآني|كلام في|في تفسير|التّفسير|التفسير|الآية|الآيات|الآيتان|بحوث|ملاحظات)/.test(p)||/:$/.test(p))&&p.length<80?`<h5>${esc(p)}</h5>`:`<p>${esc(p)}</p>`).join('')}</div><div class="qtfoot"><a class="qtsrc" href="${esc(j.src)}" target="_blank" rel="noopener"><i class="ph-bold ph-arrow-square-out"></i> المصدر: ${esc(t.site)}${j.vol?` · الجزء ${ar(j.vol)} ص ${ar(j.page)}`:''}</a><button class="qtsave" data-qtsave="${t.id}" data-qk="${key}">${(JSON.parse(localStorage.getItem('qtSaved')||'{}'))[`${t.id}:${s}`]?'<i class="ph-fill ph-check-circle"></i> محفوظ بالجهاز':'<i class="ph-bold ph-download-simple"></i> حفظ تفسير السورة بالجهاز'}</button></div>`;
+  x.innerHTML=`${head}${j.range?`<div class="qtr"><i class="ph-bold ph-bookmark-simple"></i>${esc(j.range)}</div>`:''}<div class="qtb${t.id==='e3rab'?' e3':''}">${t.id==='e3rab'?e3Fmt(j.paras):j.paras.map(p=>(/^(قوله تعالى|بيان|بحث روائي|بحث فلسفي|بحث علمي|بحث أخلاقي|بحث قرآني|كلام في|في تفسير|التّفسير|التفسير|الآية|الآيات|الآيتان|بحوث|ملاحظات)/.test(p)||/:$/.test(p))&&p.length<80?`<h5>${esc(p)}</h5>`:`<p>${esc(p)}</p>`).join('')}</div><div class="qtfoot"><a class="qtsrc" href="${esc(j.src)}" target="_blank" rel="noopener"><i class="ph-bold ph-arrow-square-out"></i> المصدر: ${esc(t.site)}${j.vol?` · الجزء ${ar(j.vol)} ص ${ar(j.page)}`:''}</a><button class="qtsave" data-qtsave="${t.id}" data-qk="${key}">${(JSON.parse(localStorage.getItem('qtSaved')||'{}'))[`${t.id}:${s}`]?'<i class="ph-fill ph-check-circle"></i> محفوظ بالجهاز':'<i class="ph-bold ph-download-simple"></i> حفظ تفسير السورة بالجهاز'}</button></div>`;
  }catch(e){x.innerHTML=head+'<p class="qtmsg">تعذّر تحميل التفسير — تأكد من الاتصال وحاول مرة ثانية.</p>'}}
 const QHIDE=/alafasy|afasy|sudais|sudays|shuraim|shuraym|shatri|shatiri|rifai|rifa'i|ajam[iy]|ghamdi|muaiqly|mu'aiqly|maaiqly|ayyub|ayoub|basfar|budair|hudhaif|huthaif|juhan[iy]|matrood|qahtani|dosar[iy]|dossar[iy]|thubait|jaber|muhaisn|muhaisin|kalbani|qasim|abbad|khayyat|العفاسي|السديس|الشريم|الشاطري|الرفاعي|العجمي|الغامدي|المعيقلي|أيوب|بصفر|البدير|الحذيفي|الجهني|المطرود|القحطاني|الدوسري|الثبيتي|المحيسني|الكلباني|عباد/i;
 /* قرّاء عراقيون: ملفات سور كاملة (mp3quran.net وأرشيف الإنترنت) — متابعة الآية تقريبية حسب طول الآيات */

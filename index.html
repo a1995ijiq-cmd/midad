@@ -1778,16 +1778,14 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 #qview.scn .qa.on,#qview.scn .qa.qflash{--qab:color-mix(in srgb,var(--qg) 16%,transparent)}
 #qview.scn .qa.qon .qnum,#qview.scn .qa.on .qnum{color:var(--qg);text-shadow:none}
 #qview.scn .qw{background-image:none!important;border-radius:8px;transition:color .24s cubic-bezier(.23,1,.32,1),background-color .24s cubic-bezier(.23,1,.32,1),box-shadow .24s cubic-bezier(.23,1,.32,1),text-shadow .24s ease}
-/* تأشير الكلمة بالأنماط: شريط بارتفاع الحرف فقط (مو بارتفاع السطر) */
-#qview.scn .qa.qon .qw.qwon{box-shadow:none!important;background-color:transparent!important;border-radius:0}
-/* ليل ذهبي: توهّج ذهبي ويّا شريط خفيف */
-#qview.sc-night .qa.qon .qw.qwon{color:#ffd76a!important;background-image:linear-gradient(180deg,transparent 24%,rgb(255 215 106/.13) 24%,rgb(255 215 106/.13) 84%,transparent 84%)!important;text-shadow:0 0 6px rgb(255 215 106/.7),0 0 16px rgb(255 200 80/.4)}
-/* زمرّد: شريط ذهبي ممتلئ */
-#qview.sc-emerald .qa.qon .qw.qwon{color:#062a20!important;background-image:linear-gradient(180deg,transparent 20%,#e2c062 20%,#e2c062 86%,transparent 86%)!important;text-shadow:none}
-/* عاج: قلم تظليل ذهبي */
-#qview.sc-ivory .qa.qon .qw.qwon{color:#4a2a00!important;background-image:linear-gradient(180deg,transparent 50%,rgb(226 178 74/.55) 50%,rgb(226 178 74/.55) 84%,transparent 84%)!important;text-shadow:none}
-/* فجر: شريط فاتح وخط نحاسي تحت الكلمة */
-#qview.sc-dawn .qa.qon .qw.qwon{color:#8a3600!important;background-image:linear-gradient(180deg,transparent 24%,rgb(255 255 255/.6) 24%,rgb(255 255 255/.6) 81%,#c87a3a 81%,#c87a3a 85%,transparent 85%)!important;text-shadow:none}
+/* تأشير الكلمة بالأنماط: وهج بدون مربعات، ينبض بهدوء */
+#qview.scn .qa.qon .qw.qwon{box-shadow:none!important;background:none!important;border-radius:0;text-shadow:0 0 6px var(--g1),0 0 14px var(--g1),0 0 26px var(--g2);animation:qwglow 1.8s ease-in-out infinite}
+@keyframes qwglow{50%{text-shadow:0 0 8px var(--g1),0 0 18px var(--g1),0 0 34px var(--g2)}}
+#qview.sc-night .qa.qon .qw.qwon{color:#ffe7a3!important;--g1:rgb(255 210 100/.75);--g2:rgb(255 190 70/.45)}
+#qview.sc-emerald .qa.qon .qw.qwon{color:#fff3c2!important;--g1:rgb(240 205 110/.75);--g2:rgb(120 230 180/.3)}
+#qview.sc-ivory .qa.qon .qw.qwon{color:#9a5600!important;--g1:rgb(236 170 60/.55);--g2:rgb(236 170 60/.3)}
+#qview.sc-dawn .qa.qon .qw.qwon{color:#b2430c!important;--g1:rgb(245 140 70/.5);--g2:rgb(245 140 70/.28)}
+@media (prefers-reduced-motion:reduce){#qview.scn .qa.qon .qw.qwon{animation:none}}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

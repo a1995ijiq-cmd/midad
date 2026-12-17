@@ -204,7 +204,7 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 #qmini .qmay{min-width:0;overflow:hidden;white-space:nowrap;height:28px;display:flex;align-items:center;-webkit-mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
 #qmini .qmay:empty{display:none}
 #qmini .qmtx{display:inline-block;padding-inline:14px;font:400 17px/1.6 var(--qfont,'KFGQPC Uthmanic Script HAFS'),Amiri,serif;color:#f6e7bf;animation:qmay-in .4s ease both}
-#qmini .qmtx em{font-style:normal;color:#e9c46a;font-size:15px}
+#qmini .qmtx em{font-style:normal;color:#e9c46a;font-size:15px}#qmini .qmay{scrollbar-width:none}#qmini .qmay::-webkit-scrollbar{display:none}#qmini .qmw{padding-inline:45%}#qmini .qmw .qw{color:rgb(246 231 191/.55);transition:color .25s ease,text-shadow .25s ease}#qmini .qmw .qw.dn{color:rgb(246 231 191/.8)}#qmini .qmw .qw.on{color:#ffe08a;text-shadow:0 0 10px rgb(233 196 106/.55)}
 #qmini .qmtx.mv{animation:qmay-in .4s ease both,qmarq var(--qd,10s) linear 1.2s infinite alternate}
 #qmini.pz .qmtx.mv{animation-play-state:running,paused}
 @keyframes qmarq{0%,8%{transform:translateX(0)}92%,100%{transform:translateX(var(--qx))}}
@@ -3976,7 +3976,15 @@ function qMiniPaint(m){const md=m.dataset.md,au=md==='d'?MFDA:$('#qaudio');if(!m
  const k=qMiniAyah();const n=qNames();m.querySelector('.qmsub').textContent=n.s+(n.r?' · '+n.r:'');
  if(!k&&!qMiniK){if(box.dataset.s!==n.s){box.dataset.s=n.s;box.innerHTML=`<span class="qmtx qmname">${esc(n.s)}</span>`;qMiniMarq(box)}}
  if(k&&!QAT[k]&&!qMiniPaint.ld){const ch=+k.split(':')[0];qMiniPaint.ld=1;qget(`/quran/verses/uthmani?chapter_number=${ch}`,'q:v:'+ch).then(j=>{(j.verses||[]).forEach(v=>QAT[v.verse_key]=v.text_uthmani);qMiniK=''}).catch(()=>{}).finally(()=>{setTimeout(()=>qMiniPaint.ld=0,3000)})}
- if(k&&k!==qMiniK){qMiniK=k;box.dataset.s='';const t=QAT[k];const a=+k.split(':')[1];box.innerHTML=t?`<span class="qmtx">${esc(t)} <em>﴿${qd(a)}﴾</em></span>`:`<span class="qmtx">الآية ${qd(a)}</span>`;qMiniMarq(box)}}
+ if(k&&k!==qMiniK){qMiniK=k;box.dataset.s='';const t=QAT[k];const a=+k.split(':')[1];box.innerHTML=t?`<span class="qmtx qmw">${qWordSpans(t)} <em>﴿${qd(a)}﴾</em></span>`:`<span class="qmtx">الآية ${qd(a)}</span>`;box.scrollLeft=0;m._w=-1}
+ if(k)qMiniWord(m,box,k,au)}
+/* الكلمة تتلوّن وتتحرك ويّا صوت القارئ: من توقيت الكلمات، وإذا ما متوفر نقسّم وقت الآية على كلماتها */
+function qMiniWord(m,box,k,au){const ws=box.querySelectorAll('.qw');if(!ws.length)return;const ms=au.currentTime*1000;let w=0;
+ let segs=QMODE==='v'&&QV&&QV[QVi]?QV[QVi].w:(QTS&&QTS._map?QTS._map[k]:null);
+ if(segs&&segs.length){for(let i=0;i<segs.length;i++){if(segs[i].s<=ms)w=segs[i].w;else break}}
+ else{const T=QTS&&QTS.find(x=>x.k===k);if(T&&T.t>T.f&&T.t<9e8){w=1+Math.floor(Math.max(0,Math.min(.999,(ms-T.f)/(T.t-T.f)))*ws.length)}else if(QMODE==='v'&&au.duration>0){w=1+Math.floor(Math.min(.999,au.currentTime/au.duration)*ws.length)}}
+ if(!w||w===m._w)return;m._w=w;ws.forEach(x=>x.classList.toggle('on',+x.dataset.w===w));ws.forEach(x=>x.classList.toggle('dn',+x.dataset.w<w));
+ const el=box.querySelector(`.qw[data-w="${w}"]`);if(!el)return;const br=box.getBoundingClientRect(),er=el.getBoundingClientRect();const d=(er.left+er.width/2)-(br.left+br.width/2);if(Math.abs(d)>4)box.scrollBy({left:d,behavior:'smooth'})}
 function qMiniMarq(box){const sp=box.firstChild;if(!sp)return;requestAnimationFrame(()=>{const over=sp.scrollWidth-box.clientWidth;sp.style.setProperty('--qx',Math.max(0,over)+'px');sp.style.setProperty('--qd',Math.max(6,over/28)+'s');sp.classList.toggle('mv',over>4)})}
 /* الدعاء يكمل يشتغل حتى لو طلعت من المفاتيح وفتحت كتاب: نحفظ عنصر الصوت بمكان ثابت بالصفحة */
 let MFDA=null,MFDT=null;
@@ -3993,7 +4001,7 @@ function qMini(){const au=$('#qaudio');let m=$('#qmini');
   m.querySelector('.qmo').onclick=go;m.querySelector('.qmmid').onclick=go;
   m.querySelector('.qmp').onclick=()=>{const x=A();if(!x)return;if(x.paused){if(md==='q')qWantPlay=true;x.play().catch(()=>{})}else{if(md==='q')qWantPlay=false;x.pause()}};
   m.querySelector('.qmx').onclick=()=>{const x=A();if(md==='q')qWantPlay=false;if(x)x.pause();if(md==='d'){MFDA=null}m.remove();clearInterval(qMiniT);qMiniK=''}}
- clearInterval(qMiniT);qMiniT=setInterval(()=>{if(!document.body.contains(m)){clearInterval(qMiniT);return}qMiniPaint(m)},500);qMiniPaint(m)}
+ clearInterval(qMiniT);qMiniT=setInterval(()=>{if(!document.body.contains(m)){clearInterval(qMiniT);return}qMiniPaint(m)},md==='q'?200:500);qMiniPaint(m)}
 /* تشغيل متواصل بالخلفية: نجهّز رابط السورة الجاية مسبقاً ونبدّله بنفس لحظة انتهاء السورة (آيفون يوقف الصفحة إذا انتظرنا تحميل)، ونعالج التقطّع والإيقاف غير المقصود */
 let QNEXT=null,qStallT=0;
 async function qNextPrep(){const ch=S.quran.ch+1,rid=S.quran.rid;if(ch>114||QMODE!=='ch')return;const k=ch+':'+rid;if(QNEXT&&QNEXT.k===k)return;

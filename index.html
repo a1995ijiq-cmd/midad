@@ -201,10 +201,10 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 .qmic .qmeq{position:absolute;inset:auto 3px 3px auto;display:flex;gap:1.5px;align-items:flex-end;height:9px}.qmic .qmeq b{width:2px;height:100%;border-radius:1px;background:#e9c46a;animation:qmeq .9s ease-in-out infinite alternate}.qmic .qmeq b:nth-child(2){animation-delay:-.3s}.qmic .qmeq b:nth-child(3){animation-delay:-.6s}
 #qmini.pz .qmeq b{animation-play-state:paused;height:30%}
 @keyframes qmeq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}.qmeq b{transform-origin:bottom}
-#qmini .qmay{min-width:0;overflow:hidden;white-space:nowrap;height:28px;display:flex;align-items:center;}
+#qmini .qmay{min-width:0;overflow:hidden;white-space:nowrap;height:44px;margin-block:-4px -2px;display:flex;align-items:center;}
 #qmini .qmay:empty{display:none}
-#qmini .qmtx{display:inline-block;padding-inline:10px;font:400 17px/1.6 var(--qfont,'KFGQPC Uthmanic Script HAFS'),Amiri,serif;color:#f6e7bf;animation:qmay-in .4s ease both}
-#qmini .qmtx em{font-style:normal;color:#e9c46a;font-size:15px}#qmini .qmay{scrollbar-width:none}#qmini .qmay::-webkit-scrollbar{display:none}#qmini .qmw{padding-inline:0;flex:none;max-width:none;will-change:transform;animation:qmw-in .45s ease both!important}@keyframes qmw-in{from{opacity:0;filter:blur(3px)}}#qmini .qmw .qw{color:rgb(246 231 191/.78);transition:color .5s ease,filter .5s ease}#qmini .qmw .qw.dn{color:#f6e7bf}#qmini .qmw .qw.on{color:transparent;background:linear-gradient(to left,#ffd76a calc(var(--f,0%) - 8%),rgb(246 231 191/.85) calc(var(--f,0%) + 8%));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 6px rgb(233 196 106/.45))}#qmini .qmay{justify-content:flex-start}
+#qmini .qmtx{display:inline-block;padding-inline:10px;padding-block:6px;font:400 17px/2 var(--qfont,'KFGQPC Uthmanic Script HAFS'),Amiri,serif;color:#f6e7bf;animation:qmay-in .4s ease both}
+#qmini .qmtx em{font-style:normal;color:#e9c46a;font-size:15px}#qmini .qmay{scrollbar-width:none}#qmini .qmay::-webkit-scrollbar{display:none}#qmini .qmw{padding-inline:0;flex:none;max-width:none;will-change:transform;animation:qmw-in .45s ease both!important}@keyframes qmw-in{from{opacity:0;filter:blur(3px)}}#qmini .qmw .qw{color:rgb(246 231 191/.78);transition:color .5s ease,filter .5s ease}#qmini .qmw .qw.dn{color:#f6e7bf}#qmini .qmw .qw.on{color:#ffd76a;text-shadow:0 0 12px rgb(233 196 106/.55)}#qmini .qmay{justify-content:flex-start}
 #qmini .qmtx.mv{animation:qmay-in .4s ease both,qmarq var(--qd,10s) linear 1.2s infinite alternate}
 #qmini.pz .qmtx.mv{animation-play-state:running,paused}
 @keyframes qmarq{0%,8%{transform:translateX(0)}92%,100%{transform:translateX(var(--qx))}}

@@ -1675,10 +1675,6 @@ body.nt-open .nav{display:none}
 .qv.scn .qp{color:var(--qtx);text-shadow:none}
 .qv.td .qp{text-shadow:0 1px 2px rgb(0 0 0/.35)}
 .qv.scn .qnum{color:var(--qg)}
-.qv.scn .qa.on,.qv.scn .qa.qon,.qv.scn .qa.qflash{background-image:none!important;background-color:var(--qhl)!important;border-radius:10px;color:var(--qon)!important}
-.qv.td .qa.on,.qv.td .qa.qon,.qv.td .qa.qflash{text-shadow:0 0 14px rgb(255 212 107/.35)}
-.qv.scn .qa.qon .qw.qwon{--qwb:rgb(214 168 60/.22)}
-.qv.td .qa.qon .qw.qwon{color:#fff3c4}
 .qv.scn .qnb{background:var(--qgl);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-color:var(--qln);color:var(--qtx)}
 .qv.scn .qend span{color:var(--qg2)}.qv.scn .lstate{color:var(--qtx)}
 .qv.scn .qfsbar{background:var(--qgl);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--qtx);border:1px solid var(--qln)}
@@ -1752,6 +1748,16 @@ body.nt-open .nav{display:none}
 .reader:has(#qview.scn) .rtop .ib,.reader:has(#qview.qlx) .rtop .ib,.reader:has(#qview.scn) #rtitle,.reader:has(#qview.qlx) #rtitle{color:var(--qg2)}
 .reader:has(#qview.scn) .frame,.reader:has(#qview.qlx) .frame{background:var(--qtop)}
 @media (prefers-reduced-motion:reduce){.qci{transform:none!important}.qlh::before{animation:none}.qsd{transition:opacity .2s}}
+/* ===== تأشير الآية والكلمة: موحّد وفخم لكل الأنماط ===== */
+.qv{--qab:light-dark(rgb(201 154 43/.11),rgb(233 196 106/.10));--qaon:light-dark(rgb(201 154 43/.17),rgb(233 196 106/.16));--qwc:light-dark(#7a4300,#ffe3a0);--qwbg:light-dark(rgb(214 160 50/.24),rgb(233 196 106/.2));--qwln:light-dark(#c08a26,#e9c46a);--qwgl:light-dark(transparent,rgb(255 214 120/.35))}
+.qv.td{--qab:rgb(233 196 106/.09);--qaon:rgb(233 196 106/.15);--qwc:#fff4d2;--qwbg:rgb(233 196 106/.22);--qwln:#e9c46a;--qwgl:rgb(255 214 120/.45)}
+.qv.sc-ivory{--qab:rgb(168 118 34/.08);--qaon:rgb(168 118 34/.14);--qwc:#5e3600;--qwbg:rgb(190 140 50/.22);--qwln:#b0812a;--qwgl:transparent}
+.qv.sc-dawn{--qab:rgb(190 110 40/.08);--qaon:rgb(190 110 40/.14);--qwc:#6a2c00;--qwbg:rgb(205 125 55/.22);--qwln:#c0782f;--qwgl:transparent}
+#qview .qa.qon,#qview .qa.on,#qview .qa.qflash{color:inherit!important;text-shadow:inherit;background-color:transparent!important;border-radius:0;background-image:linear-gradient(180deg,transparent 12%,var(--qab) 26%,var(--qab) 80%,transparent 94%)!important;transition:background-image .3s ease}
+#qview .qa.on,#qview .qa.qflash{background-image:linear-gradient(180deg,transparent 12%,var(--qaon) 26%,var(--qaon) 80%,transparent 94%)!important}
+#qview .qa.qon .qnum,#qview .qa.on .qnum{color:var(--qwln);text-shadow:none}
+#qview .qw{background-image:none!important;border-radius:7px;transition:color .22s cubic-bezier(.23,1,.32,1),background-color .22s cubic-bezier(.23,1,.32,1),box-shadow .22s cubic-bezier(.23,1,.32,1),text-shadow .22s ease}
+#qview .qa.qon .qw.qwon{color:var(--qwc)!important;background-color:var(--qwbg);box-shadow:0 0 0 2px var(--qwbg),inset 0 -2px 0 var(--qwln);text-shadow:0 0 12px var(--qwgl)}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

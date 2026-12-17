@@ -204,7 +204,7 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 #qmini .qmay{min-width:0;overflow:hidden;white-space:nowrap;height:28px;display:flex;align-items:center;-webkit-mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
 #qmini .qmay:empty{display:none}
 #qmini .qmtx{display:inline-block;padding-inline:14px;font:400 17px/1.6 var(--qfont,'KFGQPC Uthmanic Script HAFS'),Amiri,serif;color:#f6e7bf;animation:qmay-in .4s ease both}
-#qmini .qmtx em{font-style:normal;color:#e9c46a;font-size:15px}#qmini .qmay{scrollbar-width:none}#qmini .qmay::-webkit-scrollbar{display:none}#qmini .qmw{padding-inline:45%}#qmini .qmw .qw{color:rgb(246 231 191/.55);transition:color .25s ease,text-shadow .25s ease}#qmini .qmw .qw.dn{color:rgb(246 231 191/.8)}#qmini .qmw .qw.on{color:#ffe08a;text-shadow:0 0 10px rgb(233 196 106/.55)}
+#qmini .qmtx em{font-style:normal;color:#e9c46a;font-size:15px}#qmini .qmay{scrollbar-width:none}#qmini .qmay::-webkit-scrollbar{display:none}#qmini .qmw{padding-inline:0;will-change:transform;animation:none!important}#qmini .qmw .qw{color:rgb(246 231 191/.5);transition:color .35s ease}#qmini .qmw .qw.dn{color:rgb(246 231 191/.85)}#qmini .qmw .qw.on{color:transparent;background:linear-gradient(to left,#ffe08a calc(var(--f,0%) - 8%),rgb(246 231 191/.6) calc(var(--f,0%) + 8%));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 6px rgb(233 196 106/.45))}#qmini .qmay{justify-content:flex-start}
 #qmini .qmtx.mv{animation:qmay-in .4s ease both,qmarq var(--qd,10s) linear 1.2s infinite alternate}
 #qmini.pz .qmtx.mv{animation-play-state:running,paused}
 @keyframes qmarq{0%,8%{transform:translateX(0)}92%,100%{transform:translateX(var(--qx))}}
@@ -3976,15 +3976,21 @@ function qMiniPaint(m){const md=m.dataset.md,au=md==='d'?MFDA:$('#qaudio');if(!m
  const k=qMiniAyah();const n=qNames();m.querySelector('.qmsub').textContent=n.s+(n.r?' · '+n.r:'');
  if(!k&&!qMiniK){if(box.dataset.s!==n.s){box.dataset.s=n.s;box.innerHTML=`<span class="qmtx qmname">${esc(n.s)}</span>`;qMiniMarq(box)}}
  if(k&&!QAT[k]&&!qMiniPaint.ld){const ch=+k.split(':')[0];qMiniPaint.ld=1;qget(`/quran/verses/uthmani?chapter_number=${ch}`,'q:v:'+ch).then(j=>{(j.verses||[]).forEach(v=>QAT[v.verse_key]=v.text_uthmani);qMiniK=''}).catch(()=>{}).finally(()=>{setTimeout(()=>qMiniPaint.ld=0,3000)})}
- if(k&&k!==qMiniK){qMiniK=k;box.dataset.s='';const t=QAT[k];const a=+k.split(':')[1];box.innerHTML=t?`<span class="qmtx qmw">${qWordSpans(t)} <em>﴿${qd(a)}﴾</em></span>`:`<span class="qmtx">الآية ${qd(a)}</span>`;box.scrollLeft=0;m._w=-1}
+ if(k&&k!==qMiniK){qMiniK=k;box.dataset.s='';const t=QAT[k];const a=+k.split(':')[1];box.innerHTML=t?`<span class="qmtx qmw">${qWordSpans(t)} <em>﴿${qd(a)}﴾</em></span>`:`<span class="qmtx">الآية ${qd(a)}</span>`}
  if(k)qMiniWord(m,box,k,au)}
-/* الكلمة تتلوّن وتتحرك ويّا صوت القارئ: من توقيت الكلمات، وإذا ما متوفر نقسّم وقت الآية على كلماتها */
-function qMiniWord(m,box,k,au){const ws=box.querySelectorAll('.qw');if(!ws.length)return;const ms=au.currentTime*1000;let w=0;
- let segs=QMODE==='v'&&QV&&QV[QVi]?QV[QVi].w:(QTS&&QTS._map?QTS._map[k]:null);
- if(segs&&segs.length){for(let i=0;i<segs.length;i++){if(segs[i].s<=ms)w=segs[i].w;else break}}
- else{const T=QTS&&QTS.find(x=>x.k===k);if(T&&T.t>T.f&&T.t<9e8){w=1+Math.floor(Math.max(0,Math.min(.999,(ms-T.f)/(T.t-T.f)))*ws.length)}else if(QMODE==='v'&&au.duration>0){w=1+Math.floor(Math.min(.999,au.currentTime/au.duration)*ws.length)}}
- if(!w||w===m._w)return;m._w=w;ws.forEach(x=>x.classList.toggle('on',+x.dataset.w===w));ws.forEach(x=>x.classList.toggle('dn',+x.dataset.w<w));
- const el=box.querySelector(`.qw[data-w="${w}"]`);if(!el)return;const br=box.getBoundingClientRect(),er=el.getBoundingClientRect();const d=(er.left+er.width/2)-(br.left+br.width/2);if(Math.abs(d)>4)box.scrollBy({left:d,behavior:'smooth'})}
+/* الكلمة تتلوّن وتتحرك ويّا صوت القارئ بسلاسة: حلقة رسم مستمرة، السطر ينزلق ناعم، والكلمة الحالية تتعبّى ذهبي حسب وقتها */
+function qMiniWT(k,ms,n){let segs=QMODE==='v'&&QV&&QV[QVi]?QV[QVi].w:(QTS&&QTS._map?QTS._map[k]:null);
+ if(segs&&segs.length){let i=-1;for(let j=0;j<segs.length;j++){if(segs[j].s<=ms)i=j;else break}if(i<0)return {w:segs[0].w,f:0};const g=segs[i],nx=segs[i+1];const e=g.e>g.s?g.e:(nx?nx.s:g.s+400);return {w:g.w,f:Math.max(0,Math.min(1,(ms-g.s)/Math.max(80,e-g.s))),nw:nx?nx.w:0,nf:nx?Math.max(0,Math.min(1,(ms-e)/Math.max(80,nx.s-e))):0}}
+ const au=$('#qaudio');let p=-1;const T=QTS&&QTS.find(x=>x.k===k);if(T&&T.t>T.f&&T.t<9e8)p=(ms-T.f)/(T.t-T.f);else if(QMODE==='v'&&au&&au.duration>0)p=au.currentTime/au.duration;if(p<0)return null;p=Math.max(0,Math.min(.9999,p))*n;return {w:1+Math.floor(p),f:p%1}}
+function qMiniWord(m,box,k,au){if(m._raf)return;const loop=()=>{m._raf=0;if(!document.body.contains(m)||m.dataset.md!=='q')return;const k=qMiniK,sp=box.querySelector('.qmw');if(sp&&k){const ws=sp.querySelectorAll('.qw');
+  if(sp._k!==k||!sp._c){sp.style.transform='translateX(0)';const br=box.getBoundingClientRect(),spr=sp.getBoundingClientRect();sp._b=spr.left-br.left;sp._W=br.width;sp._c=[...ws].map(x=>{const r=x.getBoundingClientRect();return r.left-spr.left+r.width/2});sp._k=k;sp._x=null;sp._w=0}
+  const r=qMiniWT(k,au.currentTime*1000,ws.length);if(r&&r.w){const i=Math.min(ws.length,r.w)-1;
+   if(sp._w!==r.w){ws.forEach((x,j)=>{x.classList.toggle('on',j===i);x.classList.toggle('dn',j<i)});sp._w=r.w}
+   ws[i].style.setProperty('--f',(r.f*100).toFixed(1)+'%');
+   /* المكان: بين مركز الكلمة الحالية والجاية حسب التقدّم، حتى الحركة تكون متصلة مو قفزات */
+   const c0=sp._c[i],c1=sp._c[Math.min(ws.length-1,i+1)];const c=c0+(c1-c0)*Math.min(1,r.f*.85);const tx=sp._W/2-(sp._b+c);
+   sp._x=sp._x==null?tx:sp._x+(tx-sp._x)*.14;sp.style.transform=`translateX(${sp._x.toFixed(2)}px)`}}
+  if(!au.paused||(sp&&sp._x!=null&&Math.abs(sp._x-(sp._W/2-(sp._b+(sp._c[Math.max(0,(sp._w||1)-1)]||0))))>1))m._raf=requestAnimationFrame(loop);else m._raf=setTimeout(()=>{m._raf=0;qMiniWord(m,box,qMiniK,au)},300)};m._raf=requestAnimationFrame(loop)}
 function qMiniMarq(box){const sp=box.firstChild;if(!sp)return;requestAnimationFrame(()=>{const over=sp.scrollWidth-box.clientWidth;sp.style.setProperty('--qx',Math.max(0,over)+'px');sp.style.setProperty('--qd',Math.max(6,over/28)+'s');sp.classList.toggle('mv',over>4)})}
 /* الدعاء يكمل يشتغل حتى لو طلعت من المفاتيح وفتحت كتاب: نحفظ عنصر الصوت بمكان ثابت بالصفحة */
 let MFDA=null,MFDT=null;

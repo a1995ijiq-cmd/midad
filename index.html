@@ -1652,6 +1652,87 @@ body.nt-open .nav{display:none}
 .reader.imm:has(#qview) .immx{display:none!important}
 .reader.imm .qbar{gap:6px}.reader.imm .qbar>b{display:none}.reader.imm .qbar>span:last-child{margin-inline-start:auto}
 @media(max-width:430px){.reader.imm .qbar button{width:38px;height:38px;font-size:19px}.reader.imm .qbar>span:last-child{gap:3px!important}}
+/* ===== القرآن: مشاهد واقعية + صفحة سور تفاعلية فخمة ===== */
+.qbg{position:absolute;inset:0;z-index:0;opacity:0;pointer-events:none;background:#04060e 50% 50%/cover no-repeat;transition:opacity .6s ease}
+.qbg.on{opacity:1}.qbg.s-sea{background-image:url(img/q/sea.webp)}.qbg.s-room{background-image:url(img/q/room.webp);background-position:40% 50%}.qbg.s-mosque{background-image:url(img/q/mosque.webp)}
+.qbg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgb(3 5 14/.62),rgb(3 5 14/.42) 42%,rgb(3 5 14/.6))}
+.qbg.s-room::after{background:linear-gradient(rgb(0 0 0/.62),rgb(0 0 0/.45) 45%,rgb(0 0 0/.66))}.qbg.s-mosque::after{background:linear-gradient(rgb(10 6 30/.74),rgb(14 8 32/.55) 45%,rgb(6 3 12/.7))}
+#frame>.qv{z-index:1}
+.qv.scn{background:transparent;color:#f6ead0;--rink:#f6ead0;--rmute:rgb(246 234 208/.6);--rline:rgb(233 196 106/.18);--gold:#e9c46a}
+.qv.scn .qbar{background:rgb(8 12 26/.5);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid rgb(233 196 106/.18);box-shadow:none;border-radius:0 0 22px 22px}
+.qv.scn .qframe{background:rgb(8 12 26/.42);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgb(233 196 106/.45);box-shadow:0 10px 30px rgb(0 0 0/.35)}
+.qv.scn .qfc{background:#e9c46a;border-color:transparent;box-shadow:0 0 10px rgb(233 196 106/.6)}
+.qv.scn .qbism{color:#f3d58a;text-shadow:0 0 18px rgb(243 213 138/.35),0 2px 10px rgb(0 0 0/.6)}
+.qv.scn .qp{color:#f6ead0;text-shadow:0 2px 10px rgb(0 0 0/.65)}
+.qv.scn .qnum{color:#e9c46a}
+.qv.scn .qa.on,.qv.scn .qa.qon,.qv.scn .qa.qflash{background-image:none!important;color:#ffd76a!important;text-shadow:0 0 16px rgb(255 215 106/.45),0 2px 10px rgb(0 0 0/.65)}
+.qv.scn .qa.qon .qw.qwon{--qwb:rgb(255 215 106/.18);color:#fff3c4;text-shadow:0 0 12px rgb(255 215 106/.8)}
+.qv.scn .qnb{background:rgb(8 12 26/.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-color:rgb(233 196 106/.22);color:#f6ead0}
+.qv.scn .qend span{color:#f3d58a}.qv.scn .lstate{color:#f6ead0}
+.qv.scn .qfsbar{background:rgb(8 12 26/.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#f6ead0;border:1px solid rgb(233 196 106/.18)}
+.qfsbar{flex-wrap:wrap}
+.qscp{flex-basis:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.qsct{display:grid;gap:4px;padding:4px;border-radius:12px;border:2px solid transparent;font:600 11px Tajawal,sans-serif;color:inherit;transition:transform .16s}.qsct:active{transform:scale(.96)}
+.qsct i{display:block;height:54px;border-radius:9px;background:#e9dfc4 center/cover}.qsct i.sea{background-image:url(img/q/sea-s.webp)}.qsct i.room{background-image:url(img/q/room-s.webp);background-position:40% 50%}.qsct i.mosque{background-image:url(img/q/mosque-s.webp)}.qsct i.classic{background:linear-gradient(135deg,#f6efdc,#e8dcbc);box-shadow:inset 0 0 0 2px #c9a24a}
+.qsct.on{border-color:#e9c46a;box-shadow:0 0 0 3px rgb(233 196 106/.22)}
+.qsauto{flex-basis:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;font:600 12.5px Tajawal,sans-serif;color:inherit;background:rgb(127 127 127/.08)}.qsauto em{margin-inline-start:auto;width:38px;height:22px;border-radius:11px;background:rgb(127 127 127/.35);position:relative;transition:background .2s}.qsauto em::after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:right .2s}.qsauto.on em{background:#c79a2b}.qsauto.on em::after{right:19px}
+/* صفحة السور */
+.qv.qlx{color:#f6ead0;padding-bottom:90px}
+.qlh{position:relative;padding:calc(env(safe-area-inset-top) * 0 + 34px) 18px 10px;text-align:center}
+.qlt small{font:20px "Amiri Quran",Amiri,serif;color:rgb(243 213 138/.85)}
+.qlt h1{font:52px/1.5 "Amiri Quran",Amiri,serif;color:#f3d58a;text-shadow:0 0 28px rgb(243 213 138/.45);margin:0}
+.qlt p{font:13px Tajawal,sans-serif;color:rgb(246 234 208/.75);margin:-4px 0 0}
+.qls{margin:16px auto 0;max-width:520px;height:48px;border-radius:16px;background:rgb(255 255 255/.08)!important;border:1px solid rgb(255 255 255/.14)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#f6ead0}
+.qls input{color:#f6ead0!important}.qls input::placeholder{color:rgb(246 234 208/.55)}.qls i{color:#e9c46a}
+.qcar{display:flex;overflow-x:auto;overflow-y:visible;scroll-snap-type:x mandatory;padding:16px calc(50% - 68px) 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.qcar::-webkit-scrollbar{display:none}
+.qcd{flex:none;width:136px;height:184px;margin:0 -6px;scroll-snap-align:center;position:relative;display:grid;align-content:center;justify-items:center;gap:6px;border-radius:24px;color:#fff;background:linear-gradient(160deg,rgb(30 64 120/.92),rgb(10 24 56/.95));border:1px solid rgb(233 196 106/.3);box-shadow:0 16px 30px rgb(0 0 0/.45),inset 0 1px 0 rgb(255 255 255/.08);transition:background .35s,border-color .35s,box-shadow .35s;will-change:transform}
+.qcd .qcm{position:relative;width:52px;height:52px;display:grid;place-items:center;color:#e9c46a}.qcd .qcm svg{position:absolute;inset:0;width:100%;height:100%}.qcd .qcm b{position:relative;font:700 15px Amiri,serif;color:#f3d58a}
+.qcd .qcn{font:700 26px/1.5 Amiri,serif;color:#fff;max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qcd small{font:11px Tajawal,sans-serif;color:rgb(246 234 208/.72)}
+.qcd.cen{background:linear-gradient(160deg,#d9ac44,#8a5e17);border-color:#f3d58a;box-shadow:0 18px 40px rgb(199 154 43/.35),inset 0 1px 0 rgb(255 255 255/.35)}
+.qcd.cen .qcm{color:#fff6dc}.qcd.cen .qcm b{color:#fff}.qcd.cen small{color:#fff6dc}
+.qchint{text-align:center;font:11.5px Tajawal,sans-serif;color:rgb(246 234 208/.5);margin:2px 0 8px;display:flex;justify-content:center;align-items:center;gap:6px}
+.qv.qlx .qgo{display:flex;align-items:center;gap:12px;margin:8px 16px 4px;width:calc(100% - 32px);padding:12px 14px;border-radius:20px;background:rgb(8 12 26/.55);border:1px solid rgb(233 196 106/.3);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#f6ead0;text-align:start}
+.qv.qlx .qgo .qgot{flex:1;display:grid}.qv.qlx .qgo small{font-size:12px;color:#e9c46a}.qv.qlx .qgo b{font:700 17px Amiri,serif}.qv.qlx .qgo em{font-style:normal;font-size:12px;color:rgb(246 234 208/.65)}.qv.qlx .qgo>i{color:#e9c46a}
+.qring{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#e9c46a var(--p),rgb(255 255 255/.12) 0)}.qring i{width:33px;height:33px;border-radius:50%;display:grid;place-items:center;background:#0a1430;font:700 10px Tajawal,sans-serif;font-style:normal;color:#f3d58a}
+.qv.qlx .qtools{background:transparent;padding-top:6px}
+.qv.qlx .qvs{background:rgb(255 255 255/.07);color:#f6ead0;border:1px solid rgb(255 255 255/.12)}.qv.qlx .qvs i{color:#e9c46a}
+.qv.qlx .qseg{background:rgb(255 255 255/.06);border:1px solid rgb(255 255 255/.08)}.qv.qlx .qseg button{color:rgb(246 234 208/.75)}.qv.qlx .qseg button.on{background:#e9c46a;color:#0b1a36;box-shadow:none}
+.qv.qlx .qsr{background:rgb(10 16 36/.55);border:1px solid rgb(233 196 106/.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#f6ead0;box-shadow:none}
+.qv.qlx .qsr.cur{border-color:rgb(233 196 106/.55)}
+.qv.qlx .qsr .qstar{color:#e9c46a}.qv.qlx .qsr .qstar b{color:#f3d58a}.qv.qlx .qsn b{color:#f6ead0}.qv.qlx .qsn small,.qv.qlx .qmeta small{color:rgb(246 234 208/.55)}
+.qv.qlx .qpl{background:rgb(233 196 106/.14)!important;color:#f3d58a!important}.qv.qlx .qbm{background:rgb(233 196 106/.12);color:#f3d58a}
+.qv.qlx .qsr .qring{width:36px;height:36px}.qv.qlx .qsr .qring i{width:28px;height:28px;font-size:9px}
+/* بطاقة السورة */
+.qsd{position:absolute;inset:0;z-index:8;overflow-y:auto;color:#f6ead0;opacity:0;transform:scale(1.03);transition:opacity .3s cubic-bezier(.23,1,.32,1),transform .35s cubic-bezier(.23,1,.32,1)}
+.qsd.on{opacity:1;transform:none}
+.qsdbg{position:fixed;inset:0;background:#04060e url(img/q/sea.webp) 50% 50%/cover}.qsdbg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgb(3 5 14/.45),rgb(3 5 14/.3) 40%,rgb(3 5 14/.7))}
+.qsdx{position:absolute;top:14px;right:14px;z-index:2;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#f6ead0;background:rgb(255 255 255/.1);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:18px}
+.qsdin{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:64px 18px 40px;text-align:center}
+.qsdm{position:relative;display:grid;place-items:center;width:78px;height:78px;margin:0 auto;color:#e9c46a;filter:drop-shadow(0 0 14px rgb(233 196 106/.45))}.qsdm svg{position:absolute;inset:0;width:100%;height:100%}.qsdm b{position:relative;font:700 22px Amiri,serif;color:#f3d58a}
+.qsdin h2{font:48px/1.6 "Amiri Quran",Amiri,serif;color:#f3d58a;text-shadow:0 0 30px rgb(243 213 138/.45);margin:6px 0 0}
+.qsdin>p{font:13px Tajawal,sans-serif;color:rgb(246 234 208/.75);margin:4px 0 18px}
+.qsds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qsds div{padding:10px 4px;border-radius:16px;background:rgb(8 12 26/.5);border:1px solid rgb(233 196 106/.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.qsds b{display:block;font:700 19px Amiri,serif;color:#f3d58a}.qsds small{font:11px Tajawal,sans-serif;color:rgb(246 234 208/.7)}
+.qsdp{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border-radius:20px;background:rgb(8 12 26/.55);border:1px solid rgb(233 196 106/.24);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#f6ead0;text-align:start}
+.qsdp span{flex:1;display:grid}.qsdp b{font:700 14.5px Tajawal,sans-serif}.qsdp small{font-size:12px;color:rgb(246 234 208/.65)}.qsdp>i{color:#e9c46a}
+.qsda{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;margin-top:12px}
+.qsda button{min-height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:6px;font:700 14px Tajawal,sans-serif;color:#f6ead0;background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .16s}
+.qsda button:active,.qsdp:active,.qsdr:active,.qcd:active{transform:scale(.97)}
+.qsda button i{color:#e9c46a;font-size:18px}.qsda .pr{background:linear-gradient(135deg,#f3d58a,#c79a2b);color:#0b1a36;border:0}.qsda .pr i{color:#0b1a36}
+.qsdr{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:10px;padding:12px 14px;border-radius:16px;background:rgb(8 12 26/.62);border:1px solid rgb(255 255 255/.1);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#f6ead0;text-align:start}
+.qsdr span{display:grid}.qsdr small{font-size:11px;color:rgb(246 234 208/.6)}.qsdr b{color:#f3d58a;font-size:14px}.qsdr i{color:#e9c46a}
+.qsdok{margin-top:12px;font:12.5px Tajawal,sans-serif;color:#9fe3c9;display:flex;align-items:center;justify-content:center;gap:6px}
+.qv.scn .qfsbar button{background:rgb(255 255 255/.1)!important;color:#f6ead0!important;border-color:rgb(255 255 255/.12)!important}
+.qv.scn .qfsbar .qsct{background:transparent!important;padding:4px!important}.qv.scn .qfsbar .qsct.on{border-color:#e9c46a!important}
+.qsct span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
+.qv.scn .qfsbar .qsauto{background:rgb(255 255 255/.07)!important;justify-content:flex-start}
+.reader:has(#qview.scn) .rtop,.reader:has(#qview.qlx) .rtop{background:#060a16!important;color:#f6ead0;border-bottom-color:rgb(233 196 106/.15)!important}
+.reader:has(#qview.scn) .rtop .ib,.reader:has(#qview.qlx) .rtop .ib,.reader:has(#qview.scn) #rtitle,.reader:has(#qview.qlx) #rtitle{color:#f3d58a}
+.reader:has(#qview.scn) .frame,.reader:has(#qview.qlx) .frame{background:#04060e}
+@media (prefers-reduced-motion:reduce){.qcd{transform:none!important}.qsd{transition:opacity .2s}}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -3747,34 +3828,57 @@ async function openQuran(ch){
  if(!document.querySelector('link[href*="Amiri+Quran"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap';document.head.appendChild(l)}
  const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();$('#rtitle').textContent='القرآن الكريم';$('#rext').href='https://quran.com/ar';
  S.quran=S.quran||{ch:0,ay:0,rid:8,tid:0};if(S.quran.rid===7){S.quran.rid=8;S.quran.cur=0}
- $('#frame').innerHTML='<div class="qv" id="qview"><div class="lstate"><span class="spin">◌</span><b>جارٍ فتح المصحف…</b></div></div>';{const qv=$('#qview');if(S.set.qfs)qv.style.setProperty('--qfs',S.set.qfs+'px');qfsPinch(qv)}qMini();
+ $('#frame').innerHTML='<div class="qbg" id="qbg"></div><div class="qv" id="qview"><div class="lstate"><span class="spin">◌</span><b>جارٍ فتح المصحف…</b></div></div>';{const qv=$('#qview');if(S.set.qfs)qv.style.setProperty('--qfs',S.set.qfs+'px');qfsPinch(qv)}qMini();
  try{QS=QS||(await qget('/chapters?language=ar','q:ch')).chapters;if(ch)return quranSurah(ch);quranList()}catch(e){$('#qview').innerHTML=`<div class="lstate"><b>تعذّر فتح المصحف</b><span>تأكد من الإنترنت للمرة الأولى.</span><button class="btn" data-act="qopen">إعادة المحاولة</button></div>`}
 }
 let qPlace='all';
 const QSTAR='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2l6.2 8.8L41 9l-1.8 10.8L48 24l-8.8 6.2L41 39l-10.8-1.8L24 46l-6.2-8.8L7 39l1.8-10.8L0 24l8.8-6.2L7 9l10.8 1.8z" fill="currentColor" opacity=".14"/><path d="M24 2l6.2 8.8L41 9l-1.8 10.8L48 24l-8.8 6.2L41 39l-10.8-1.8L24 46l-6.2-8.8L7 39l1.8-10.8L0 24l8.8-6.2L7 9l10.8 1.8z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="13" fill="none" stroke="currentColor" stroke-width=".9" opacity=".6"/></svg>';
+/* ===== مشاهد القرآن الفخمة: خلفيات واقعية للقراءة وصفحة سور تفاعلية ===== */
+const QSCN={sea:'ليل البحر',room:'ركن الرَّحل',mosque:'فجر المسجد'};
+function qSceneName(){let s=S.set.qscene&&QSCN[S.set.qscene]?S.set.qscene:'sea';if(S.set.qsAuto){const h=new Date().getHours();if((h>=4&&h<7)||(h>=17&&h<19))s='mosque';else if(h>=19||h<4)s='sea'}return s}
+function qScene(mode){const b=$('#qbg'),v=$('#qview');if(!b||!v)return;const cls=mode==='list'?'sea':(S.set.qscene==='classic'?null:qSceneName());b.className='qbg'+(cls?' on s-'+cls:'');v.classList.toggle('scn',!!cls);v.classList.toggle('qlx',mode==='list')}
+const qJuz=c=>{const pg=(c.pages||[0])[0]||1;return pg<=21?1:Math.min(30,Math.floor((pg-2)/20)+1)};
+const qRing=(p,t)=>`<span class="qring" style="--p:${p}%"><i>${t}</i></span>`;
+function qCarFx(){const car=$('#qcar');if(!car||car._raf)return;car._raf=requestAnimationFrame(()=>{car._raf=0;const r=car.getBoundingClientRect(),cx=r.left+r.width/2;let best=null,bd=1e9;
+ car.querySelectorAll('.qcd').forEach(el=>{const e=el.getBoundingClientRect();if(e.right<r.left-200||e.left>r.right+200){if(el._v){el.style.transform='';el._v=0}return}const d=(e.left+e.width/2-cx)/e.width;const a=Math.min(3,Math.abs(d));
+  el.style.transform=`perspective(700px) rotateY(${(-Math.max(-2.2,Math.min(2.2,d))*24).toFixed(1)}deg) translateZ(${(-a*34).toFixed(0)}px) scale(${(1-Math.min(.28,a*.13)).toFixed(3)})`;el.style.opacity=(1-Math.min(.6,a*.22)).toFixed(2);el.style.zIndex=10-Math.round(a*3);el._v=1;if(Math.abs(d)<bd){bd=Math.abs(d);best=el}});
+ car.querySelectorAll('.qcd.cen').forEach(x=>x!==best&&x.classList.remove('cen'));if(best)best.classList.add('cen')})}
+function qSurahCard(id){const c=QS[id-1];if(!c)return;const q=S.quran,pos=(q.pos||{})[id]||0,pct=Math.min(100,Math.round(pos/c.verses_count*100));const n=qNames();let rn=n.r;
+ let o=$('#qsd');if(o)o.remove();o=document.createElement('div');o.id='qsd';o.className='qsd';
+ o.innerHTML=`<div class="qsdbg"></div><button class="qsdx" data-qsdx="1" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button>
+ <div class="qsdin"><span class="qsdm">${QSTAR}<b>${qd(id)}</b></span><h2>${QSV[id-1]?'سُورَةُ '+QSV[id-1]:'سورة '+esc(c.name_arabic)}</h2><p>السورة رقم ${qd(id)} في ترتيب المصحف${c.name_simple?` · <bdi>${esc(c.name_simple)}</bdi>`:''}</p>
+ <div class="qsds"><div><b>${qd(c.verses_count)}</b><small>آية</small></div><div><b>${c.revelation_place==='makkah'?'مكية':'مدنية'}</b><small>النزول</small></div><div><b>${qd(qJuz(c))}</b><small>الجزء</small></div><div><b>${qd((c.pages||[0])[0]||'')}</b><small>الصفحة</small></div></div>
+ ${pos>1?`<button class="qsdp" data-qsdread="${id}">${qRing(pct,qd(pct)+'٪')}<span><b>تابع من حيث توقفت</b><small>وصلت للآية ${qd(pos)} من ${qd(c.verses_count)}</small></span><i class="ph-bold ph-caret-left"></i></button>`:''}
+ <div class="qsda"><button class="pr" data-qsdread="${id}"><i class="ph-fill ph-book-open-text"></i> ${pos>1?'تابع القراءة':'اقرأ السورة'}</button><button data-qsdplay="${id}"><i class="ph-fill ph-headphones"></i> استمع</button><button data-qsdtaf="${id}"><i class="ph-duotone ph-scroll"></i> التفسير</button></div>
+ <button class="qsdr" data-act="qrec"><span><small>القارئ</small><b>${esc(rn||'اختر القارئ')}</b></span><i class="ph-bold ph-caret-left"></i></button>
+ ${qDlHas(id)?'<p class="qsdok"><i class="ph-fill ph-check-circle"></i> محمّلة على جهازك</p>':''}</div>`;
+ $('#frame').appendChild(o);requestAnimationFrame(()=>o.classList.add('on'))}
+function qSurahCardClose(){const o=$('#qsd');if(!o)return;o.classList.remove('on');setTimeout(()=>o.remove(),280)}
 function quranList(f){
  const v=$('#qview');if(!v)return;const typing=f!=null;f=f||'';const nf=norm(f);const q=S.quran;
  const dlN=QS.filter(c=>qDlAny(c.id)).length;if(qPlace==='dl'&&!dlN&&!typing)qPlace='all';
  const list=QS.filter(c=>(qPlace==='all'||(qPlace==='dl'?qDlAny(c.id):c.revelation_place===qPlace))&&(!nf||norm(c.name_arabic+' '+(c.name_simple||'')+' '+c.id).includes(nf)));
  const L=q.last||(q.ch?{ch:q.ch,ay:q.ay||0}:null),cur=L&&QS[L.ch-1],pct=cur?Math.min(100,Math.round((L.ay||0)/cur.verses_count*100)):0;
  const tot=QS.reduce((a,c)=>a+(+c.verses_count||0),0)||6236;
- const cards=list.map((c,k)=>`<button class="qsr${L&&L.ch===c.id?' cur':''}" data-qch="${c.id}" style="--d:${typing?0:Math.min(k,24)*18}ms"><span class="qstar">${QSTAR}<b>${qd(c.id)}</b></span><span class="qsn"><b>${esc(c.name_arabic)}</b><small dir="auto">${esc(c.name_simple||'')}${c.translated_name&&c.translated_name.name?' · '+esc(c.translated_name.name):''}</small></span><span class="qmeta"><i class="qpl ${c.revelation_place==='makkah'?'mk':'md'}">${c.revelation_place==='makkah'?'مكية':'مدنية'}</i><small dir="rtl"><i class="ph-fill ph-download-simple qdlok" ${qDlHas(c.id)?'':'hidden'}></i><bdi>${qd(c.verses_count)} آية</bdi></small>${(q.pos||{})[c.id]>1?`<i class="qbm" dir="rtl"><bdi>وصلت للآية ${qd(q.pos[c.id])}</bdi></i>`:''}</span></button>`).join('');
+ const cards=list.map((c,k)=>`<button class="qsr${L&&L.ch===c.id?' cur':''}" data-qsd="${c.id}" style="--d:${typing?0:Math.min(k,24)*18}ms"><span class="qstar">${QSTAR}<b>${qd(c.id)}</b></span><span class="qsn"><b>${esc(c.name_arabic)}</b><small dir="auto">${esc(c.name_simple||'')}${c.translated_name&&c.translated_name.name?' · '+esc(c.translated_name.name):''}</small></span><span class="qmeta"><i class="qpl ${c.revelation_place==='makkah'?'mk':'md'}">${c.revelation_place==='makkah'?'مكية':'مدنية'}</i><small dir="rtl"><i class="ph-fill ph-download-simple qdlok" ${qDlHas(c.id)?'':'hidden'}></i><bdi>${qd(c.verses_count)} آية</bdi></small>${(q.pos||{})[c.id]>1?`<i class="qbm" dir="rtl"><bdi>وصلت للآية ${qd(q.pos[c.id])}</bdi></i>`:''}</span>${(q.pos||{})[c.id]>1?qRing(Math.min(100,Math.round(q.pos[c.id]/c.verses_count*100)),qd(Math.min(100,Math.round(q.pos[c.id]/c.verses_count*100)))+'٪'):''}</button>`).join('');
  if(typing&&$('#qgrid')){$('#qgrid').innerHTML=cards||'<p class="mut" style="text-align:center;padding:30px">لا توجد سورة بهذا الاسم</p>';return}
- v.innerHTML=`<section class="qhero"><div class="qpat"></div>
-  <div class="qarch"><small>بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</small><h1>القرآن الكريم</h1>
-   <div class="qstat"><span><b>${qd(114)}</b>سورة</span><span><b>${qd(tot)}</b>آية</span><span><b>${qd(30)}</b>جزءاً</span></div></div>
-  ${cur?`<button class="qgo" data-qcont="${L.ch}:${L.ay||0}"><span class="qgoi"><i class="ph-fill ph-book-open-text"></i></span><span class="qgot"><small>تابع التلاوة</small><b>سورة ${esc(cur.name_arabic)}</b><em>${L.ay?`وصلت للآية ${qd(L.ay)} من ${qd(cur.verses_count)}`:'من البداية'}</em><i class="qprog"><i style="width:${pct}%"></i></i></span><i class="ph-bold ph-caret-left"></i></button>`:''}
- </section>
- <div class="qtools"><label class="qsearch"><i class="ph-duotone ph-magnifying-glass"></i><input id="qf" type="search" placeholder="ابحث باسم السورة أو رقمها…" value="${esc(f)}" autocomplete="off"></label><button class="qvs" data-act="rfind"><i class="ph-bold ph-text-aa"></i> ابحث في الآيات</button><button class="qvs qdla" id="qdlall" data-act="qdlall">${qDlAllLabel()}</button>
-  <div class="qseg">${[['all','الكل'],['makkah','مكية'],['madinah','مدنية'],...(dlN?[['dl',`<i class="ph-fill ph-download-simple"></i> السور المحملة <em>${qd(dlN)}</em>`]]:[])].map(([k,l])=>`<button class="${qPlace===k?'on':''}${k==='dl'?' qsdl':''}" data-qpl="${k}">${l}</button>`).join('')}</div></div>
+ v.innerHTML=`<section class="qlh"><div class="qlt"><small>بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</small><h1>القرآن الكريم</h1><p>${qd(114)} سورة · ${qd(tot)} آية · ${qd(30)} جزءاً</p></div>
+  <label class="qsearch qls"><i class="ph-duotone ph-magnifying-glass"></i><input id="qf" type="search" placeholder="ابحث باسم السورة أو رقمها…" value="${esc(f)}" autocomplete="off"></label></section>
+ <div class="qcar" id="qcar">${QS.map(c=>`<button class="qcd" data-qsd="${c.id}" data-car="1"><span class="qcm">${QSTAR}<b>${qd(c.id)}</b></span><b class="qcn">${esc(c.name_arabic)}</b><small>${c.revelation_place==='makkah'?'مكية':'مدنية'} · ${qd(c.verses_count)} آية</small></button>`).join('')}</div>
+ <p class="qchint"><i class="ph-bold ph-caret-right"></i> اسحب لتتنقّل · اضغط لفتح بطاقة السورة <i class="ph-bold ph-caret-left"></i></p>
+ ${cur?`<button class="qgo" data-qcont="${L.ch}:${L.ay||0}">${qRing(pct,qd(pct)+'٪')}<span class="qgot"><small>تابع التلاوة</small><b>سورة ${esc(cur.name_arabic)}</b><em>${L.ay?`وصلت للآية ${qd(L.ay)} من ${qd(cur.verses_count)}`:'من البداية'}</em></span><i class="ph-bold ph-caret-left"></i></button>`:''}
+ <div class="qtools"><button class="qvs" data-act="rfind"><i class="ph-bold ph-text-aa"></i> ابحث في الآيات</button><button class="qvs qdla" id="qdlall" data-act="qdlall">${qDlAllLabel()}</button>
+  <div class="qseg">${[['all','الكل'],['makkah','مكية'],['madinah','مدنية'],...(dlN?[['dl',`<i class="ph-fill ph-download-simple"></i> المحمّلة <em>${qd(dlN)}</em>`]]:[])].map(([k,l])=>`<button class="${qPlace===k?'on':''}${k==='dl'?' qsdl':''}" data-qpl="${k}">${l}</button>`).join('')}</div></div>
  <div class="qgrid" id="qgrid">${cards}</div>`;
+ qScene('list');{const car=$('#qcar');car.addEventListener('scroll',qCarFx,{passive:true});const st=car.querySelector(`.qcd[data-qsd="${(L&&L.ch)||1}"]`);if(st){car.scrollLeft+=st.getBoundingClientRect().left+st.offsetWidth/2-(car.getBoundingClientRect().left+car.clientWidth/2)}qCarFx();setTimeout(qCarFx,60)}
  const qf=$('#qf');qf.oninput=()=>quranList(qf.value);
 }
 const QSV='الْفَاتِحَةِ|الْبَقَرَةِ|آلِ عِمْرَانَ|النِّسَاءِ|الْمَائِدَةِ|الْأَنْعَامِ|الْأَعْرَافِ|الْأَنْفَالِ|التَّوْبَةِ|يُونُسَ|هُودٍ|يُوسُفَ|الرَّعْدِ|إِبْرَاهِيمَ|الْحِجْرِ|النَّحْلِ|الْإِسْرَاءِ|الْكَهْفِ|مَرْيَمَ|طه|الْأَنْبِيَاءِ|الْحَجِّ|الْمُؤْمِنُونَ|النُّورِ|الْفُرْقَانِ|الشُّعَرَاءِ|النَّمْلِ|الْقَصَصِ|الْعَنْكَبُوتِ|الرُّومِ|لُقْمَانَ|السَّجْدَةِ|الْأَحْزَابِ|سَبَإٍ|فَاطِرٍ|يس|الصَّافَّاتِ|ص|الزُّمَرِ|غَافِرٍ|فُصِّلَتْ|الشُّورَىٰ|الزُّخْرُفِ|الدُّخَانِ|الْجَاثِيَةِ|الْأَحْقَافِ|مُحَمَّدٍ|الْفَتْحِ|الْحُجُرَاتِ|ق|الذَّارِيَاتِ|الطُّورِ|النَّجْمِ|الْقَمَرِ|الرَّحْمَٰنِ|الْوَاقِعَةِ|الْحَدِيدِ|الْمُجَادَلَةِ|الْحَشْرِ|الْمُمْتَحَنَةِ|الصَّفِّ|الْجُمُعَةِ|الْمُنَافِقُونَ|التَّغَابُنِ|الطَّلَاقِ|التَّحْرِيمِ|الْمُلْكِ|الْقَلَمِ|الْحَاقَّةِ|الْمَعَارِجِ|نُوحٍ|الْجِنِّ|الْمُزَّمِّلِ|الْمُدَّثِّرِ|الْقِيَامَةِ|الْإِنْسَانِ|الْمُرْسَلَاتِ|النَّبَإِ|النَّازِعَاتِ|عَبَسَ|التَّكْوِيرِ|الِانْفِطَارِ|الْمُطَفِّفِينَ|الِانْشِقَاقِ|الْبُرُوجِ|الطَّارِقِ|الْأَعْلَىٰ|الْغَاشِيَةِ|الْفَجْرِ|الْبَلَدِ|الشَّمْسِ|اللَّيْلِ|الضُّحَىٰ|الشَّرْحِ|التِّينِ|الْعَلَقِ|الْقَدْرِ|الْبَيِّنَةِ|الزَّلْزَلَةِ|الْعَادِيَاتِ|الْقَارِعَةِ|التَّكَاثُرِ|الْعَصْرِ|الْهُمَزَةِ|الْفِيلِ|قُرَيْشٍ|الْمَاعُونِ|الْكَوْثَرِ|الْكَافِرُونَ|النَّصْرِ|الْمَسَدِ|الْإِخْلَاصِ|الْفَلَقِ|النَّاسِ'.split('|');
 async function quranSurah(ch,target){
  const v=$('#qview');const c=QS[ch-1];if(!c||!v)return;document.querySelectorAll('.qresume').forEach(x=>x.remove());if(S.quran.ch!==ch||target==null)S.quran.ay=target||0;S.quran.ch=ch;qPosReady=false;save();
  qLastK='';if(!v.dataset.fl){v.dataset.fl=1;const us=()=>{qUserScroll=Date.now()};v.addEventListener('touchmove',us,{passive:true});v.addEventListener('wheel',us,{passive:true})}
- v.innerHTML=`<div class="qbar"><span class="qimm"><button data-act="rclose" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><button data-act="fs" aria-label="خروج من ملء الشاشة"><i class="ph-bold ph-arrows-in"></i></button></span><button data-act="qlist" aria-label="السور"><i class="ph-bold ph-list-bullets"></i></button><b>${esc(c.name_arabic)}</b><span style="display:flex;gap:4px"><button data-act="qfs" aria-label="حجم الخط"><i class="ph-bold ph-text-aa"></i></button><button data-act="rfind" aria-label="بحث في القرآن"><i class="ph-bold ph-magnifying-glass"></i></button><button data-act="qdl" data-ch="${ch}" aria-label="تنزيل التلاوة">${qDlHas(ch)?'<i class="ph-fill ph-check-circle"></i>':'<i class="ph-bold ph-download-simple"></i>'}</button><button data-act="qrec" aria-label="القارئ"><i class="ph-duotone ph-microphone-stage"></i></button><button data-act="qplay" id="qplay" aria-label="استماع"><i class="ph-fill ph-play-circle"></i></button></span></div><div class="qfsbar" id="qfsbar" hidden><button data-act="qfsm" aria-label="تصغير الخط" style="font-size:26px">−</button><b id="qfsv"></b><button data-act="qfsp" aria-label="تكبير الخط" style="font-size:26px">+</button><button data-act="qfs0" aria-label="الحجم الافتراضي" style="font-size:13px;min-width:auto;padding:0 10px">افتراضي</button></div><div class="qtext"><div class="lstate"><span class="spin">◌</span></div></div>`;
+ v.innerHTML=`<div class="qbar"><span class="qimm"><button data-act="rclose" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><button data-act="fs" aria-label="خروج من ملء الشاشة"><i class="ph-bold ph-arrows-in"></i></button></span><button data-act="qlist" aria-label="السور"><i class="ph-bold ph-list-bullets"></i></button><b>${esc(c.name_arabic)}</b><span style="display:flex;gap:4px"><button data-act="qfs" aria-label="حجم الخط"><i class="ph-bold ph-text-aa"></i></button><button data-act="rfind" aria-label="بحث في القرآن"><i class="ph-bold ph-magnifying-glass"></i></button><button data-act="qdl" data-ch="${ch}" aria-label="تنزيل التلاوة">${qDlHas(ch)?'<i class="ph-fill ph-check-circle"></i>':'<i class="ph-bold ph-download-simple"></i>'}</button><button data-act="qrec" aria-label="القارئ"><i class="ph-duotone ph-microphone-stage"></i></button><button data-act="qplay" id="qplay" aria-label="استماع"><i class="ph-fill ph-play-circle"></i></button></span></div><div class="qfsbar" id="qfsbar" hidden><button data-act="qfsm" aria-label="تصغير الخط" style="font-size:26px">−</button><b id="qfsv"></b><button data-act="qfsp" aria-label="تكبير الخط" style="font-size:26px">+</button><button data-act="qfs0" aria-label="الحجم الافتراضي" style="font-size:13px;min-width:auto;padding:0 10px">افتراضي</button><div class="qscp">${['sea','room','mosque','classic'].map(k=>`<button class="qsct${(S.set.qscene||'sea')===k?' on':''}" data-qscn="${k}"><i class="${k}"></i><span>${k==='classic'?'المصحف الكلاسيكي':QSCN[k]}</span></button>`).join('')}</div><button class="qsauto${S.set.qsAuto?' on':''}" data-qsauto="1"><i class="ph-duotone ph-clock-countdown"></i> تبديل المشهد حسب الوقت (فجر · ليل)<em></em></button></div><div class="qtext"><div class="lstate"><span class="spin">◌</span></div></div>`;
+ qScene('read');qSurahCardClose();
  try{const j=await qget(`/quran/verses/uthmani?chapter_number=${ch}`,'q:v:'+ch);const vs=j.verses||[];
   const bism=ch!==1&&ch!==9?'<div class="qbism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>':'';
   v.querySelector('.qtext').innerHTML=`<div class="qframe"><span class="qfc"></span><span class="qfm">${c.revelation_place==='makkah'?'مكية':'مدنية'}</span><h3>${QSV[c.id-1]?'سُورَةُ '+QSV[c.id-1]:'سورة '+esc(c.name_arabic)}</h3><span class="qfm">${qd(c.verses_count)} آية</span><span class="qfc r"></span></div>${bism}<p class="qp">${vs.map(x=>{const n=+x.verse_key.split(':')[1];QAT[x.verse_key]=x.text_uthmani;return `<span class="qa${target===n?' on':''}" data-qa="${n}" data-k="${x.verse_key}">${qWordSpans(x.text_uthmani)} <i class="qnum">﴿${qd(n)}﴾</i></span>`}).join(' ')}</p>
@@ -4729,6 +4833,13 @@ document.addEventListener('click',async ev=>{
  if(d.arate!=null&&R&&R.audio){const rs=[1,1.25,1.5,2,.75],k=(rs.indexOf(R.audio.playbackRate)+1)%rs.length;R.audio.playbackRate=rs[k];t.textContent=ar(rs[k])+'×';return}
  if(d.qresx){const b=t.closest('.qresume');if(b)b.remove();return}
  if(d.qcont){const [c,a]=d.qcont.split(':').map(Number);const b=document.querySelector('.qresume');if(b)b.remove();if(R&&R.quran&&$('#qview')){await quranSurah(c,a||null)}else{await openQuran(c)}document.querySelectorAll('.qresume').forEach(x=>x.remove());if(a)setTimeout(()=>{const el=document.querySelector(`.qa[data-qa="${a}"]`);if(el){document.querySelectorAll('.qa.on').forEach(x=>x.classList.remove('on'));el.classList.add('on','qflash');el.scrollIntoView({block:'center'});setTimeout(()=>el.classList.remove('qflash'),1800)}},150);return}
+ if(d.qsd){const el=t;if(el.dataset.car&&!el.classList.contains('cen')){const car=$('#qcar');if(car)car.scrollBy({left:el.getBoundingClientRect().left+el.offsetWidth/2-(car.getBoundingClientRect().left+car.clientWidth/2),behavior:'smooth'});return}qSurahCard(+d.qsd);return}
+ if(d.qsdx){qSurahCardClose();return}
+ if(d.qsdread){const id=+d.qsdread,pos=((S.quran.pos||{})[id])||0;qSurahCardClose();await quranSurah(id,pos>1?pos:null);return}
+ if(d.qsdplay){const id=+d.qsdplay;qSurahCardClose();await quranSurah(id);setTimeout(()=>{const b=$('#qplay');if(b)b.click()},350);return}
+ if(d.qsdtaf){const id=+d.qsdtaf,pos=((S.quran.pos||{})[id])||1;qSurahCardClose();await quranSurah(id,pos>1?pos:null);setTimeout(()=>{const el=document.querySelector(`.qa[data-qa="${pos}"]`)||document.querySelector('.qa');if(el)el.click()},500);return}
+ if(d.qscn){S.set.qscene=d.qscn;save();document.querySelectorAll('[data-qscn]').forEach(x=>x.classList.toggle('on',x.dataset.qscn===d.qscn));qScene('read');return}
+ if(d.qsauto){S.set.qsAuto=!S.set.qsAuto;save();t.classList.toggle('on',!!S.set.qsAuto);qScene('read');return}
  if(d.qch){openQuranCh(+d.qch);return}
  if(d.qpl){qPlace=d.qpl;const y=$('#qview').scrollTop;quranList();$('#qview').scrollTop=y;return}
  if(d.qfrom){$('[data-act=rmcancel]')?.click();qPlayFrom(+d.qfrom);return}

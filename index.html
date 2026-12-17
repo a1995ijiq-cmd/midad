@@ -1774,18 +1774,20 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 @media (prefers-reduced-motion:reduce){.qci{transform:none!important}.qlh::before{animation:none}.qsd{transition:opacity .2s}}
 /* ===== تأشير الآية والكلمة بالأنماط (الكلاسيكي يبقى على تأشيره الأصلي) ===== */
 .qv.td{--qab:rgb(233 196 106/.09)}.qv.sc-ivory{--qab:rgb(168 118 34/.08)}.qv.sc-dawn{--qab:rgb(190 110 40/.08)}
-#qview.scn .qa.qon,#qview.scn .qa.on,#qview.scn .qa.qflash{color:inherit!important;background-color:transparent!important;border-radius:0;background-image:linear-gradient(180deg,transparent 12%,var(--qab) 26%,var(--qab) 80%,transparent 94%)!important}
+#qview.scn .qa.qon,#qview.scn .qa.on,#qview.scn .qa.qflash{color:inherit!important;background-color:transparent!important;border-radius:0;background-image:linear-gradient(180deg,transparent 20%,var(--qab) 28%,var(--qab) 82%,transparent 90%)!important}
 #qview.scn .qa.on,#qview.scn .qa.qflash{--qab:color-mix(in srgb,var(--qg) 16%,transparent)}
 #qview.scn .qa.qon .qnum,#qview.scn .qa.on .qnum{color:var(--qg);text-shadow:none}
 #qview.scn .qw{background-image:none!important;border-radius:8px;transition:color .24s cubic-bezier(.23,1,.32,1),background-color .24s cubic-bezier(.23,1,.32,1),box-shadow .24s cubic-bezier(.23,1,.32,1),text-shadow .24s ease}
-/* ليل ذهبي: توهّج ذهبي */
-#qview.sc-night .qa.qon .qw.qwon{color:#ffd76a!important;background-color:rgb(255 215 106/.07);box-shadow:0 0 0 2px rgb(255 215 106/.07);text-shadow:0 0 6px rgb(255 215 106/.7),0 0 16px rgb(255 200 80/.45)}
-/* زمرّد: كبسولة ذهبية ممتلئة */
-#qview.sc-emerald .qa.qon .qw.qwon{color:#062a20!important;background-color:#e6c467;box-shadow:0 0 0 2px #e6c467,0 3px 10px rgb(0 0 0/.3);text-shadow:none}
+/* تأشير الكلمة بالأنماط: شريط بارتفاع الحرف فقط (مو بارتفاع السطر) */
+#qview.scn .qa.qon .qw.qwon{box-shadow:none!important;background-color:transparent!important;border-radius:0}
+/* ليل ذهبي: توهّج ذهبي ويّا شريط خفيف */
+#qview.sc-night .qa.qon .qw.qwon{color:#ffd76a!important;background-image:linear-gradient(180deg,transparent 24%,rgb(255 215 106/.13) 24%,rgb(255 215 106/.13) 84%,transparent 84%)!important;text-shadow:0 0 6px rgb(255 215 106/.7),0 0 16px rgb(255 200 80/.4)}
+/* زمرّد: شريط ذهبي ممتلئ */
+#qview.sc-emerald .qa.qon .qw.qwon{color:#062a20!important;background-image:linear-gradient(180deg,transparent 20%,#e2c062 20%,#e2c062 86%,transparent 86%)!important;text-shadow:none}
 /* عاج: قلم تظليل ذهبي */
-#qview.sc-ivory .qa.qon .qw.qwon{color:#4a2a00!important;background-color:transparent;background-image:linear-gradient(180deg,transparent 52%,rgb(226 178 74/.55) 52%,rgb(226 178 74/.55) 90%,transparent 90%)!important;box-shadow:none;text-shadow:none;border-radius:2px}
-/* فجر: إطار نحاسي */
-#qview.sc-dawn .qa.qon .qw.qwon{color:#8a3600!important;background-color:rgb(255 255 255/.55);box-shadow:0 0 0 2px rgb(255 255 255/.55),0 0 0 3.5px #c87a3a;text-shadow:none}
+#qview.sc-ivory .qa.qon .qw.qwon{color:#4a2a00!important;background-image:linear-gradient(180deg,transparent 50%,rgb(226 178 74/.55) 50%,rgb(226 178 74/.55) 84%,transparent 84%)!important;text-shadow:none}
+/* فجر: شريط فاتح وخط نحاسي تحت الكلمة */
+#qview.sc-dawn .qa.qon .qw.qwon{color:#8a3600!important;background-image:linear-gradient(180deg,transparent 24%,rgb(255 255 255/.6) 24%,rgb(255 255 255/.6) 81%,#c87a3a 81%,#c87a3a 85%,transparent 85%)!important;text-shadow:none}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

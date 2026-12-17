@@ -1758,16 +1758,20 @@ body.nt-open .nav{display:none}
 .reader:has(#qview.scn) .rtop .ib,.reader:has(#qview.qlx) .rtop .ib,.reader:has(#qview.scn) #rtitle,.reader:has(#qview.qlx) #rtitle{color:var(--qg2)}
 .reader:has(#qview.scn) .frame,.reader:has(#qview.qlx) .frame{background:var(--qtop)}
 @media (prefers-reduced-motion:reduce){.qci{transform:none!important}.qlh::before{animation:none}.qsd{transition:opacity .2s}}
-/* ===== تأشير الآية والكلمة: موحّد وفخم لكل الأنماط ===== */
-.qv{--qab:light-dark(rgb(201 154 43/.11),rgb(233 196 106/.10));--qaon:light-dark(rgb(201 154 43/.17),rgb(233 196 106/.16));--qwc:light-dark(#7a4300,#ffe3a0);--qwbg:light-dark(rgb(214 160 50/.24),rgb(233 196 106/.2));--qwln:light-dark(#c08a26,#e9c46a);--qwgl:light-dark(transparent,rgb(255 214 120/.35))}
-.qv.td{--qab:rgb(233 196 106/.09);--qaon:rgb(233 196 106/.15);--qwc:#fff4d2;--qwbg:rgb(233 196 106/.22);--qwln:#e9c46a;--qwgl:rgb(255 214 120/.45)}
-.qv.sc-ivory{--qab:rgb(168 118 34/.08);--qaon:rgb(168 118 34/.14);--qwc:#5e3600;--qwbg:rgb(190 140 50/.22);--qwln:#b0812a;--qwgl:transparent}
-.qv.sc-dawn{--qab:rgb(190 110 40/.08);--qaon:rgb(190 110 40/.14);--qwc:#6a2c00;--qwbg:rgb(205 125 55/.22);--qwln:#c0782f;--qwgl:transparent}
-#qview .qa.qon,#qview .qa.on,#qview .qa.qflash{color:inherit!important;text-shadow:inherit;background-color:transparent!important;border-radius:0;background-image:linear-gradient(180deg,transparent 12%,var(--qab) 26%,var(--qab) 80%,transparent 94%)!important;transition:background-image .3s ease}
-#qview .qa.on,#qview .qa.qflash{background-image:linear-gradient(180deg,transparent 12%,var(--qaon) 26%,var(--qaon) 80%,transparent 94%)!important}
-#qview .qa.qon .qnum,#qview .qa.on .qnum{color:var(--qwln);text-shadow:none}
-#qview .qw{background-image:none!important;border-radius:7px;transition:color .22s cubic-bezier(.23,1,.32,1),background-color .22s cubic-bezier(.23,1,.32,1),box-shadow .22s cubic-bezier(.23,1,.32,1),text-shadow .22s ease}
-#qview .qa.qon .qw.qwon{color:var(--qwc)!important;background-color:var(--qwbg);box-shadow:0 0 0 2px var(--qwbg),inset 0 -2px 0 var(--qwln);text-shadow:0 0 12px var(--qwgl)}
+/* ===== تأشير الآية والكلمة بالأنماط (الكلاسيكي يبقى على تأشيره الأصلي) ===== */
+.qv.td{--qab:rgb(233 196 106/.09)}.qv.sc-ivory{--qab:rgb(168 118 34/.08)}.qv.sc-dawn{--qab:rgb(190 110 40/.08)}
+#qview.scn .qa.qon,#qview.scn .qa.on,#qview.scn .qa.qflash{color:inherit!important;background-color:transparent!important;border-radius:0;background-image:linear-gradient(180deg,transparent 12%,var(--qab) 26%,var(--qab) 80%,transparent 94%)!important}
+#qview.scn .qa.on,#qview.scn .qa.qflash{--qab:color-mix(in srgb,var(--qg) 16%,transparent)}
+#qview.scn .qa.qon .qnum,#qview.scn .qa.on .qnum{color:var(--qg);text-shadow:none}
+#qview.scn .qw{background-image:none!important;border-radius:8px;transition:color .24s cubic-bezier(.23,1,.32,1),background-color .24s cubic-bezier(.23,1,.32,1),box-shadow .24s cubic-bezier(.23,1,.32,1),text-shadow .24s ease}
+/* ليل ذهبي: توهّج ذهبي */
+#qview.sc-night .qa.qon .qw.qwon{color:#ffd76a!important;background-color:rgb(255 215 106/.07);box-shadow:0 0 0 2px rgb(255 215 106/.07);text-shadow:0 0 6px rgb(255 215 106/.7),0 0 16px rgb(255 200 80/.45)}
+/* زمرّد: كبسولة ذهبية ممتلئة */
+#qview.sc-emerald .qa.qon .qw.qwon{color:#062a20!important;background-color:#e6c467;box-shadow:0 0 0 2px #e6c467,0 3px 10px rgb(0 0 0/.3);text-shadow:none}
+/* عاج: قلم تظليل ذهبي */
+#qview.sc-ivory .qa.qon .qw.qwon{color:#4a2a00!important;background-color:transparent;background-image:linear-gradient(180deg,transparent 52%,rgb(226 178 74/.55) 52%,rgb(226 178 74/.55) 90%,transparent 90%)!important;box-shadow:none;text-shadow:none;border-radius:2px}
+/* فجر: إطار نحاسي */
+#qview.sc-dawn .qa.qon .qw.qwon{color:#8a3600!important;background-color:rgb(255 255 255/.55);box-shadow:0 0 0 2px rgb(255 255 255/.55),0 0 0 3.5px #c87a3a;text-shadow:none}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

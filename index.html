@@ -4075,12 +4075,11 @@ async function qVerseJoin(){const ch=S.quran.ch,rid=S.quran.rid,L=QV;if(!L||QMOD
   au.addEventListener('loadedmetadata',()=>{try{au.currentTime=off}catch(e){}if(playing)au.play().catch(()=>{})},{once:true});au.src=url;au.load();
   qSession(au)}catch(e){if(qJoinK===key)qJoinK=''}}
 function qPrep(ch){ch=ch||S.quran.ch;if(!ch)return Promise.resolve();
- /* السورة محمّلة بقارئ ثاني؟ نشغّلها بصوته مباشرة من الجهاز بدل ما ننتظر النت */
- if(!qDlHas(ch)){const alt=qDlRidFor(ch);if(alt!=null&&String(alt)!==String(S.quran.rid)){S.quran.rid=alt;save();setTimeout(()=>{const nm=qNames().r;toast(`تشغيل من جهازك بصوت ${nm||'القارئ اللي حمّلت عليه'}`)},50)}}
+  /* بس إذا ماكو نت: نشغّل السورة بالقارئ اللي محمّلة عليه. ويّا النت يبقى القارئ اللي انت مختاره */
+ if(!navigator.onLine&&!qDlHas(ch)){const alt=qDlRidFor(ch);if(alt!=null&&String(alt)!==String(S.quran.rid)){S.quran.rid=alt;save();setTimeout(()=>{const nm=qNames().r;toast(`تشغيل من جهازك بصوت ${nm||'القارئ اللي حمّلت عليه'}`)},50)}}
  const key=ch+':'+S.quran.rid;if(qPrepP&&qPrepP.key===key&&(!qPrepP.done||qReady()))return qPrepP;
  const p=(async()=>{
-  /* السورة محمّلة بقارئ ثاني؟ نشغّلها بصوته مباشرة من الجهاز بدل ما ننتظر النت */
-  const offl=qDlHas(ch)?await qDlBlob(S.quran.rid,ch):null;const offU=offl?URL.createObjectURL(offl):null;
+    const offl=qDlHas(ch)?await qDlBlob(S.quran.rid,ch):null;const offU=offl?URL.createObjectURL(offl):null;
   if(offl&&!isIQ(S.quran.rid)){const rid=S.quran.rid,k=ch+':'+rid,au=qAudio();QMODE='ch';QV=null;if(au.dataset.k!==k){au.dataset.k=k;au.dataset.url=offU;au.src=offU;au.load()}S.quran.cur=k;
    /* توقيت الآيات: من الكاش أو النت، وإذا ماكو نت نوزّعها تقريبياً */
    try{const j=await Promise.race([qget(`/chapter_recitations/${rid}/${ch}?segments=true`,`q:cr2:${rid}:${ch}`),new Promise((_,r)=>setTimeout(()=>r(new Error('t')),navigator.onLine?8000:1500))]);const af=j.audio_file||{};if(S.quran.ch!==ch||S.quran.rid!==rid)return;

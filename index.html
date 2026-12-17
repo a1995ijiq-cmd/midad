@@ -193,7 +193,7 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 .askbar .asktx{flex:1;min-width:0;display:grid;gap:1px}.askbar .asktx b{font-size:15px}.askbar .asktx small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.askbar .askgo{color:var(--mute);font-size:14px}
 
 #qmini{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);width:min(440px,calc(100% - 24px));z-index:60;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:8px;align-items:center;padding:7px 8px 9px;border-radius:18px;background:linear-gradient(135deg,rgb(14 58 42/.96),rgb(8 38 27/.96));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;box-shadow:0 10px 28px rgb(0 0 0/.28),inset 0 1px 0 rgb(255 255 255/.08);border:1px solid rgb(233 196 106/.18);overflow:hidden;animation:qmin .32s cubic-bezier(.23,1,.32,1)}
-#qmini.inrd{bottom:calc(env(safe-area-inset-bottom) + 14px)}
+#qmini.inrd{bottom:calc(env(safe-area-inset-bottom) + 14px)}#qmini{transition:bottom .35s cubic-bezier(.23,1,.32,1),width .35s cubic-bezier(.23,1,.32,1),left .35s cubic-bezier(.23,1,.32,1);border-radius:22px;box-shadow:0 8px 22px rgb(0 0 0/.22),inset 0 1px 0 rgb(255 255 255/.08)}body.hasmini #view{padding-bottom:calc(168px + env(safe-area-inset-bottom) * .45)!important}#qmini .qmp{width:40px;height:40px}#qmini .qmic{width:36px;height:36px}
 @keyframes qmin{from{opacity:0;transform:translate(-50%,14px) scale(.97)}}
 #qmini button{color:#fff;display:inline-flex;align-items:center;transition:transform .16s cubic-bezier(.23,1,.32,1)}#qmini button:active{transform:scale(.94)}
 #qmini .qmo{grid-column:1}#qmini .qmmid{grid-column:2;min-width:0;display:grid;cursor:pointer}#qmini .qmsub{font-size:11px;opacity:.68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:14px;line-height:1.3}
@@ -3969,7 +3969,7 @@ async function qGoPlaying(){const au=$('#qaudio');const ch=S.quran.ch;await open
 const QAT={};let qMiniT=0,qMiniK='';
 function qMiniAyah(){const au=$('#qaudio');if(!au)return null;if(QMODE==='v'&&QV&&QV[QVi])return QV[QVi].k;if(!QTS||!QTS.length)return null;const ms=au.currentTime*1000;let lo=0,hi=QTS.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(ms<QTS[m].f)hi=m-1;else if(ms>=QTS[m].t)lo=m+1;else return QTS[m].k}return null}
 function qMiniPaint(m){const md=m.dataset.md,au=md==='d'?MFDA:$('#qaudio');if(!m||!au)return;
- m.classList.toggle('inrd',!!($('#reader')&&$('#reader').classList.contains('on')));const pp=au.duration>0?au.currentTime/au.duration:0;m.style.setProperty('--qp',(pp*100).toFixed(2)+'%');
+ m.classList.toggle('inrd',!!($('#reader')&&$('#reader').classList.contains('on')));qMiniDock(m);const pp=au.duration>0?au.currentTime/au.duration:0;m.style.setProperty('--qp',(pp*100).toFixed(2)+'%');
  m.querySelector('.qmp').innerHTML=au.paused?'<i class="ph-fill ph-play"></i>':'<i class="ph-fill ph-pause"></i>';m.classList.toggle('pz',au.paused);
  const box=m.querySelector('.qmay');
  if(md==='d'){const T=MFDT||{};m.querySelector('.qmsub').textContent='مفاتيح الجنان'+(T.n?' · '+T.n:'');if(box.dataset.s!=='d:'+T.t){box.dataset.s='d:'+T.t;qMiniK='';box.innerHTML=`<span class="qmtx qmname">${esc(T.t||'دعاء')}</span>`;qMiniMarq(box)}return}
@@ -3998,6 +3998,10 @@ function qMiniWord(m,box,k,au){if(m._raf)return;const loop=()=>{m._raf=0;if(!doc
    const lo=sp._W-(sp._b+sp._SW),hi=-sp._b;tx=sp._SW<=sp._W?lo:Math.max(lo,Math.min(hi,tx));sp._tx=tx;
    const now=performance.now(),dt=Math.min(64,now-(sp._t||now));sp._t=now;sp._x=sp._x==null?tx:sp._x+(tx-sp._x)*(1-Math.exp(-dt/120));sp.style.transform=`translateX(${sp._x.toFixed(2)}px)`}}
   if(!au.paused||(sp&&sp._x!=null&&sp._tx!=null&&Math.abs(sp._x-sp._tx)>.5))m._raf=requestAnimationFrame(loop);else m._raf=setTimeout(()=>{m._raf=0;qMiniWord(m,box,qMiniK,au)},300)};m._raf=requestAnimationFrame(loop)}
+/* مكان الكبسولة: فوق شريط التنقل مباشرة وبنفس عرضه، كأنها جزء منه؛ وبالقارئ تنزل لأسفل الشاشة */
+function qMiniDock(m){const nv=document.querySelector('.nav');const inrd=m.classList.contains('inrd');let b='',w='';
+ if(!inrd&&nv&&nv.offsetParent!==null){const r=nv.getBoundingClientRect();if(r.height>0&&r.top<innerHeight){b=Math.round(innerHeight-r.top+8)+'px';w=Math.round(r.width)+'px';m.style.left=Math.round(r.left+r.width/2)+'px'}}
+ if(!b)m.style.left='';if(m.style.bottom!==b)m.style.bottom=b;if(m.style.width!==w)m.style.width=w;document.body.classList.add('hasmini')}
 function qMiniMarq(box){const sp=box.firstChild;if(!sp)return;requestAnimationFrame(()=>{const over=sp.scrollWidth-box.clientWidth;sp.style.setProperty('--qx',Math.max(0,over)+'px');sp.style.setProperty('--qd',Math.max(6,over/28)+'s');sp.classList.toggle('mv',over>4)})}
 /* الدعاء يكمل يشتغل حتى لو طلعت من المفاتيح وفتحت كتاب: نحفظ عنصر الصوت بمكان ثابت بالصفحة */
 let MFDA=null,MFDT=null;
@@ -4007,13 +4011,13 @@ function qMini(){const au=$('#qaudio');let m=$('#qmini');
  const duaVis=MFDA&&MFDA.closest&&MFDA.closest('#mfaud');const dua=MFDA&&MFDA.getAttribute('src')&&!duaVis&&(!MFDA.paused||(m&&m.dataset.md==='d'));
  const qok=au&&!$('#qview')&&au.getAttribute('src')&&!au.getAttribute('src').startsWith('data:')&&(!au.paused||(m&&m.dataset.md==='q'));
  const md=dua&&(!au||au.paused||!qok)?'d':qok?'q':null;
- if(!md){if(m)m.remove();clearInterval(qMiniT);qMiniK='';return}
+ if(!md){if(m)m.remove();clearInterval(qMiniT);qMiniK='';document.body.classList.remove('hasmini');return}
  if(m&&m.dataset.md!==md){m.remove();m=null;qMiniK=''}
  if(!m){m=document.createElement('div');m.id='qmini';m.dataset.md=md;m.innerHTML=`<button class="qmo" aria-label="${md==='d'?'فتح الدعاء':'فتح القرآن على الآية'}"><span class="qmic"><i class="ph-fill ph-${md==='d'?'hands-praying':'book-open-text'}"></i><i class="qmeq"><b></b><b></b><b></b></i></span></button><div class="qmmid"><div class="qmay"></div><small class="qmsub"></small></div><button class="qmp" aria-label="تشغيل/إيقاف"></button><button class="qmx" aria-label="إيقاف"><i class="ph-bold ph-x"></i></button><i class="qmbar"></i>`;document.body.appendChild(m);
   const A=()=>md==='d'?MFDA:au,go=()=>{if(md==='d'){if(MFDT&&MFDT.i!=null)mfRead(MFDT.i)}else qGoPlaying()};
   m.querySelector('.qmo').onclick=go;m.querySelector('.qmmid').onclick=go;
   m.querySelector('.qmp').onclick=()=>{const x=A();if(!x)return;if(x.paused){if(md==='q')qWantPlay=true;x.play().catch(()=>{})}else{if(md==='q')qWantPlay=false;x.pause()}};
-  m.querySelector('.qmx').onclick=()=>{const x=A();if(md==='q')qWantPlay=false;if(x)x.pause();if(md==='d'){MFDA=null}m.remove();clearInterval(qMiniT);qMiniK=''}}
+  m.querySelector('.qmx').onclick=()=>{const x=A();if(md==='q')qWantPlay=false;if(x)x.pause();if(md==='d'){MFDA=null}m.remove();clearInterval(qMiniT);qMiniK='';document.body.classList.remove('hasmini')}}
  clearInterval(qMiniT);qMiniT=setInterval(()=>{if(!document.body.contains(m)){clearInterval(qMiniT);return}qMiniPaint(m)},md==='q'?200:500);qMiniPaint(m)}
 /* تشغيل متواصل بالخلفية: نجهّز رابط السورة الجاية مسبقاً ونبدّله بنفس لحظة انتهاء السورة (آيفون يوقف الصفحة إذا انتظرنا تحميل)، ونعالج التقطّع والإيقاف غير المقصود */
 let QNEXT=null,qStallT=0;

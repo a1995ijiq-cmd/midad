@@ -193,7 +193,8 @@ input[type=range]{accent-color:var(--gold);width:140px;height:44px}
 .askbar .asktx{flex:1;min-width:0;display:grid;gap:1px}.askbar .asktx b{font-size:15px}.askbar .asktx small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.askbar .askgo{color:var(--mute);font-size:14px}
 
 #qmini{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);width:min(440px,calc(100% - 24px));z-index:60;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:8px;align-items:center;padding:7px 8px 9px;border-radius:18px;background:linear-gradient(135deg,rgb(14 58 42/.96),rgb(8 38 27/.96));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;box-shadow:0 10px 28px rgb(0 0 0/.28),inset 0 1px 0 rgb(255 255 255/.08);border:1px solid rgb(233 196 106/.18);overflow:hidden;animation:qmin .32s cubic-bezier(.23,1,.32,1)}
-#qmini.inrd{bottom:calc(env(safe-area-inset-bottom) + 14px)}#qmini{transition:bottom .35s cubic-bezier(.23,1,.32,1),width .35s cubic-bezier(.23,1,.32,1),left .35s cubic-bezier(.23,1,.32,1);border-radius:22px;box-shadow:0 8px 22px rgb(0 0 0/.22),inset 0 1px 0 rgb(255 255 255/.08)}body.hasmini #view{padding-bottom:calc(168px + env(safe-area-inset-bottom) * .45)!important}#qmini .qmp{width:40px;height:40px}#qmini .qmic{width:36px;height:36px}
+#qmini.inrd{bottom:calc(env(safe-area-inset-bottom) + 14px)}#qmini{transition:bottom .35s cubic-bezier(.23,1,.32,1),width .35s cubic-bezier(.23,1,.32,1),left .35s cubic-bezier(.23,1,.32,1);border-radius:22px;box-shadow:0 8px 22px rgb(0 0 0/.22),inset 0 1px 0 rgb(255 255 255/.08)}body.hasmini #view{padding-bottom:calc(168px + env(safe-area-inset-bottom) * .45)!important}
+body.hasmini #qview{padding-bottom:calc(96px + env(safe-area-inset-bottom))}#qmini .qmp{width:40px;height:40px}#qmini .qmic{width:36px;height:36px}
 @keyframes qmin{from{opacity:0;transform:translate(-50%,14px) scale(.97)}}
 #qmini button{color:#fff;display:inline-flex;align-items:center;transition:transform .16s cubic-bezier(.23,1,.32,1)}#qmini button:active{transform:scale(.94)}
 #qmini .qmo{grid-column:1}#qmini .qmmid{grid-column:2;min-width:0;display:grid;cursor:pointer}#qmini .qmsub{font-size:11px;opacity:.68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:14px;line-height:1.3}
@@ -4142,7 +4143,7 @@ new MutationObserver(()=>{if(MFDA&&!MFDA.isConnected){let h=$('#audhold');if(!h)
 function mfDock(a,t,n){if(!a||a._mfd)return;a._mfd=1;a.addEventListener('play',()=>{MFDA=a;MFDT={t,n,i:mfCur&&mfCur.i};const q=$('#qaudio');if(q&&!q.paused){qWantPlay=false;q.pause()}qMini()});a.addEventListener('pause',()=>qMini());a.addEventListener('ended',()=>qMini())}
 function qMini(){const au=$('#qaudio');let m=$('#qmini');
  const duaVis=MFDA&&MFDA.closest&&MFDA.closest('#mfaud');const dua=MFDA&&MFDA.getAttribute('src')&&!duaVis&&(!MFDA.paused||(m&&m.dataset.md==='d'));
- const qok=au&&!$('#qview')&&au.getAttribute('src')&&!au.getAttribute('src').startsWith('data:')&&(!au.paused||(m&&m.dataset.md==='q'));
+ const qok=au&&au.getAttribute('src')&&!au.getAttribute('src').startsWith('data:')&&(!au.paused||(m&&m.dataset.md==='q'));
  const md=dua&&(!au||au.paused||!qok)?'d':qok?'q':null;
  if(!md){if(m)m.remove();clearInterval(qMiniT);qMiniK='';document.body.classList.remove('hasmini');return}
  if(m&&m.dataset.md!==md){m.remove();m=null;qMiniK=''}

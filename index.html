@@ -3878,7 +3878,7 @@ function qSceneName(){let s=S.set.qscene&&QSCN[S.set.qscene]?S.set.qscene:'night
 function qSceneCls(){const n=qSceneName();return 'sc-'+n+(QSDK[n]?' td':' tl')}
 function qScene(mode){const b=$('#qbg'),v=$('#qview');if(!b||!v)return;const on=mode==='list'||S.set.qscene!=='classic',sc=qSceneCls();
  b.className='qbg'+(on?' on '+sc:'');v.className=v.className.replace(/\b(sc-\w+|td|tl|scn|qlx)\b/g,'').trim();if(on)v.classList.add('scn',...sc.split(' '));v.classList.toggle('qlx',mode==='list');
- const fr=v.closest('.reader')||$('#frame');if(fr){fr.className=fr.className.replace(/\bsc-\w+\b/g,'').trim();if(on)fr.classList.add(sc.split(' ')[0])}}
+ const fr=v.closest('.reader')||$('#frame');if(fr){fr.className=fr.className.replace(/\bsc-\w+\b/g,'').trim();if(on)fr.classList.add(sc.split(' ')[0])}setTimeout(qMini,0)}
 const qJuz=c=>{const pg=(c.pages||[0])[0]||1;return pg<=21?1:Math.min(30,Math.floor((pg-2)/20)+1)};
 const qRing=(p,t)=>`<span class="qring" style="--p:${p}%"><i>${t}</i></span>`;
 function qCarFx(){const car=$('#qcar');if(!car||car._raf)return;car._raf=requestAnimationFrame(()=>{car._raf=0;const r=car.getBoundingClientRect(),cx=r.left+r.width/2;let best=null,bd=1e9;
@@ -4163,7 +4163,7 @@ new MutationObserver(()=>{if(MFDA&&!MFDA.isConnected){let h=$('#audhold');if(!h)
 function mfDock(a,t,n){if(!a||a._mfd)return;a._mfd=1;a.addEventListener('play',()=>{MFDA=a;MFDT={t,n,i:mfCur&&mfCur.i};const q=$('#qaudio');if(q&&!q.paused){qWantPlay=false;q.pause()}qMini()});a.addEventListener('pause',()=>qMini());a.addEventListener('ended',()=>qMini())}
 function qMini(){const au=$('#qaudio');let m=$('#qmini');
  const duaVis=MFDA&&MFDA.closest&&MFDA.closest('#mfaud');const dua=MFDA&&MFDA.getAttribute('src')&&!duaVis&&(!MFDA.paused||(m&&m.dataset.md==='d'));
- const qok=au&&au.getAttribute('src')&&!au.getAttribute('src').startsWith('data:')&&(!au.paused||(m&&m.dataset.md==='q'));
+ const qok=au&&!$('#qview.scn:not(.qlx),#qview:not(.qlx):not(.scn)')&&au.getAttribute('src')&&!au.getAttribute('src').startsWith('data:')&&(!au.paused||(m&&m.dataset.md==='q'));
  const md=dua&&(!au||au.paused||!qok)?'d':qok?'q':null;
  if(!md){if(m)m.remove();clearInterval(qMiniT);qMiniK='';document.body.classList.remove('hasmini');return}
  if(m&&m.dataset.md!==md){m.remove();m=null;qMiniK=''}

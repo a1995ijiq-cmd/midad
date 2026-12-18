@@ -1792,6 +1792,29 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 .qv.qlx .qsr,.qv.qlx .qgo,.qv.qlx .qvs,.qv.qlx .qseg,.qsds div,.qsdp,.qsda button:not(.pr),.qsdr,.qv.scn .qframe,.qv.scn .qnb,.qthm,.qls{background:color-mix(in srgb,var(--qtop) 78%,var(--qtx) 6%)!important}
 .qv.qlx .qsr{content-visibility:auto;contain-intrinsic-size:auto 78px}
 .qcd{contain:layout style}
+/* ===== نهج البلاغة: بطاقات فخمة لكل خطبة وكتاب وحكمة ===== */
+#page.njpg .pw{max-width:44em}
+#page.njpg .rh{margin-bottom:.4em}
+#page.njpg p{font-size:1em;text-align:justify;margin:.3em 0;text-wrap:pretty}
+#page.njpg .njbab{margin:.6em 0 1em}
+.njcard{--tc:#b8892b;position:relative;margin:0 0 1em;padding:.85em 1.05em .7em;border-radius:20px;background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 9%,transparent),color-mix(in srgb,var(--tc) 3%,transparent));border:1px solid color-mix(in srgb,var(--tc) 22%,transparent);box-shadow:0 1px 0 rgb(255 255 255/.5) inset,0 6px 18px -12px color-mix(in srgb,var(--tc) 60%,transparent);animation:njin .45s cubic-bezier(.23,1,.32,1) both;animation-delay:var(--d,0ms)}
+.njcard::before{content:"";position:absolute;inset-block:14px;inset-inline-start:0;width:3px;border-radius:3px;background:linear-gradient(var(--tc),color-mix(in srgb,var(--tc) 30%,transparent))}
+.njcard.t-kutub{--tc:#1f7a8c}.njcard.t-hikam{--tc:#2f8a5b}
+@keyframes njin{from{opacity:0;transform:translateY(8px)}}
+.njcard .njn{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 .45em;text-align:start}
+.njcard .njb{display:inline-flex;align-items:center;gap:6px;font:700 .74em/1 Tajawal,"IBM Plex Sans Arabic",sans-serif;padding:7px 12px 7px 13px;border-radius:999px;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 85%,#fff),var(--tc));box-shadow:0 4px 12px -4px color-mix(in srgb,var(--tc) 70%,transparent)}
+.njcard .njb i{font-size:1.15em}
+.njcard .njb.sm{background:color-mix(in srgb,var(--tc) 14%,transparent);color:var(--tc);box-shadow:none;font-size:.68em;padding:5px 10px}
+.njcard .njcp{margin-inline-start:auto;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--tc);background:color-mix(in srgb,var(--tc) 10%,transparent);font-size:16px;transition:transform .16s cubic-bezier(.23,1,.32,1),background .2s}
+.njcard .njcp:active{transform:scale(.9);background:color-mix(in srgb,var(--tc) 22%,transparent)}
+.njcard .njn h4{flex-basis:100%;font:700 1.02em/1.75 eKalem,Amiri,serif;margin:0;color:color-mix(in srgb,var(--tc) 70%,currentColor)}
+.njcard.t-hikam p{font-size:1.04em}
+.njcard.t-hikam::after{content:"”";position:absolute;top:.1em;left:.35em;font:700 3.4em/1 Amiri,serif;color:var(--tc);opacity:.13;pointer-events:none}
+.njcard.cont{padding-top:.6em}
+.njcard .njs{margin:.6em 0 .2em;color:var(--tc)}
+.reader[data-t=night] .njcard{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 14%,transparent),color-mix(in srgb,var(--tc) 5%,transparent));box-shadow:none}
+@media (min-width:700px){.njcard{padding:1em 1.4em .85em}#page.njpg .pw{font-size:1.1em}}
+@media (prefers-reduced-motion:reduce){.njcard{animation:none}}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -2436,10 +2459,22 @@ const NJ_LBL={khutab:'الخطبة',kutub:'الكتاب',hikam:'الحكمة'};
 function nahjBlocks(d){const blocks=[],marks=[];
  d.secs.forEach(sc=>{const H={k:'H',t:sc.t,sub:sc.k==='intro'?'':sc.full};blocks.push(H);marks.push({b:H,title:sc.t,level:1,sec:sc.k});
   sc.items.forEach((it,n)=>{const num=n+1;let ttl=(it.t||'').replace(/^\(|\)$/g,'').replace(/\s{2,}/g,' ').trim();
-   if(sc.k!=='intro'){const nb={k:'n',t:sc.k==='hikam'?'':ttl,num,lbl:NJ_LBL[sc.k]};blocks.push(nb);
+   let nb=null;if(sc.k!=='intro'){nb={k:'n',t:sc.k==='hikam'?'':ttl,num,lbl:NJ_LBL[sc.k],sec:sc.k};blocks.push(nb);
     const first=(it.b.find(x=>typeof x==='string')||'');marks.push({b:nb,key:sc.k+':'+num,title:`${NJ_LBL[sc.k]} ${ar(num)}${sc.k==='hikam'?' · '+first.slice(0,38)+'…':(x=>x?' · '+x.slice(0,46):'')(ttl.replace(/^\(?(و?من (خطبة|كلام|كتاب|وصية|عهد|دعاء) له)( عليه السلام)?:?/,'').replace(/[()]/g,'').trim())}`,level:2})}
-   it.b.forEach(x=>{if(typeof x==='string')blocks.push({k:'p',t:x});else blocks.push({k:'s',t:x.h})})})});
+   it.b.forEach(x=>{if(typeof x==='string')blocks.push({k:'p',t:x,own:nb});else blocks.push({k:'s',t:x.h,own:nb})})})});
  return {blocks,marks}}
+/* نهج البلاغة: صفحات أملى (الحكم القصيرة تتجمع بنفس الصفحة) بدل صفحة لكل خطبة */
+const njLim=()=>{const a=Math.max(1,(innerWidth*innerHeight)/(390*844));return Math.round(2600*Math.min(3,Math.pow(a,.85))/100)*100};
+function njPaginate(blocks,lim){lim=lim||2600;const pages=[];let cur=[],n=0;
+ blocks.forEach(b=>{const L=b.t.length,last=cur[cur.length-1];const glued=last&&last.k==='n';/* ما نفصل عنوان الخطبة عن أول فقرة منها */
+  if(cur.length&&!glued&&(b.k==='H'||n+L>lim||(b.k==='n'&&n>lim*.6))){pages.push(cur);cur=[];n=0}cur.push(b);n+=L});
+ if(cur.length)pages.push(cur);return pages}
+/* نحوّل مكان القراءة والعلامات والتظليل من الترقيم القديم للجديد حتى ما يضيع شي */
+function njMigrate(e,id,oldP,newP){try{const where=new Map();newP.forEach((pg,i)=>pg.forEach((b,j)=>where.set(b,[i+1,j])));
+ const mapPI=(p,i)=>{const pg=oldP[p-1];if(!pg)return null;const b=pg[i!=null?i:0];return b?where.get(b):null};
+ if(e.p){const w=mapPI(e.p,0);if(w)e.p=w[0]}e.sy=0;
+ if(e.marks)e.marks=e.marks.map(m=>{const o=mkOf(m),k=o.k.split(':');const w=mapPI(+k[1],0);return w?{...o,k:`0:${w[0]}`}:o});
+ const am=ANN()[id];if(am){const nm={};Object.keys(am).forEach(k=>{const q=k.split(':');const w=mapPI(+q[1],+q[2]);nm[w?`0:${w[0]}:${w[1]}`:k]=am[k]});ANN()[id]=nm}save()}catch(err){}}
 async function njGo(sec){njJump=sec||null;const b=NJB();remember(b);openReader(b.id)}
 let njF='all',njH=Math.floor(Math.random()*8),njOpen='';
 function nahj(){
@@ -4510,7 +4545,7 @@ async function openReader(id,jump){
    if(!b.a&&j.meta&&j.meta.info){const m=String(j.meta.info).match(/المؤلف[:：]\s*([^\n]+)/);if(m){b.a=m[1].trim().slice(0,60);remember(b)}}
    e.p=Math.max(1,Math.min(e.p||1,R.pages.length));await ensurePage(e.p);save();drawPage(0);prefetchTr(e.p);
   }else if(b.kind==='nahj'){
-   const d=await nahjData();const {blocks,marks}=nahjBlocks(d);R.parts=[{t:b.t}];e.parts=1;R.pages=paginate(blocks);e.pages=R.pages.length;
+   const d=await nahjData();const {blocks,marks}=nahjBlocks(d);R.parts=[{t:b.t}];e.parts=1;{const lim=njLim();R.pages=njPaginate(blocks,lim);if(e.njv!==2){njMigrate(e,b.id,paginate(blocks),R.pages);e.njv=2;e.njl=lim}else if(e.njl!==lim){njMigrate(e,b.id,njPaginate(blocks,e.njl||2600),R.pages);e.njl=lim}}e.pages=R.pages.length;
    const pos=new Map();R.pages.forEach((pg,i)=>pg.forEach(x=>pos.set(x,i+1)));R.toc=marks.map(m=>({title:m.title,page:pos.get(m.b),level:m.level,sec:m.sec,key:m.key}));
    if(njJump){const t=R.toc.find(x=>x.sec===njJump||x.key===njJump);if(t)e.p=t.page;njJump=null}
    e.p=Math.max(1,Math.min(e.p||1,e.pages));save();drawPage(0);
@@ -4573,16 +4608,25 @@ function askJumpText(){if(!ASKJ||!R||ASKJ.id!==R.id||!R.pages||!ASKJ.snip)return
  if(sn.length>8){const k=sn.slice(0,40);for(let i=0;i<R.pages.length&&hit<0;i++){if(askN(blocksText(R.pages[i])).includes(k))hit=i}}
  if(hit<0&&ASKJ.p&&!ASKJ.seg)hit=Math.min(R.pages.length,ASKJ.p)-1;const k2=sn.slice(0,30);ASKJ=null;if(hit<0)return;e.p=hit+1;
  setTimeout(()=>{const els=[...document.querySelectorAll('#page p,#page h2,#page h3')];const el=els.find(x=>askN(x.textContent).includes(k2.slice(0,22)));if(el){el.scrollIntoView({block:'center'});el.classList.add('askflash');setTimeout(()=>el.classList.remove('askflash'),3200)}},450)}
+const NJ_IC={khutab:'megaphone-simple',kutub:'envelope-simple-open',hikam:'quotes'};
+/* كل خطبة/كتاب/حكمة بطاقة لحالها بلون نوعها، وإذا كملت من الصفحة اللي قبلها تبين «تتمة» */
+function njGroup(blocks,arr){let out='',open=false;const close=()=>{if(open){out+='</section>';open=false}};
+ blocks.forEach((b,i)=>{
+  if(b.k==='H'){close();out+=arr[i];return}
+  if(b.k==='n'){close();out+=`<section class="njcard t-${b.sec}" style="--d:${Math.min(i,8)*40}ms"><header class="njn"><span class="njb"><i class="ph-fill ph-${NJ_IC[b.sec]||'scroll'}"></i>${b.lbl} ${ar(b.num)}</span><button class="njcp" data-act="njcp" aria-label="نسخ"><i class="ph ph-copy"></i></button>${b.t?`<h4>${esc(b.t)}</h4>`:''}</header>`;open=true;return}
+  if(!open){const o=b.own;out+=`<section class="njcard cont${o?' t-'+o.sec:''}">${o?`<header class="njn"><span class="njb sm"><i class="ph ph-arrow-bend-down-left"></i>تتمة ${o.lbl} ${ar(o.num)}</span></header>`:''}`;open=true}
+  out+=arr[i]});close();return out}
 function drawPage(dir){askJumpText();
  const e=S.lib[R.id],p=e.p,blocks=R.pages[p-1]||[];
  const am=ANN()[R.id]||{},part=e.part||0;
  const pg=$('#page');pg.style.setProperty('--ry',dir?(dir>0?'-38deg':'38deg'):'0deg');pg.style.setProperty('--org',dir>0?'right center':dir<0?'left center':'center');if(dir)buzz();pg.style.animation='none';void pg.offsetWidth;pg.style.animation='';
  const ptitle=R.parts.length>1?R.parts[part].t:'';
  const head=p===1&&R.parts.length>1?`<h5>${esc(ptitle)}</h5>`:'';
- const body=blocks.map((b,i)=>{if(b.k==='h')return `<h4>${esc(b.t)}</h4>`;if(b.k==='H')return `<div class="njbab"><i></i><h3>${esc(b.t)}</h3>${b.sub?`<small>${esc(b.sub)}</small>`:''}<i></i></div>`;if(b.k==='n')return `<div class="njn"><span>${b.lbl} ${ar(b.num)}</span>${b.t?`<h4>${esc(b.t)}</h4>`:''}</div>`;if(b.k==='s')return `<h5 class="njs">${esc(b.t)}</h5>`;const a=am[`${part}:${p}:${i}`]||{};const t=a.text!=null?a.text:b.t;
+ const bodyArr=blocks.map((b,i)=>{if(b.k==='h')return `<h4>${esc(b.t)}</h4>`;if(b.k==='H')return `<div class="njbab"><i></i><h3>${esc(b.t)}</h3>${b.sub?`<small>${esc(b.sub)}</small>`:''}<i></i></div>`;if(b.k==='n')return `<div class="njn"><span>${b.lbl} ${ar(b.num)}</span>${b.t?`<h4>${esc(b.t)}</h4>`:''}</div>`;if(b.k==='s')return `<h5 class="njs">${esc(b.t)}</h5>`;const a=am[`${part}:${p}:${i}`]||{};const t=a.text!=null?a.text:b.t;
   const inner=t.includes('\t')?t.split('\t').map(x=>`<span>${esc(x)}</span>`).join(''):esc(t);
-  return `<p data-i="${i}" class="${b.k==='v'?'verse ':''}${t.includes('\t')?'bayt ':''}${a.c?'c-'+a.c+' ':''}${a.text!=null?'edited':''}">${inner}${a.note?`<button class="nb" data-note="${i}" aria-label="ملاحظة"><i class="ph-fill ph-note"></i></button>`:''}</p>${a.add?`<p class="mine" data-i="${i}">${esc(a.add)}</p>`:''}`}).join('');
- pg.innerHTML=`<div class="pw"><div class="rh"><span>${esc(R.b.t)}</span><span>${esc(ptitle)}</span></div>${head}${body}<div class="rf">${ar(p)}</div></div>`;
+  return `<p data-i="${i}" class="${b.k==='v'?'verse ':''}${t.includes('\t')?'bayt ':''}${a.c?'c-'+a.c+' ':''}${a.text!=null?'edited':''}">${inner}${a.note?`<button class="nb" data-note="${i}" aria-label="ملاحظة"><i class="ph-fill ph-note"></i></button>`:''}</p>${a.add?`<p class="mine" data-i="${i}">${esc(a.add)}</p>`:''}`});const body=bodyArr.join('');
+ const isNj=R.b.kind==='nahj';pg.classList.toggle('njpg',isNj);
+ pg.innerHTML=`<div class="pw"><div class="rh"><span>${esc(R.b.t)}</span><span>${esc(ptitle)}</span></div>${head}${isNj?njGroup(blocks,bodyArr):body}<div class="rf">${ar(p)}</div></div>`;
  pg.scrollTop=0;if(R.restore){R.restore=false;if(e.sy>0&&e.syp===`${part}:${p}`){const y=e.sy;requestAnimationFrame(()=>{pg.scrollTop=y*pg.scrollHeight})}if(p>1||part>0)toast(`رجعناك لمكانك: صفحة ${ar(p)}`)}const pr=$('#rprog');pr.max=R.pages.length;pr.value=p;rfill(pr);
  const parts=R.parts.length;e.pct=(part+p/R.pages.length)/parts*100;save();
  $('#rpg').textContent=`صفحة ${ar(p)} من ${ar(R.pages.length)}${parts>1?` · الجزء ${ar(part+1)} من ${ar(parts)}`:''}`;
@@ -4987,6 +5031,7 @@ document.addEventListener('click',async ev=>{
  if(a==='njnext'){njOff++;njPaint();return}
  if(a==='njtoday'){njOff=0;njPaint();return}
  if(a==='njcopy'){const x=njItem();try{navigator.clipboard.writeText(`${x[0]}\n— الإمام علي (ع)، نهج البلاغة، الحكمة ${ar(x[1])}`).then(()=>toast('نُسخت الحكمة'))}catch(e){}return}
+ if(a==='njcp'){const c=t.closest('.njcard');if(c){const h=c.querySelector('.njb'),tx=[...c.querySelectorAll('p')].map(x=>x.textContent.trim()).join('\n');try{navigator.clipboard.writeText(`${tx}\n— الإمام علي (ع)، نهج البلاغة، ${h?h.textContent.trim():''}`).then(()=>toast('نُسخ النص'))}catch(e){}}return}
  if(a==='njhread'){njGo('hikam:'+njItem()[1]);return}
  if(a==='qlist'){quranList();$('#qview').scrollTop=0;return}
  if(a==='qplay'){quranPlay();return}

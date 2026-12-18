@@ -4104,9 +4104,20 @@ function qSegs(sg,base,f0){if(!Array.isArray(sg)||!sg.length)return null;const L
 async function qFillSegs(rid,ch){try{const j=await qget(`/recitations/${rid}/by_chapter/${ch}?per_page=300&fields=segments`,`q:vb2:${rid}:${ch}`);if(S.quran.ch!==ch||S.quran.rid!==rid||!QTS||!QTS._map)return;
  const by={};QTS.forEach(t=>by[t.k]=t);(j.audio_files||[]).forEach(x=>{if(QTS._map[x.verse_key])return;const t=by[x.verse_key],sg=qSegs(x.segments);if(!t||!sg||!sg.length)return;
   const s0=sg[0].s,e1=Math.max(...sg.map(o=>o.e||o.s)),span=Math.max(1,e1-s0),D=Math.max(1,t.t-t.f),k=D*.95/span;QTS._map[x.verse_key]=sg.map(o=>({w:o.w,s:t.f+(o.s-s0)*k,e:t.f+((o.e||o.s)-s0)*k}))})}catch(e){}}
+/* نكمّل الكلمات اللي ما إلها توقيت (القارئ يوصلها بالكلمة اللي قبلها) ونرتّب التوقيتات، حتى التأشير يمشي كلمة كلمة بدون قفز */
+function qFullSegs(segs,v,k){const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`).length;if(segs._f&&segs._n===n)return segs._f;
+ const by=new Map();segs.forEach(x=>{if(x.w>=1&&(!n||x.w<=n)&&!by.has(x.w))by.set(x.w,x)});const N=n||Math.max(0,...by.keys());const out=[];
+ let i=1;while(i<=N){const x=by.get(i);if(x){out.push({w:i,s:x.s,e:x.e});i++;continue}
+  let j=i;while(j<=N&&!by.has(j))j++;const prev=out[out.length-1],nx=by.get(j);
+  const t0=prev?Math.max(prev.s,(prev.e&&prev.e>prev.s?prev.e:prev.s)):(nx?nx.s-150*(j-i):0),t1=nx?nx.s:(prev?(prev.e>prev.s?prev.e:prev.s)+350*(j-i):t0+350*(j-i));
+  if(prev&&!(prev.e>prev.s)&&nx){/* ما عندنا نهاية للسابقة: نقسم المسافة بالتساوي ويّاها */const st=(nx.s-prev.s)/(j-i+1);for(let q=i;q<j;q++)out.push({w:q,s:prev.s+st*(q-i+1)})}
+  else{const st=Math.max(0,t1-t0)/(j-i);for(let q=i;q<j;q++)out.push({w:q,s:t0+st*(q-i)})}
+  i=j}
+ for(let q=1;q<out.length;q++)if(out[q].s<out[q-1].s)out[q].s=out[q-1].s;
+ segs._f=out;segs._n=n;return out}
 let qLastW=null;
 function qMarkW(k,ms){const v=$('#qview');if(!v)return;let segs=null;if(QMODE==='v'&&QV&&QV[QVi])segs=QV[QVi].w;else if(QTS&&QTS._map)segs=QTS._map[k];
- if(!segs){if(qLastW){qLastW.classList.remove('qwon');qLastW=null}return}let w=null;for(let i=0;i<segs.length;i++){if(segs[i].s<=ms)w=segs[i].w;else break}
+ if(!segs){if(qLastW){qLastW.classList.remove('qwon');qLastW=null}return}const F=qFullSegs(segs,v,k);let w=null;for(let i=0;i<F.length;i++){if(F[i].s<=ms)w=F[i].w;else break}
  const el=w?v.querySelector(`.qa[data-k="${k}"] .qw[data-w="${w}"]`):null;if(el===qLastW)return;if(qLastW)qLastW.classList.remove('qwon');qLastW=el;if(el)el.classList.add('qwon')}
 let QTS=null,qLastK='',qUserScroll=0,QMODE='ch',QV=null,QVi=0,QSTART=0;
 function qFollow(ms){const v=$('#qview');if(!v)return;

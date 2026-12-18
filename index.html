@@ -4561,6 +4561,8 @@ function qStart(ay){const au=qAudio();qWantPlay=true;au.muted=false;
  qPrep().then(()=>{clearTimeout(slow);au.muted=false;if(qWantPlay)qPlayNow(want)}).catch(()=>{clearTimeout(slow);au.muted=false;toast('تعذّر تحميل التلاوة — تأكد من الاتصال')})}
 async function quranPlay(){const au=$('#qaudio');if(au&&!au.paused){qWantPlay=false;au.pause();return}
  if(QSTART){const a=QSTART;QSTART=0;qStart(a);return}
+ /* بوضع الصفحات: إذا الصفحة المفتوحة ما بيها الآية الحالية، يبدأ القارئ من أول آية بهذي الصفحة */
+ if($('#qview.qpm')){const pg=qBookCur(),q0=pg&&pg.querySelector('.qa');if(q0){const cur=qLastK&&+qLastK.split(':')[0]===S.quran.ch?+qLastK.split(':')[1]:S.quran.ay;if(!(cur&&pg.querySelector(`.qa[data-qa="${cur}"]`))){const f=+q0.dataset.qa;S.quran.ay=f;qLastK='';qUserScroll=0;qExp={ch:S.quran.ch,ay:f};qStart(f);return}}}
  /* أول تشغيل بالسورة: يبدأ من الآية اللي وصلتها (متابعة أو آية مختارة) مو من البداية */
  const fresh=!au||au.dataset.k!==S.quran.ch+':'+S.quran.rid||(au.currentTime<1&&!qWantPlay)||(QMODE==='v'&&QVi===0);
  qStart(fresh&&S.quran.ay>1?S.quran.ay:0)}

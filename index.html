@@ -1830,6 +1830,16 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 .qtools .qdlw{grid-column:1/-1}
 #qgrid .qvh,#qgrid .qvres{grid-column:1/-1}
 .qv.qsrch .qcar,.qv.qsrch .qchint,.qv.qsrch .qgo,.qv.qsrch .qthm,.qv.qsrch .qdlw{display:none!important}
+/* حفظ مكان القراءة بالمكتبة العراقية */
+.lqpos{position:absolute;z-index:6;left:12px;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px}
+.lqtg{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;font:700 13px Tajawal,sans-serif;color:#fff;background:linear-gradient(135deg,#1f6b8a,#124a61);box-shadow:0 8px 20px -6px rgb(0 0 0/.45);transition:transform .16s cubic-bezier(.23,1,.32,1)}
+.lqtg:active{transform:scale(.95)}.lqtg i{color:#ffd77a;font-size:16px}
+.lqf{display:none;align-items:flex-end;gap:8px;padding:10px;border-radius:18px;background:var(--card,#fff);color:var(--ink,#222);box-shadow:0 14px 34px -10px rgb(0 0 0/.45);border:1px solid rgb(127 127 127/.18)}
+.lqpos.open .lqf{display:flex;animation:lqin .25s cubic-bezier(.23,1,.32,1)}@keyframes lqin{from{opacity:0;transform:translateY(6px) scale(.97)}}
+.lqf label{display:grid;gap:4px;font:600 11px Tajawal,sans-serif;opacity:.85}
+.lqf input{width:74px;height:38px;border-radius:11px;border:1px solid rgb(127 127 127/.3);background:rgb(127 127 127/.08);color:inherit;text-align:center;font:700 16px Tajawal,sans-serif}
+.lqf label:first-child input{width:56px}
+.lqsv{height:38px;padding:0 16px;border-radius:11px;background:#1f6b8a;color:#fff;font:700 13.5px Tajawal,sans-serif}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -3482,7 +3492,7 @@ const tabY={};let wasRestored=false;
 function go(t,focus){tabY[tab]=$('#view').scrollTop;tab=t;$('#view').scrollTop=0;render();if(wasRestored&&t!=='explore')$('#view').scrollTop=tabY[t]||0;if(focus)setTimeout(()=>$('#q')?.focus(),60)}
 
 /* ===== الرجوع: زر الرجوع بالنظام وسحب المتصفح وسحب الحافة بالتطبيق المثبّت. كل رجوع يغلق آخر شي مفتوح، وبالرئيسية ما يطلع من التطبيق ===== */
-function qBackStep(){if($('#qsd')){qSurahCardClose();return true}const v=$('#qview');if(v&&!v.classList.contains('qlx')&&$('#qview .qa,#qview .qbar')){quranList();const w=$('#qview');if(w)w.scrollTop=0;return true}return false}
+function qBackStep(){if(R&&R.b&&R.b.kind==='libiq'&&!R.lqSaved&&!R.lqWarned&&$('#reader.on')&&document.querySelector('.lqpos')){R.lqWarned=1;const w=document.querySelector('.lqpos');w.classList.add('open');setTimeout(()=>{const i=$('#lqp');if(i)i.focus()},60);toast('سجّل رقم الصفحة اللي وصلتلها حتى ترجعلها، أو ارجع مرة ثانية');return true}if($('#qsd')){qSurahCardClose();return true}const v=$('#qview');if(v&&!v.classList.contains('qlx')&&$('#qview .qa,#qview .qbar')){quranList();const w=$('#qview');if(w)w.scrollTop=0;return true}return false}
 function backAction(dry){
  if(document.getElementById('ntv')?.classList.contains('on')){if(dry)return true;if($('#ntmenu')?.classList.contains('on'))$('#ntmenu').classList.remove('on');else ntClose();return true}
  const vis=el=>el&&el.offsetParent!==null;
@@ -4618,12 +4628,20 @@ function openFrame(b){
  if(b.kind==='sw'){/* StoryWeaver لا يسمح بالعرض داخل التطبيقات: تُفتح القصة في موقعه */
   const u=`https://storyweaver.org.in/ar/stories/${b.ref}`;const e=S.lib[b.id];if(e){e.pages=0;save()}
   $('#frame').innerHTML=`<div class="swcard">${b.cover?`<img src="${esc(b.cover)}" alt="">`:cover(b)}<h3>${esc(b.t)}</h3>${b.a?`<div class="mut">${esc(b.a)}</div>`:''}${b.d?`<p>${esc(b.d)}</p>`:''}<a class="btn full" href="${esc(u)}" target="_blank" rel="noopener"><i class="ph-fill ph-book-open-text"></i> اقرأ القصة المصوّرة</a><small class="mut">تُفتح في موقع StoryWeaver المجاني (قصص بترخيص مفتوح)، ثم ارجع للتطبيق بسهولة.</small></div>`;return}
- const src=b.kind==='gb'?`https://books.google.com/books?id=${enc(b.ref)}&printsec=frontcover&output=embed&hl=ar`:b.kind==='sw'?`https://storyweaver.org.in/stories/${b.ref}`:b.kind==='aco'?`https://sites.dlib.nyu.edu/viewer/books/${enc(b.ref)}/1?embed=1&lang=ar`:b.kind==='scribd'?`https://www.scribd.com/embeds/${enc(b.ref)}/content?start_page=1&view_mode=scroll`:b.kind==='libiq'?extUrl(b):b.kind==='ia'?`https://archive.org/embed/${enc(b.ref)}`:b.kind==='gut'?b.html:b.link;
+ const src=b.kind==='gb'?`https://books.google.com/books?id=${enc(b.ref)}&printsec=frontcover&output=embed&hl=ar`:b.kind==='sw'?`https://storyweaver.org.in/stories/${b.ref}`:b.kind==='aco'?`https://sites.dlib.nyu.edu/viewer/books/${enc(b.ref)}/1?embed=1&lang=ar`:b.kind==='scribd'?`https://www.scribd.com/embeds/${enc(b.ref)}/content?start_page=1&view_mode=scroll`:b.kind==='libiq'?lqUrl(b):b.kind==='ia'?`https://archive.org/embed/${enc(b.ref)}`:b.kind==='gut'?b.html:b.link;
  const e=S.lib[b.id];e.pages=0;save();
  if(!src){$('#frame').innerHTML=`<div class="lstate" style="color:#555"><b>لا يوجد رابط قراءة لهذا الكتاب</b></div>`;return}
  if(b.kind==='link'&&/epub/i.test(b.ltype||src)){$('#frame').innerHTML=`<div class="lstate" style="color:#555"><b>هذا الكتاب بصيغة EPUB</b><span>افتحه بتطبيق الكتب في جهازك.</span><a class="btn" href="${esc(src)}" target="_blank" rel="noopener">فتح / تحميل ↗</a></div>`;return}
  $('#frame').innerHTML=`<iframe src="${esc(src)}" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade" title="${esc(b.t)}"></iframe><div class="fbar"><span style="flex:1">إذا لم يظهر الكتاب، افتحه من المصدر مباشرة.</span>${b.kind==='aco'?`<button data-acopdf="${esc(b.id)}" style="font-weight:700;color:var(--gold)">PDF ⤓</button>`:''}<a href="${esc(extUrl(b))}" target="_blank" rel="noopener">فتح ↗</a><button aria-label="إخفاء" onclick="this.parentNode.remove()">✕</button></div><div class="ldov">${ldHTML()}</div>`;{const fr=$('#frame'),ov=fr.querySelector('.ldov'),LD=ldRun(ov),ifr=fr.querySelector('iframe');const fin=()=>{LD.done();setTimeout(()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),350)},250)};ifr.addEventListener('load',fin,{once:true});setTimeout(()=>{if(ov.isConnected)fin()},25000)}
-}
+ if(b.kind==='libiq')lqPosUI(b)}
+/* المكتبة العراقية: قارئها موقع خارجي وما يخبرنا بالصفحة، فنحفظ المجلد والصفحة اللي يسجلها القارئ ونفتح عليها المرة الجاية */
+const lqPos=b=>(S.lib[b.id]||{}).lq||null;
+const lqUrl=b=>{const q=lqPos(b)||{};return `https://reader.lib.iq/?bookId=${b.ref}&page=${q.p||1}&volume=${q.v||1}&section=1&lang=ar`};
+function lqPosUI(b){const fr=$('#frame');if(!fr)return;const q=lqPos(b)||{};const d=document.createElement('div');d.className='lqpos';
+ d.innerHTML=`<button class="lqtg" data-act="lqtg" aria-label="وين وصلت"><i class="ph-fill ph-bookmark-simple"></i><span>${q.p?`م${ar(q.v||1)} · ص${ar(q.p)}`:'احفظ مكانك'}</span></button><div class="lqf"><label>المجلد<input id="lqv" type="number" inputmode="numeric" min="1" value="${q.v||1}"></label><label>الصفحة<input id="lqp" type="number" inputmode="numeric" min="1" value="${q.p||''}" placeholder="مثلاً ٥٤٣"></label><button class="lqsv" data-act="lqsave">حفظ</button></div>`;
+ fr.appendChild(d);if(q.p)setTimeout(()=>toast(`رجعناك للمجلد ${ar(q.v||1)}، الصفحة ${ar(q.p)}`),900)}
+function lqSaveNow(){if(!R||!R.b||R.b.kind!=='libiq')return false;const p=+(($('#lqp')||{}).value||0),v=+(($('#lqv')||{}).value||1);if(!p)return false;const e=S.lib[R.b.id];if(!e)return false;
+ e.lq={v:Math.max(1,v),p:Math.max(1,p),at:Date.now()};e.p=p;e.pct=e.pct||1;save();R.lqSaved=1;const t=document.querySelector('.lqtg span');if(t)t.textContent=`م${ar(e.lq.v)} · ص${ar(e.lq.p)}`;document.querySelector('.lqpos')?.classList.remove('open');toast('انحفظ مكانك، ترجعله من تفتح الكتاب');return true}
 function applyR(){
  const r=$('#reader'),s=S.set;r.dataset.t=s.theme;
  const MG=[[12,900],[20,800],[28,760],[40,680],[56,600]],mg=MG[Math.max(0,Math.min(4,s.mg??2))];r.style.setProperty('--rmgx',mg[0]+'px');r.style.setProperty('--rmw',mg[1]+'px');
@@ -5060,6 +5078,9 @@ document.addEventListener('click',async ev=>{
  if(a==='njnext'){njOff++;njPaint();return}
  if(a==='njtoday'){njOff=0;njPaint();return}
  if(a==='njcopy'){const x=njItem();try{navigator.clipboard.writeText(`${x[0]}\n— الإمام علي (ع)، نهج البلاغة، الحكمة ${ar(x[1])}`).then(()=>toast('نُسخت الحكمة'))}catch(e){}return}
+ if(a==='lqtg'){const w=t.closest('.lqpos');if(w){w.classList.toggle('open');if(w.classList.contains('open'))setTimeout(()=>{const i=$('#lqp');if(i)i.focus()},60)}return}
+ if(a==='lqsave'){if(!lqSaveNow())toast('اكتب رقم الصفحة اللي وصلتلها');return}
+ if(a==='lqask'){const ok=lqSaveNow();if(ok||t.dataset.skip){closeSheet&&closeSheet();R&&(R.lqAsked=1);closeReader()}else toast('اكتب رقم الصفحة');return}
  if(a==='njcp'){const c=t.closest('.njk');if(c){const h=c.querySelector('.njb'),tx=[...c.querySelectorAll('p')].map(x=>x.textContent.trim()).join('\n');try{navigator.clipboard.writeText(`${tx}\n— الإمام علي (ع)، نهج البلاغة، ${h?h.textContent.trim():''}`).then(()=>toast('نُسخ النص'))}catch(e){}}return}
  if(a==='njhread'){njGo('hikam:'+njItem()[1]);return}
  if(a==='qlist'){quranList();$('#qview').scrollTop=0;return}

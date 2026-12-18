@@ -1,5 +1,5 @@
 // مداد — يشتغل بدون إنترنت بعد أول فتح
-const CACHE = 'midad-v229';
+const CACHE = 'midad-v230';
 // كاش دائم ما ينمسح ويه التحديثات: الخطوط ومكتبات عرض PDF وإنشائه وملفات التطبيق الثابتة
 const KEEP = 'midad-keep-1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/ph.css', './daily.json', './fonts/ekalem.woff', './fonts/Phosphor.woff', './fonts/Phosphor-Bold.woff', './fonts/Phosphor-Fill.woff', './fonts/Phosphor-Duotone.woff'];
@@ -39,7 +39,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(fromKeep(e.request).then(r => r || caches.match(e.request)).then(r => r || fetch(e.request).then(res => putKeep(e.request, res))));
     return;
   }
-  // صفحة التطبيق: الشبكة أولاً (حتى توصل التحديثات) بمهلة ٤ ثواني، وبعدها الكاش
+  // صفحة التطبيق: تنفتح فوراً من الكاش، وبنفس الوقت نجيب النسخة الجديدة بالخلفية للفتحة الجاية
   const net = fetch(e.request).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return res; });
-  e.respondWith(timed(net, 4000).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html')).then(r => r || net)));
+  e.waitUntil(net.then(() => { }, () => { }));
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : null)).then(r => r || timed(net, 8000)).catch(() => caches.match('./index.html')));
 });

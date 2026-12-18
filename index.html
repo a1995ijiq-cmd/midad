@@ -1839,7 +1839,15 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 #nav .nside button[data-tab=profile] i{font-size:24px!important;transform:none!important}
 #nav .nside button[data-tab=profile].on{box-shadow:0 0 0 2px #1d1a22,0 0 0 4px rgb(255 255 255/.85)!important}
 #nav .nside .mi{display:none!important}
-#nav.mini .nside button{width:42px;height:42px;min-height:42px!important}
+#nav.mini{transform:translateY(4px)!important;margin-inline:auto!important}
+#nav.mini .nmain,#nav.mini .nside{padding:5px}
+#nav.mini .nmain button{min-height:44px!important;gap:0!important}
+#nav.mini .nmain .nl{display:none!important}
+#nav.mini .nmain .npill{top:5px!important;bottom:5px!important;right:calc(5px + var(--i,0) * (100% - 10px) / 4)!important;width:calc((100% - 10px) / 4)!important}
+#nav.mini button i,#nav.mini button.on i{transform:none!important;font-size:22px!important}
+#nav.mini .nside button{width:44px;height:44px;min-height:44px!important}
+#nav.mini .nside button[data-tab=profile] i{font-size:21px!important}
+#nav .nmain,#nav .nside,#nav .nmain button,#nav .nside button{transition:padding .3s cubic-bezier(.23,1,.32,1),min-height .3s cubic-bezier(.23,1,.32,1),width .3s cubic-bezier(.23,1,.32,1),height .3s cubic-bezier(.23,1,.32,1),color .25s ease,box-shadow .25s ease!important}
 body.ui-m #nav .nside i{display:block!important}
 @media (max-width:360px){#nav button{font-size:10.5px!important}#nav .nside button{width:44px;height:44px}}
 </style>

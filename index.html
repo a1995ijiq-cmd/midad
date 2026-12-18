@@ -3388,13 +3388,14 @@ const tabY={};let wasRestored=false;
 function go(t,focus){tabY[tab]=$('#view').scrollTop;tab=t;$('#view').scrollTop=0;render();if(wasRestored&&t!=='explore')$('#view').scrollTop=tabY[t]||0;if(focus)setTimeout(()=>$('#q')?.focus(),60)}
 
 /* ===== الرجوع: زر الرجوع بالنظام وسحب المتصفح وسحب الحافة بالتطبيق المثبّت. كل رجوع يغلق آخر شي مفتوح، وبالرئيسية ما يطلع من التطبيق ===== */
+function qBackStep(){if($('#qsd')){qSurahCardClose();return true}const v=$('#qview');if(v&&!v.classList.contains('qlx')&&$('#qview .qa,#qview .qbar')){quranList();const w=$('#qview');if(w)w.scrollTop=0;return true}return false}
 function backAction(dry){
  if(document.getElementById('ntv')?.classList.contains('on')){if(dry)return true;if($('#ntmenu')?.classList.contains('on'))$('#ntmenu').classList.remove('on');else ntClose();return true}
  const vis=el=>el&&el.offsetParent!==null;
  const rm=$('#rmodal');if(rm&&rm.classList.contains('on')){if(dry)return true;rm.classList.remove('on');return true}
  const pn=document.querySelectorAll('.pnl.on');if(pn.length){if(dry)return true;pn.forEach(x=>x.classList.remove('on'));return true}
  const fv=document.querySelector('[data-act=rfvclose]');if($('#reader')?.classList.contains('on')&&vis(fv)){if(dry)return true;closeFind();return true}
- if($('#reader')?.classList.contains('on')){if(dry)return true;closeReader();return true}
+ if($('#reader')?.classList.contains('on')){if(dry)return true;if(!qBackStep())closeReader();return true}
  if($('#sheet')?.classList.contains('on')){if(dry)return true;closeSheet();return true}
  const mx=document.querySelector('#view [data-mffx]');if(vis(mx)&&mx.closest('.on')){if(dry)return true;mx.click();return true}
  const bb=document.querySelector('#view .njtop .ib')||document.querySelector('#view .shback');if(vis(bb)){if(dry)return true;bb.click();return true}
@@ -4971,7 +4972,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='todayq'){dqOff=0;dqPaint()}
  else if(a==='shareq'){const t=dqText()+'\n\nمن تطبيق مداد';if(navigator.share)navigator.share({text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t).then(()=>toast('نُسخ للمشاركة'))}catch(e){}}}
  else if(a==='copyq'){try{navigator.clipboard.writeText(dqText()).then(()=>toast(dqMode==='w'?'نُسخت الحكمة':'نُسخ البيت'),()=>toast('تعذّر النسخ'))}catch(e){toast('تعذّر النسخ')}}
- else if(a==='rclose')closeReader();
+ else if(a==='rclose'){if(!qBackStep())closeReader()}
  else if(a==='next')turn(1);else if(a==='prev')turn(-1);
  else if(a==='rset'){$('#rtocp').classList.remove('on');$('#raip').classList.remove('on');$('#rsetp').classList.toggle('on')}
  else if(a==='rai'){if(!R||(!R.pages&&!R.pdfDoc)){toast(R&&R.pdf?'انتظر لحد ما يفتح الكتاب':'المساعد متاح للكتب النصية وكتب PDF');return}$('#rtocp').classList.remove('on');$('#rsetp').classList.remove('on');const p=$('#raip');p.classList.toggle('on');if(p.classList.contains('on'))aiPanel()}

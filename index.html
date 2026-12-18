@@ -2669,9 +2669,13 @@ const ZFB={g:['يوم مناسب لترتيب أولوياتك والبدء بخ
 function zHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function zFallback(d){const o={};ZS.forEach((z,i)=>{const H=k=>zHash(d+z.k+k);const P=(a,k)=>a[H(k)%a.length];o[z.k]={general:P(ZFB.g,'g')+' '+P(ZFB.g,'g2'),love:P(ZFB.l,'l'),work:P(ZFB.w,'w'),health:P(ZFB.h,'h'),advice:P(ZFB.a,'a'),lucky_number:1+H('n')%9,lucky_color:P(ZFB.c,'c'),mood:2+H('m')%4}});return o}
 let ZDATA=null,zSel=null,zTab='day';
-async function zLoad(){const d=zDate();if(ZDATA&&ZDATA.d===d)return ZDATA;const ck='zod:'+d;let j=await IDB.get(ck).catch(()=>null);
- if(!j){try{j=await getJSON('/api/horoscope?d='+d,45000);if(j&&j.ok)IDB.set(ck,j).catch(()=>{})}catch(e){j=null}}
- ZDATA=j&&j.ok?{d,signs:j.signs,live:1}:{d,signs:zFallback(d),live:0};return ZDATA}
+let zP=null,zFailAt=0;
+/* التوقعات تنحفظ بالجهاز لكل يوم، وتنجاب مسبقاً بالخلفية من يفتح التطبيق، فقسم الأبراج يفتح فوراً */
+function zLoad(){const d=zDate();if(ZDATA&&ZDATA.d===d&&(ZDATA.live||Date.now()-zFailAt<60000))return Promise.resolve(ZDATA);if(zP)return zP;
+ zP=(async()=>{const ck='zod:'+d;let j=await IDB.get(ck).catch(()=>null);
+ if(!(j&&j.ok)){try{j=await getJSON('/api/horoscope?d='+d,45000);if(j&&j.ok)IDB.set(ck,j).catch(()=>{})}catch(e){j=null}}
+ if(j&&j.ok)ZDATA={d,signs:j.signs,live:1};else{zFailAt=Date.now();ZDATA={d,signs:zFallback(d),live:0}}return ZDATA})().finally(()=>{zP=null});return zP}
+setTimeout(()=>{try{const d=zDate();IDB.get('zod:'+d).then(j=>{if(!(j&&j.ok))zLoad().then(()=>{if(tab==='abraj')zFill()}).catch(()=>{})}).catch(()=>{})}catch(e){}},2500);
 function openAbraj(){tab='abraj';$('#view').scrollTop=0;render()}
 function abraj(){if(zSel==null)zSel=S.set.mysign!=null?S.set.mysign:zToday();const z=ZS[zSel];
  const wheel=ZS.map((x,i)=>`<button class="zb${i===zSel?' on':''}" data-zi="${i}" style="--a:${i*30}deg;--zc:${x.c}" aria-label="${x.n}"><span>${x.g}</span></button>`).join('');

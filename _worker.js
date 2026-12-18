@@ -134,31 +134,51 @@ const AI_TASKS = {
 };
 /* الأبراج اليومية: تُولَّد مرة واحدة باليوم لكل الأبراج (طلب واحد لـGemini) وتُحفظ بذاكرة Cloudflare، فما تستهلك حد الأسئلة */
 const ZOD = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
-async function horoscopeApi(url, env) {
-  const H = { ...CORS, 'content-type': 'application/json; charset=utf-8' };
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('d') || '') ? url.searchParams.get('d') : new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
-  const ck = new Request('https://midad.cache/horoscope-v1/' + d), cache = caches.default;
-  const hit = await cache.match(ck); if (hit) return new Response(hit.body, { headers: { ...H, 'cache-control': 'public, max-age=3600' } });
-  if (!env.GEMINI_API_KEY) return new Response(JSON.stringify({ ok: false, error: 'not_configured' }), { status: 503, headers: H });
-  const prompt = `اكتب توقعات الأبراج ليوم ${d} باللغة العربية الفصحى السلسة، لكل برج من الأبراج الاثني عشر بهذه المفاتيح الإنجليزية: ${ZOD.join(', ')}.
+const zDay = (off = 0) => new Date(Date.now() + 3 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+const zKey = d => new Request('https://midad.cache/horoscope-v1/' + d);
+const zJobs = {};
+/* توليد يوم كامل مرة وحدة وحفظه بذاكرة الخادم؛ طلبات متزامنة لنفس اليوم تنتظر نفس التوليد */
+function zEnsure(d, env) {
+  if (zJobs[d]) return zJobs[d];
+  zJobs[d] = (async () => {
+    const hit = await caches.default.match(zKey(d)); if (hit) return await hit.text();
+    if (!env.GEMINI_API_KEY) return null;
+    const prompt = `اكتب توقعات الأبراج ليوم ${d} باللغة العربية الفصحى السلسة، لكل برج من الأبراج الاثني عشر بهذه المفاتيح الإنجليزية: ${ZOD.join(', ')}.
 أعد JSON فقط بهذا الشكل: {"signs":{"aries":{"general":"...","love":"...","work":"...","health":"...","advice":"...","lucky_number":7,"lucky_color":"...","mood":4}, ...}}
 الشروط: general جملتان أو ثلاث مختلفة لكل برج ومناسبة لطبيعته، وlove وwork وhealth وadvice جملة أو جملتان لكل منها، وmood رقم من 1 إلى 5. نوّع الأفكار والأسلوب بين الأبراج ولا تكرر العبارات، واجعلها إيجابية متوازنة بلا تنبؤات خطيرة أو قاطعة عن الموت أو المرض أو المال، ولا ادعاءات غيبية.`;
-  const models = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
-  let err = '';
-  for (const m of models) {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 12000, temperature: 0.95, responseMimeType: 'application/json' } }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { err = (j.error && j.error.message) || 'HTTP ' + r.status; if ([400, 404, 429, 500, 503].includes(r.status)) continue; break }
-      const txt = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('');
-      let o; try { o = JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim()) } catch (e) { err = 'json'; continue }
-      const sg = o.signs || o; if (!ZOD.every(k => sg[k] && sg[k].general)) { err = 'incomplete'; continue }
-      const body = JSON.stringify({ ok: true, d, signs: sg });
-      await cache.put(ck, new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=129600' } }));
-      return new Response(body, { headers: { ...H, 'cache-control': 'public, max-age=3600' } });
-    } catch (e) { err = String(e.message || e) }
-  }
-  return new Response(JSON.stringify({ ok: false, error: err.slice(0, 200) }), { status: 502, headers: H });
+    const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+    for (const m of models) {
+      try {
+        const gc = { maxOutputTokens: 12000, temperature: 0.95, responseMimeType: 'application/json', thinkingConfig: /gemini-3|latest/.test(m) ? { thinkingLevel: 'low' } : { thinkingBudget: 0 } };
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gc }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { if ([400, 404, 429, 500, 503].includes(r.status)) continue; break }
+        const txt = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('');
+        let o; try { o = JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim()) } catch (e) { continue }
+        const sg = o.signs || o; if (!ZOD.every(k => sg[k] && sg[k].general)) continue;
+        const body = JSON.stringify({ ok: true, d, signs: sg });
+        await caches.default.put(zKey(d), new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=259200' } }));
+        return body;
+      } catch (e) { }
+    }
+    return null;
+  })().finally(() => setTimeout(() => { delete zJobs[d] }, 1000));
+  return zJobs[d];
+}
+async function horoscopeApi(url, env, ctx) {
+  const H = { ...CORS, 'content-type': 'application/json; charset=utf-8' };
+  const q = url.searchParams.get('d') || '';
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : zDay();
+  /* نجهّز توقعات باچر مسبقاً بالخلفية، فأول من يفتح الأبراج باچر يلقاها جاهزة فوراً */
+  const tmr = new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  if (ctx && ctx.waitUntil) ctx.waitUntil(zEnsure(tmr, env).catch(() => { }));
+  const hit = await caches.default.match(zKey(d));
+  if (hit) return new Response(hit.body, { headers: { ...H, 'cache-control': 'public, max-age=1800' } });
+  if (url.searchParams.get('peek')) return new Response(JSON.stringify({ ok: false, error: 'pending' }), { status: 202, headers: H });
+  if (!env.GEMINI_API_KEY) return new Response(JSON.stringify({ ok: false, error: 'not_configured' }), { status: 503, headers: H });
+  const body = await zEnsure(d, env);
+  if (body) return new Response(body, { headers: { ...H, 'cache-control': 'public, max-age=1800' } });
+  return new Response(JSON.stringify({ ok: false, error: 'gen_failed' }), { status: 502, headers: H });
 }
 async function aiHandler(request, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -569,7 +589,7 @@ async function amthalApi(url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.replace(/\/$/, '') === '/api/fetch') {
       if (request.method === 'OPTIONS') return onRequestOptions();
@@ -586,7 +606,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/alfeker') return alfekerApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);
-    if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env);
+    if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env, ctx);
     if (url.pathname.replace(/\/$/, '') === '/api/e3rab') return e3rabApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {

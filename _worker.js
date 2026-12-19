@@ -355,6 +355,51 @@ async function sistaniApi(url) {
 
 
 /* منظمة الصحة العالمية (IRIS): أكثر من ١٦ ألف منشور عربي مفتوح (CC BY-NC-SA) في الصحة والطب والتغذية */
+/* مكتبة الكونغرس: كتب ومخطوطات بالملكية العامة إلها PDF (ومنها المكتبة الرقمية العالمية) */
+async function locApi(url) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 120), page = Math.max(1, Math.min(100, +url.searchParams.get('page') || 1));
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+  const AR = /[\u0600-\u06FF]/;
+  try {
+    const fa = 'online-format:pdf' + (AR.test(q) || !q ? '|language:arabic' : '');
+    const u = `https://www.loc.gov/books/?fo=json&c=24&sp=${page}&fa=${encodeURIComponent(fa)}${q ? '&q=' + encodeURIComponent(q) : ''}`;
+    const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', accept: 'application/json' }, cf: { cacheTtl: 43200, cacheEverything: true } });
+    if (!r.ok) return err('loc ' + r.status, 502);
+    const j = await r.json(); const pg = j.pagination || {};
+    const books = (j.results || []).map(x => {
+      const res = (x.resources || []).find(z => z.pdf) || {}; if (!res.pdf) return null;
+      const ts = [x.title, ...(x.other_title || []), ...(x.alternate_title || [])].filter(t => typeof t === 'string');
+      const t = (ts.find(t => AR.test(t)) || x.title || '').replace(/^\[|\]$/g, '').replace(/\s*\.$/, '').trim();
+      const id = ((x.url || x.id || '').match(/item\/([^/]+)/) || [])[1]; if (!id || !t) return null;
+      const img = Array.isArray(x.image_url) ? x.image_url[x.image_url.length - 1] : x.image_url;
+      return { id, t, a: (x.contributor || [])[0] || '', pdf: res.pdf, cover: img || '', y: (x.date || '').slice(0, 4), lang: (x.language || []).includes('arabic') ? 'ar' : 'en', d: ((x.description || [])[0] || '').slice(0, 240), n: res.files || 0 };
+    }).filter(Boolean);
+    return J({ books, more: !!pg.next, total: pg.total_hits || 0 }, 43200);
+  } catch (e) { return err('loc failed', 502); }
+}
+/* OAPEN: كتب أكاديمية مفتوحة الوصول بكل التخصصات، ملفات PDF مباشرة */
+async function oapenApi(url) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 120), page = Math.max(1, Math.min(100, +url.searchParams.get('page') || 1));
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+  try {
+    const qq = q ? q : 'dc.language:ara OR dc.language:Arabic';
+    const u = `https://library.oapen.org/rest/search?query=${encodeURIComponent(qq)}&expand=metadata,bitstreams&limit=20&offset=${(page - 1) * 20}`;
+    const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', accept: 'application/json' }, cf: { cacheTtl: 43200, cacheEverything: true } });
+    if (!r.ok) return err('oapen ' + r.status, 502);
+    const arr = await r.json();
+    const books = (Array.isArray(arr) ? arr : []).map(x => {
+      const md = {}; (x.metadata || []).forEach(m => { (md[m.key] = md[m.key] || []).push(m.value) });
+      const bs = x.bitstreams || [];
+      const pdf = bs.find(b => /pdf/i.test(b.mimeType || '') && (b.bundleName || 'ORIGINAL') === 'ORIGINAL') || bs.find(b => /\.pdf$/i.test(b.name || ''));
+      if (!pdf || !pdf.retrieveLink) return null;
+      const th = bs.find(b => b.bundleName === 'THUMBNAIL');
+      const t = ((md['dc.title'] || [])[0] || x.name || '').trim(); if (!t) return null;
+      const lang = ((md['dc.language'] || [])[0] || '').toLowerCase();
+      return { id: (x.handle || x.uuid || '').replace(/\//g, '_'), t, a: (md['dc.contributor.author'] || md['dc.contributor.editor'] || [])[0] || '', pdf: 'https://library.oapen.org' + pdf.retrieveLink, cover: th && th.retrieveLink ? 'https://library.oapen.org' + th.retrieveLink : '', y: ((md['dc.date.issued'] || [])[0] || '').slice(0, 4), lang: /ar/.test(lang) ? 'ar' : 'en', d: ((md['dc.description.abstract'] || [])[0] || '').replace(/\s+/g, ' ').slice(0, 240), sub: (md['dc.subject.other'] || md['dc.subject.classification'] || []).slice(0, 3).join('، ') };
+    }).filter(Boolean);
+    return J({ books, more: (Array.isArray(arr) ? arr.length : 0) >= 20 }, 43200);
+  } catch (e) { return err('oapen failed', 502); }
+}
 async function whoApi(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 120), page = Math.max(1, Math.min(100, +url.searchParams.get('page') || 1));
   const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
@@ -605,6 +650,8 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/alfeker') return alfekerApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/loc') return locApi(url);
+    if (url.pathname.replace(/\/$/, '') === '/api/oapen') return oapenApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env, ctx);
     if (url.pathname.replace(/\/$/, '') === '/api/e3rab') return e3rabApi(url);

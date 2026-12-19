@@ -361,7 +361,7 @@ async function locApi(url) {
   const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
   const AR = /[\u0600-\u06FF]/;
   try {
-    const fa = 'online-format:pdf' + (AR.test(q) || !q ? '|language:arabic' : '');
+    const fa = 'online-format:pdf' + (!q ? '|language:arabic' : '');
     const u = `https://www.loc.gov/books/?fo=json&c=24&sp=${page}&fa=${encodeURIComponent(fa)}${q ? '&q=' + encodeURIComponent(q) : ''}`;
     const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', accept: 'application/json' }, cf: { cacheTtl: 43200, cacheEverything: true } });
     if (!r.ok) return err('loc ' + r.status, 502);
@@ -371,10 +371,10 @@ async function locApi(url) {
       const ts = [x.title, ...(x.other_title || []), ...(x.alternate_title || [])].filter(t => typeof t === 'string');
       const t = (ts.find(t => AR.test(t)) || x.title || '').replace(/^\[|\]$/g, '').replace(/\s*\.$/, '').trim();
       const id = ((x.url || x.id || '').match(/item\/([^/]+)/) || [])[1]; if (!id || !t) return null;
-      const img = Array.isArray(x.image_url) ? x.image_url[x.image_url.length - 1] : x.image_url;
+      const img = Array.isArray(x.image_url) ? x.image_url[0] : x.image_url;
       return { id, t, a: (x.contributor || [])[0] || '', pdf: res.pdf, cover: img || '', y: (x.date || '').slice(0, 4), lang: (x.language || []).includes('arabic') ? 'ar' : 'en', d: ((x.description || [])[0] || '').slice(0, 240), n: res.files || 0 };
     }).filter(Boolean);
-    return J({ books, more: !!pg.next, total: pg.total_hits || 0 }, 43200);
+    return J({ books, more: !!pg.next, total: pg.total_hits || pg.of || 0 }, 43200);
   } catch (e) { return err('loc failed', 502); }
 }
 /* OAPEN: كتب أكاديمية مفتوحة الوصول بكل التخصصات، ملفات PDF مباشرة */
@@ -385,6 +385,7 @@ async function oapenApi(url) {
     const qq = q ? q : 'dc.language:ara OR dc.language:Arabic';
     const u = `https://library.oapen.org/rest/search?query=${encodeURIComponent(qq)}&expand=metadata,bitstreams&limit=20&offset=${(page - 1) * 20}`;
     const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', accept: 'application/json' }, cf: { cacheTtl: 43200, cacheEverything: true } });
+    if (url.searchParams.get('dbg')) return J({ st: r.status, ct: r.headers.get('content-type'), body: (await r.text()).slice(0, 600) }, 60);
     if (!r.ok) return err('oapen ' + r.status, 502);
     const arr = await r.json();
     const books = (Array.isArray(arr) ? arr : []).map(x => {
@@ -398,7 +399,7 @@ async function oapenApi(url) {
       return { id: (x.handle || x.uuid || '').replace(/\//g, '_'), t, a: (md['dc.contributor.author'] || md['dc.contributor.editor'] || [])[0] || '', pdf: 'https://library.oapen.org' + pdf.retrieveLink, cover: th && th.retrieveLink ? 'https://library.oapen.org' + th.retrieveLink : '', y: ((md['dc.date.issued'] || [])[0] || '').slice(0, 4), lang: /ar/.test(lang) ? 'ar' : 'en', d: ((md['dc.description.abstract'] || [])[0] || '').replace(/\s+/g, ' ').slice(0, 240), sub: (md['dc.subject.other'] || md['dc.subject.classification'] || []).slice(0, 3).join('، ') };
     }).filter(Boolean);
     return J({ books, more: (Array.isArray(arr) ? arr.length : 0) >= 20 }, 43200);
-  } catch (e) { return err('oapen failed', 502); }
+  } catch (e) { return url.searchParams.get('dbg') ? J({ e: String(e) }, 60) : err('oapen failed', 502); }
 }
 async function whoApi(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 120), page = Math.max(1, Math.min(100, +url.searchParams.get('page') || 1));

@@ -383,7 +383,8 @@ async function oapenApi(url) {
   const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
   try {
     const qq = q ? q : 'dc.language:ara OR dc.language:Arabic';
-    const u = `https://library.oapen.org/rest/search?query=${encodeURIComponent(qq)}&expand=metadata,bitstreams&limit=20&offset=${(page - 1) * 20}`;
+    const HOST = url.searchParams.get('h') === 'doab' ? 'https://directory.doabooks.org' : 'https://library.oapen.org';
+    const u = `${HOST}/rest/search?query=${encodeURIComponent(qq)}&expand=metadata,bitstreams&limit=20&offset=${(page - 1) * 20}`;
     const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', accept: 'application/json' }, cf: { cacheTtl: 43200, cacheEverything: true } });
     if (url.searchParams.get('dbg')) return J({ st: r.status, ct: r.headers.get('content-type'), body: (await r.text()).slice(0, 600) }, 60);
     if (!r.ok) return err('oapen ' + r.status, 502);

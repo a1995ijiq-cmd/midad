@@ -4273,13 +4273,14 @@ async function qSync(rid,ch,url,blob){/* التحليل فقط من الملف �
 /* كل كلمة بالآية بعنصر خاص حتى نأشرها ويه الصوت؛ علامات الوقف تلتصق بالكلمة اللي قبلها وما تنحسب كلمة */
 function qWordSpans(t){const out=[];let n=0;(t||'').split(/\s+/).filter(Boolean).forEach(w=>{if(/^[\u06D6-\u06ED\u0670]+$/.test(w)&&out.length){out[out.length-1]=out[out.length-1].replace('</span>',' '+esc(w)+'</span>');return}n++;out.push(`<span class="qw" data-w="${n}">${esc(w)}</span>`)});return out.join(' ')}
 /* أجزاء الكلمات من quran.com: [رقم الكلمة، بداية، نهاية] (أو أربع عناصر)، نحوّلها لوقت مطلق بالملف */
-function qSegs(sg,base,f0){if(!Array.isArray(sg)||!sg.length)return null;const L=sg.filter(a=>Array.isArray(a)&&a.length>=3).map(a=>({w:+a[a.length-3],s:+a[a.length-2],e:+a[a.length-1]})).filter(x=>x.w>0&&isFinite(x.s));if(!L.length)return null;
+function qSegs(sg,base,f0){if(!Array.isArray(sg)||!sg.length)return null;let L=sg.filter(a=>Array.isArray(a)&&a.length>=3).map(a=>({w:+a[a.length-3],s:+a[a.length-2],e:+a[a.length-1]})).filter(x=>isFinite(x.w)&&isFinite(x.s));if(!L.length)return null;
+ /* بعض الملفات ترقّم الكلمات من صفر */if(L.some(x=>x.w===0))L.forEach(x=>{x.w+=1});L=L.filter(x=>x.w>0);
  if(base!=null&&f0!=null&&L[0].s<f0-1500)L.forEach(x=>{x.s+=f0;x.e+=f0});return L}
 /* بعض القرّاء ما عندهم توقيت كلمات بملف السورة الكامل، بس عندهم بملفات الآيات المنفصلة:
  نجيبها ونطابقها على وقت كل آية بملف السورة (من بداية أول كلمة لنهاية آخر كلمة) */
 async function qFillSegs(rid,ch){try{const j=await qget(`/recitations/${rid}/by_chapter/${ch}?per_page=300&fields=segments`,`q:vb2:${rid}:${ch}`);if(S.quran.ch!==ch||S.quran.rid!==rid||!QTS||!QTS._map)return;
  const by={};QTS.forEach(t=>by[t.k]=t);(j.audio_files||[]).forEach(x=>{if(QTS._map[x.verse_key])return;const t=by[x.verse_key],sg=qSegs(x.segments);if(!t||!sg||!sg.length)return;
-  const s0=sg[0].s,e1=Math.max(...sg.map(o=>o.e||o.s)),span=Math.max(1,e1-s0),D=Math.max(1,t.t-t.f),k=D*.95/span;QTS._map[x.verse_key]=sg.map(o=>({w:o.w,s:t.f+(o.s-s0)*k,e:t.f+((o.e||o.s)-s0)*k}))})}catch(e){}}
+  const s0=sg[0].s,e1=Math.max(...sg.map(o=>o.e||o.s)),span=Math.max(1,e1-s0),D=Math.max(1,t.t-t.f),k=D*.95/span;const m=sg.map(o=>({w:o.w,s:t.f+(o.s-s0)*k,e:t.f+((o.e||o.s)-s0)*k}));m.approx=1;QTS._map[x.verse_key]=m})}catch(e){}}
 /* نكمّل الكلمات اللي ما إلها توقيت (القارئ يوصلها بالكلمة اللي قبلها) ونرتّب التوقيتات، حتى التأشير يمشي كلمة كلمة بدون قفز */
 function qFullSegs(segs,v,k){const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`).length;if(segs._f&&segs._n===n)return segs._f;
  const by=new Map();segs.forEach(x=>{if(x.w>=1&&(!n||x.w<=n)&&!by.has(x.w))by.set(x.w,x)});const N=n||Math.max(0,...by.keys());const out=[];
@@ -4291,8 +4292,13 @@ function qFullSegs(segs,v,k){const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`
   i=j}
  for(let q=1;q<out.length;q++)if(out[q].s<out[q-1].s)out[q].s=out[q-1].s;
  segs._f=out;segs._n=n;return out}
+/* نتأكد التوقيت يطابق كلمات الآية: أرقام الكلمات ضمن عددها وأغلب الكلمات إلها توقيت */
+function qSegsOK(segs,v,k){if(segs._ok!=null)return segs._ok;const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`).length;if(!n)return true;const ws=new Set(segs.map(x=>x.w));const mx=Math.max(...ws);
+ segs._ok=mx<=n+1&&ws.size>=Math.max(1,Math.floor(n*.6));return segs._ok}
 let qLastW=null;
 function qMarkW(k,ms){const v=$('#qview');if(!v)return;let segs=null;if(QMODE==='v'&&QV&&QV[QVi])segs=QV[QVi].w;else if(QTS&&QTS._map)segs=QTS._map[k];
+ /* التأشير على الكلمة بس للقرّاء اللي توقيتهم مضبوط من نفس ملف الصوت؛ التوقيت المقرّب يخلي التأشير يعبر كلمات فنكتفي بتأشير الآية */
+ if(segs&&(segs.approx||!qSegsOK(segs,v,k)))segs=null;
  if(!segs){if(qLastW){qLastW.classList.remove('qwon');qLastW=null}return}const F=qFullSegs(segs,v,k);let w=null;for(let i=0;i<F.length;i++){if(F[i].s<=ms)w=F[i].w;else break}
  const el=w?v.querySelector(`.qa[data-k="${k}"] .qw[data-w="${w}"]`):null;if(el===qLastW)return;if(qLastW)qLastW.classList.remove('qwon');qLastW=el;if(el)el.classList.add('qwon')}
 let QTS=null,qLastK='',qUserScroll=0,QMODE='ch',QV=null,QVi=0,QSTART=0;

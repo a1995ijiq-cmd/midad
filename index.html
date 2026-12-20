@@ -1830,39 +1830,18 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 .qtools .qdlw{grid-column:1/-1}
 #qgrid .qvh,#qgrid .qvres{grid-column:1/-1}
 .qv.qsrch .qcar,.qv.qsrch .qchint,.qv.qsrch .qgo,.qv.qsrch .qthm,.qv.qsrch .qdlw{display:none!important}
-/* حفظ مكان القراءة بالمكتبة العراقية */
-.lqpos{position:absolute;z-index:6;left:12px;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px}
-.lqtg{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;font:700 13px Tajawal,sans-serif;color:#fff;background:linear-gradient(135deg,#1f6b8a,#124a61);box-shadow:0 8px 20px -6px rgb(0 0 0/.45);transition:transform .16s cubic-bezier(.23,1,.32,1)}
-.lqtg:active{transform:scale(.95)}.lqtg i{color:#ffd77a;font-size:16px}
-.lqf{display:none;align-items:flex-end;gap:8px;padding:10px;border-radius:18px;background:var(--card,#fff);color:var(--ink,#222);box-shadow:0 14px 34px -10px rgb(0 0 0/.45);border:1px solid rgb(127 127 127/.18)}
-.lqpos.open .lqf{display:flex;animation:lqin .25s cubic-bezier(.23,1,.32,1)}@keyframes lqin{from{opacity:0;transform:translateY(6px) scale(.97)}}
-.lqf label{display:grid;gap:4px;font:600 11px Tajawal,sans-serif;opacity:.85}
-.lqf input{width:74px;height:38px;border-radius:11px;border:1px solid rgb(127 127 127/.3);background:rgb(127 127 127/.08);color:inherit;text-align:center;font:700 16px Tajawal,sans-serif}
-.lqf label:first-child input{width:56px}
-.lqsv{height:38px;padding:0 16px;border-radius:11px;background:#1f6b8a;color:#fff;font:700 13.5px Tajawal,sans-serif}
-/* ===== صفحات المصحف ===== */
-.qv.qpm{overflow:hidden!important;display:flex;flex-direction:column;padding-bottom:0!important}
-.qv.qpm>.qbar,.qv.qpm>.qfsbar{flex:none}
-.qv.qpm .qtext{flex:1;min-height:0;display:flex;margin:0;padding:0}
-.qbook{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;perspective:1600px;-webkit-overflow-scrolling:touch}
-.qbook::-webkit-scrollbar{display:none}
-.qpg{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex}
-.qpgw{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;margin:6px 8px 4px;border-radius:14px;background:var(--qpbg,color-mix(in srgb,var(--rbg,#fbf6ea) 92%,#fff));box-shadow:0 0 0 1px rgb(150 120 60/.14),0 10px 24px -14px rgb(60 40 10/.35);backface-visibility:hidden;transform-style:flat}
-.qpgw::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,rgb(0 0 0/.18),transparent 30%,transparent 70%,rgb(0 0 0/.18));opacity:var(--sh,0)}
-.qpgw::before{content:"";position:absolute;inset-block:10px;right:0;width:10px;border-radius:0 14px 14px 0;pointer-events:none;background:repeating-linear-gradient(90deg,rgb(150 120 60/.18) 0 1px,transparent 1px 3px)}
-.qpgin{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;padding:10px 16px 4px;display:flex;flex-direction:column}
-.qpgc{margin-block:auto}
-.qpgc:has(>.qframe){margin-top:4px}
-.qpgc>.qframe{margin-top:6px}
-.qpgc .qp{margin:0}
-.qpf{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:6px 18px 10px;font:700 13.5px/1.4 Amiri,serif;color:color-mix(in srgb,var(--rink,#5a3d1a) 70%,#8a5a1a)}
-.qpf span:first-child{text-align:start}.qpf span:last-child{text-align:end}
-.qpf b{min-width:44px;padding:3px 14px;border-radius:999px;border:1.5px solid currentColor;text-align:center;font-size:13px;opacity:.9}
-.qv.scn .qpgw{--qpbg:color-mix(in srgb,var(--qtop) 70%,transparent);box-shadow:0 0 0 1px var(--qln),0 10px 24px -14px rgb(0 0 0/.5)}
-.qv.scn .qpf{color:var(--qg2)}
-.qv.td .qpgw::before{background:repeating-linear-gradient(90deg,rgb(233 196 106/.16) 0 1px,transparent 1px 3px)}
-.qv.qpm .qnav{margin-bottom:6px}
-@media (prefers-reduced-motion:reduce){.qpgw{transform:none!important}}
+/* حفظ مكان القراءة بالمكتبة العراقية: نافذة تطلع عند الرجوع */
+.lqask{position:fixed;inset:0;z-index:200;display:grid;place-items:end center;padding:16px 14px calc(18px + env(safe-area-inset-bottom));background:rgb(10 12 20/.45);animation:lqfd .2s ease}
+@keyframes lqfd{from{opacity:0}}
+.lqbox{width:100%;max-width:420px;display:grid;gap:10px;padding:18px 16px 14px;border-radius:24px;background:var(--card,#fff);color:var(--ink,#222);box-shadow:0 24px 50px -16px rgb(0 0 0/.5);animation:lqin .32s cubic-bezier(.23,1,.32,1)}
+@keyframes lqin{from{opacity:0;transform:translateY(24px)}}
+.lqbox>b{display:flex;align-items:center;gap:8px;font:800 16px Tajawal,sans-serif}.lqbox>b i{color:#c9a24a;font-size:20px}
+.lqbox>small{font:500 12.5px/1.6 Tajawal,sans-serif;opacity:.7;margin-top:-4px}
+.lqf{display:flex;gap:10px}.lqf label{flex:1;display:grid;gap:5px;font:600 12px Tajawal,sans-serif;opacity:.85}
+.lqf input{width:100%;height:46px;border-radius:14px;border:1px solid rgb(127 127 127/.3);background:rgb(127 127 127/.08);color:inherit;text-align:center;font:700 18px Tajawal,sans-serif}
+.lqbt{display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-top:4px}
+.lqbt button{height:46px;border-radius:14px;font:700 14px Tajawal,sans-serif;transition:transform .16s cubic-bezier(.23,1,.32,1)}.lqbt button:active{transform:scale(.97)}
+.lqsv{background:#1f6b8a;color:#fff}.lqsk{background:rgb(127 127 127/.12);color:inherit}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -3523,7 +3502,7 @@ const tabY={};let wasRestored=false;
 function go(t,focus){tabY[tab]=$('#view').scrollTop;tab=t;$('#view').scrollTop=0;render();if(wasRestored&&t!=='explore')$('#view').scrollTop=tabY[t]||0;if(focus)setTimeout(()=>$('#q')?.focus(),60)}
 
 /* ===== الرجوع: زر الرجوع بالنظام وسحب المتصفح وسحب الحافة بالتطبيق المثبّت. كل رجوع يغلق آخر شي مفتوح، وبالرئيسية ما يطلع من التطبيق ===== */
-function qBackStep(){if(R&&R.b&&R.b.kind==='libiq'&&!R.lqSaved&&!R.lqWarned&&$('#reader.on')&&document.querySelector('.lqpos')){R.lqWarned=1;const w=document.querySelector('.lqpos');w.classList.add('open');setTimeout(()=>{const i=$('#lqp');if(i)i.focus()},60);toast('سجّل رقم الصفحة اللي وصلتلها حتى ترجعلها، أو ارجع مرة ثانية');return true}if($('#qsd')){qSurahCardClose();return true}const v=$('#qview');if(v&&!v.classList.contains('qlx')&&$('#qview .qa,#qview .qbar')){quranList();const w=$('#qview');if(w)w.scrollTop=0;return true}return false}
+function qBackStep(){if($('.lqask')){$('.lqask').remove();return true}if(R&&R.b&&R.b.kind==='libiq'&&!R.lqSaved&&!R.lqAsked&&$('#reader.on')){R.lqAsked=1;lqAskUI();return true}if($('#qsd')){qSurahCardClose();return true}const v=$('#qview');if(v&&!v.classList.contains('qlx')&&$('#qview .qa,#qview .qbar')){quranList();const w=$('#qview');if(w)w.scrollTop=0;return true}return false}
 function backAction(dry){
  if(document.getElementById('ntv')?.classList.contains('on')){if(dry)return true;if($('#ntmenu')?.classList.contains('on'))$('#ntmenu').classList.remove('on');else ntClose();return true}
  const vis=el=>el&&el.offsetParent!==null;
@@ -4692,11 +4671,13 @@ function openFrame(b){
 /* المكتبة العراقية: قارئها موقع خارجي وما يخبرنا بالصفحة، فنحفظ المجلد والصفحة اللي يسجلها القارئ ونفتح عليها المرة الجاية */
 const lqPos=b=>(S.lib[b.id]||{}).lq||null;
 const lqUrl=b=>{const q=lqPos(b)||{};return `https://reader.lib.iq/?bookId=${b.ref}&page=${q.p||1}&volume=${q.v||1}&section=1&lang=ar`};
-function lqPosUI(b){const fr=$('#frame');if(!fr)return;const q=lqPos(b)||{};const d=document.createElement('div');d.className='lqpos';
- d.innerHTML=`<button class="lqtg" data-act="lqtg" aria-label="وين وصلت"><i class="ph-fill ph-bookmark-simple"></i><span>${q.p?`م${ar(q.v||1)} · ص${ar(q.p)}`:'احفظ مكانك'}</span></button><div class="lqf"><label>المجلد<input id="lqv" type="number" inputmode="numeric" min="1" value="${q.v||1}"></label><label>الصفحة<input id="lqp" type="number" inputmode="numeric" min="1" value="${q.p||''}" placeholder="مثلاً ٥٤٣"></label><button class="lqsv" data-act="lqsave">حفظ</button></div>`;
- fr.appendChild(d);if(q.p)setTimeout(()=>toast(`رجعناك للمجلد ${ar(q.v||1)}، الصفحة ${ar(q.p)}`),900)}
+function lqPosUI(b){const q=lqPos(b)||{};if(q.p)setTimeout(()=>toast(`رجعناك للمجلد ${ar(q.v||1)}، الصفحة ${ar(q.p)}`),900)}
+/* نافذة الحفظ تطلع بس من تضغط رجوع، حتى ما تغطي القراءة */
+function lqAskUI(){if(!R||!R.b||document.querySelector('.lqask'))return;const q=lqPos(R.b)||{};const d=document.createElement('div');d.className='lqask';
+ d.innerHTML=`<div class="lqbox" role="dialog" aria-label="حفظ مكان القراءة"><b><i class="ph-fill ph-bookmark-simple"></i> وين وصلت بالكتاب؟</b><small>سجّل المجلد والصفحة حتى ترجعلها مباشرة المرة الجاية</small><div class="lqf"><label>المجلد<input id="lqv" type="number" inputmode="numeric" min="1" value="${q.v||1}"></label><label>الصفحة<input id="lqp" type="number" inputmode="numeric" min="1" value="${q.p||''}" placeholder="مثلاً ٤٩"></label></div><div class="lqbt"><button class="lqsv" data-act="lqask">حفظ وخروج</button><button class="lqsk" data-act="lqask" data-skip="1">خروج بدون حفظ</button></div></div>`;
+ d.addEventListener('click',e=>{if(e.target===d)d.remove()});document.body.appendChild(d);setTimeout(()=>{const i=$('#lqp');if(i)i.focus()},120)}
 function lqSaveNow(){if(!R||!R.b||R.b.kind!=='libiq')return false;const p=+(($('#lqp')||{}).value||0),v=+(($('#lqv')||{}).value||1);if(!p)return false;const e=S.lib[R.b.id];if(!e)return false;
- e.lq={v:Math.max(1,v),p:Math.max(1,p),at:Date.now()};e.p=p;e.pct=e.pct||1;save();R.lqSaved=1;const t=document.querySelector('.lqtg span');if(t)t.textContent=`م${ar(e.lq.v)} · ص${ar(e.lq.p)}`;document.querySelector('.lqpos')?.classList.remove('open');toast('انحفظ مكانك، ترجعله من تفتح الكتاب');return true}
+ e.lq={v:Math.max(1,v),p:Math.max(1,p),at:Date.now()};e.p=p;e.pct=e.pct||1;save();R.lqSaved=1;toast('انحفظ مكانك، ترجعله من تفتح الكتاب');return true}
 function applyR(){
  const r=$('#reader'),s=S.set;r.dataset.t=s.theme;
  const MG=[[12,900],[20,800],[28,760],[40,680],[56,600]],mg=MG[Math.max(0,Math.min(4,s.mg??2))];r.style.setProperty('--rmgx',mg[0]+'px');r.style.setProperty('--rmw',mg[1]+'px');
@@ -5134,9 +5115,7 @@ document.addEventListener('click',async ev=>{
  if(a==='njtoday'){njOff=0;njPaint();return}
  if(a==='njcopy'){const x=njItem();try{navigator.clipboard.writeText(`${x[0]}\n— الإمام علي (ع)، نهج البلاغة، الحكمة ${ar(x[1])}`).then(()=>toast('نُسخت الحكمة'))}catch(e){}return}
  if(a==='qpmt'){S.set.qpm=S.set.qpm===false;save();const ay=S.quran.ay;quranSurah(S.quran.ch,ay||undefined);return}
- if(a==='lqtg'){const w=t.closest('.lqpos');if(w){w.classList.toggle('open');if(w.classList.contains('open'))setTimeout(()=>{const i=$('#lqp');if(i)i.focus()},60)}return}
- if(a==='lqsave'){if(!lqSaveNow())toast('اكتب رقم الصفحة اللي وصلتلها');return}
- if(a==='lqask'){const ok=lqSaveNow();if(ok||t.dataset.skip){closeSheet&&closeSheet();R&&(R.lqAsked=1);closeReader()}else toast('اكتب رقم الصفحة');return}
+ if(a==='lqask'){const ok=t.dataset.skip?false:lqSaveNow();if(ok||t.dataset.skip){document.querySelector('.lqask')?.remove();if(R)R.lqAsked=1;closeReader()}else toast('اكتب رقم الصفحة');return}
  if(a==='njcp'){const c=t.closest('.njk');if(c){const h=c.querySelector('.njb'),tx=[...c.querySelectorAll('p')].map(x=>x.textContent.trim()).join('\n');try{navigator.clipboard.writeText(`${tx}\n— الإمام علي (ع)، نهج البلاغة، ${h?h.textContent.trim():''}`).then(()=>toast('نُسخ النص'))}catch(e){}}return}
  if(a==='njhread'){njGo('hikam:'+njItem()[1]);return}
  if(a==='qlist'){quranList();$('#qview').scrollTop=0;return}

@@ -4283,14 +4283,13 @@ async function qFillSegs(rid,ch){try{const j=await qget(`/recitations/${rid}/by_
   const s0=sg[0].s,e1=Math.max(...sg.map(o=>o.e||o.s)),span=Math.max(1,e1-s0),D=Math.max(1,t.t-t.f),k=D*.95/span;const m=sg.map(o=>({w:o.w,s:t.f+(o.s-s0)*k,e:t.f+((o.e||o.s)-s0)*k}));m.approx=1;QTS._map[x.verse_key]=m})}catch(e){}}
 /* نكمّل الكلمات اللي ما إلها توقيت (القارئ يوصلها بالكلمة اللي قبلها) ونرتّب التوقيتات، حتى التأشير يمشي كلمة كلمة بدون قفز */
 function qFullSegs(segs,v,k){const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`).length;if(segs._f&&segs._n===n)return segs._f;
- const by=new Map();segs.forEach(x=>{if(x.w>=1&&(!n||x.w<=n)&&!by.has(x.w))by.set(x.w,x)});const N=n||Math.max(0,...by.keys());const out=[];
- let i=1;while(i<=N){const x=by.get(i);if(x){out.push({w:i,s:x.s,e:x.e});i++;continue}
-  let j=i;while(j<=N&&!by.has(j))j++;const prev=out[out.length-1],nx=by.get(j);
-  const t0=prev?Math.max(prev.s,(prev.e&&prev.e>prev.s?prev.e:prev.s)):(nx?nx.s-150*(j-i):0),t1=nx?nx.s:(prev?(prev.e>prev.s?prev.e:prev.s)+350*(j-i):t0+350*(j-i));
-  if(prev&&!(prev.e>prev.s)&&nx){/* ما عندنا نهاية للسابقة: نقسم المسافة بالتساوي ويّاها */const st=(nx.s-prev.s)/(j-i+1);for(let q=i;q<j;q++)out.push({w:q,s:prev.s+st*(q-i+1)})}
-  else{const st=Math.max(0,t1-t0)/(j-i);for(let q=i;q<j;q++)out.push({w:q,s:t0+st*(q-i)})}
-  i=j}
- for(let q=1;q<out.length;q++)if(out[q].s<out[q-1].s)out[q].s=out[q-1].s;
+ /* نمشي ويّا التوقيت بترتيبه الزمني كما هو: إذا المجوِّد رجع وكرر كلمات، التأشير يرجع ويّاه؛ والكلمات اللي ما إلها توقيت (موصولة بالقراءة) نقسم إلها الوقت بين جاراتها */
+ const L=segs.filter(x=>x.w>=1&&(!n||x.w<=n)).slice().sort((a,b)=>a.s-b.s),out=[];
+ L.forEach((x,i)=>{const prev=out[out.length-1];
+  if(!prev&&x.w>1){const gap=x.w-1,st=Math.min(160,Math.max(60,x.s/gap));for(let q=1;q<x.w;q++)out.push({w:q,s:Math.max(0,x.s-st*(x.w-q))})}
+  else if(prev&&x.w>prev.w+1){const gap=x.w-prev.w-1,pe=prev.e>prev.s?prev.e:prev.s,t0=pe<x.s?pe:prev.s+(x.s-prev.s)/(gap+1),st=(x.s-t0)/(pe<x.s?gap:gap)||0;
+   for(let q=1;q<=gap;q++)out.push({w:prev.w+q,s:pe<x.s?t0+st*(q-1):prev.s+(x.s-prev.s)*q/(gap+1)})}
+  out.push({w:x.w,s:x.s,e:x.e})});
  segs._f=out;segs._n=n;return out}
 /* نتأكد التوقيت يطابق كلمات الآية: أرقام الكلمات ضمن عددها وأغلب الكلمات إلها توقيت */
 function qSegsOK(segs,v,k){if(segs._ok!=null)return segs._ok;const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`).length;if(!n)return true;const ws=new Set(segs.map(x=>x.w));const mx=Math.max(...ws);

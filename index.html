@@ -1889,6 +1889,8 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 .qv.td .qpgw::before{background:repeating-linear-gradient(90deg,rgb(233 196 106/.16) 0 1px,transparent 1px 3px)}
 .qv.qpm .qnav{margin-bottom:6px}
 @media (prefers-reduced-motion:reduce){.qpgw{transform:none!important}}
+/* لوحة Aa تبقى تحت شريط السورة حتى لو نازل بالقراءة، فتبين وين ما جنت */
+.qv:not(.qpm)>.qfsbar{position:sticky;top:calc(var(--qbh,64px) + 6px);z-index:3;max-height:calc(100% - var(--qbh,64px) - 20px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 16px 34px -12px rgb(0 0 0/.45)}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -5169,7 +5171,7 @@ document.addEventListener('click',async ev=>{
  if(a==='njhread'){njGo('hikam:'+njItem()[1]);return}
  if(a==='qlist'){quranList();$('#qview').scrollTop=0;return}
  if(a==='qplay'){quranPlay();return}
- if(a==='qfs'){const f=$('#qfsbar');if(f){f.hidden=!f.hidden;qfsLabel()}return}
+ if(a==='qfs'){const f=$('#qfsbar');if(f){f.hidden=!f.hidden;qfsLabel();const qb=document.querySelector('#qview .qbar');if(qb)f.style.setProperty('--qbh',qb.offsetHeight+'px')}return}
  if(a==='qfsm'||a==='qfsp'){qfsSet(qfsCur()+(a==='qfsp'?2:-2),1);return}
  if(a==='qfs0'){qfsSet(0,1);return}
  if(a==='qdl'){const ch=+t.dataset.ch;if(qDlHas(ch)){if(confirm('التلاوة محفوظة بجهازك. تريد تحذفها؟'))qDlRemove(ch).then(()=>{t.innerHTML='<i class="ph-bold ph-download-simple"></i>'})}else qDownload(ch).then(ok=>{if(ok){const au=$('#qaudio');if(!(au&&!au.paused)){qPrepP=null;if(au)delete au.dataset.k;qPrep(ch).catch(()=>{})}}});return}

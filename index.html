@@ -4564,6 +4564,8 @@ function qPlayNow(ay){const au=qAudio(),ch=S.quran.ch;qWantPlay=true;au.muted=fa
 function qBlocked(e){if(e&&e.name==='NotAllowedError')toast('اضغط تشغيل مرة ثانية')}
 function qStart(ay){const au=qAudio();qWantPlay=true;au.muted=false;
  if(qReady()){qPlayNow(ay);return}
+ /* الملف مجهّز بس ما بلش يتحمّل (آيفون ما يحمّل قبل التشغيل): نبدي التحميل مباشرة من وقت الآية بضغطة وحدة، بدل ما يتحمّل من البداية وبعدين يقفز — هذا يسرّع التلاوات الطويلة مثل المجوّد */
+ {const k0=S.quran.ch+':'+S.quran.rid;if(ay>1&&QMODE==='ch'&&au.dataset.k===k0&&au.dataset.url&&QTS&&QTS.length&&!(qPrepP&&!qPrepP.done)){const kk=S.quran.ch+':'+ay,t=QTS.find(x=>x.k===kk);if(t){const sec=t.f/1000+.05;qSeekTo=sec;qSeekTry=0;qLastK='';qMark(kk);au.src=au.dataset.url+'#t='+sec.toFixed(2);au.play().catch(qBlocked);return}}}
  /* مو جاهز بعد: نشغّل العنصر الآن بنفس الضغطة (آيفون يسمح بعدها بالتشغيل التلقائي)، صامت لحد ما يتجهّز */
  const k=S.quran.ch+':'+S.quran.rid,src=au.getAttribute('src')||'';
  try{if(src&&!src.startsWith('data:')&&au.dataset.k===k){if(ay>1)au.muted=true;au.play().catch(()=>{})}else{delete au.dataset.k;au.src=QSIL;au.play().catch(()=>{})}}catch(e){}

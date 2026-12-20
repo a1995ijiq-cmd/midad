@@ -4295,7 +4295,8 @@ function qFullSegs(segs,v,k){const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`
 function qSegsOK(segs,v,k){if(segs._ok!=null)return segs._ok;const n=v.querySelectorAll(`.qa[data-k="${k}"] .qw`).length;if(!n)return true;const ws=new Set(segs.map(x=>x.w));const mx=Math.max(...ws);
  segs._ok=mx<=n+1&&ws.size>=Math.max(1,Math.floor(n*.6));return segs._ok}
 let qLastW=null;
-function qMarkW(k,ms){const v=$('#qview');if(!v)return;let segs=null;if(QMODE==='v'&&QV&&QV[QVi])segs=QV[QVi].w;else if(QTS&&QTS._map)segs=QTS._map[k];
+function qMarkW(k,ms){try{qMarkW0(k,ms)}catch(e){}}
+function qMarkW0(k,ms){const v=$('#qview');if(!v)return;let segs=null;if(QMODE==='v'&&QV&&QV[QVi])segs=QV[QVi].w;else if(QTS&&QTS._map)segs=QTS._map[k];
  /* التأشير على الكلمة بس للقرّاء اللي توقيتهم مضبوط من نفس ملف الصوت؛ التوقيت المقرّب يخلي التأشير يعبر كلمات فنكتفي بتأشير الآية */
  if(segs&&(segs.approx||!qSegsOK(segs,v,k)))segs=null;
  if(!segs){if(qLastW){qLastW.classList.remove('qwon');qLastW=null}return}const F=qFullSegs(segs,v,k);let w=null;for(let i=0;i<F.length;i++){if(F[i].s<=ms)w=F[i].w;else break}
@@ -4577,7 +4578,7 @@ function qStart(ay){const au=qAudio();qWantPlay=true;au.muted=false;
 async function quranPlay(){const au=$('#qaudio');if(au&&!au.paused){qWantPlay=false;au.pause();return}
  if(QSTART){const a=QSTART;QSTART=0;qStart(a);return}
  /* بوضع الصفحات: إذا الصفحة المفتوحة ما بيها الآية الحالية، يبدأ القارئ من أول آية بهذي الصفحة */
- if($('#qview.qpm')){const pg=qBookCur(),q0=pg&&pg.querySelector('.qa');if(q0){const cur=qLastK&&+qLastK.split(':')[0]===S.quran.ch?+qLastK.split(':')[1]:S.quran.ay;if(!(cur&&pg.querySelector(`.qa[data-qa="${cur}"]`))){const f=+q0.dataset.qa;S.quran.ay=f;qLastK='';qUserScroll=0;qExp={ch:S.quran.ch,ay:f};qStart(f);return}}}
+ if($('#qview.qpm'))try{const pg=qBookCur(),q0=pg&&pg.querySelector('.qa');if(q0){const cur=qLastK&&+qLastK.split(':')[0]===S.quran.ch?+qLastK.split(':')[1]:S.quran.ay;if(!(cur&&pg.querySelector(`.qa[data-qa="${cur}"]`))){const f=+q0.dataset.qa;S.quran.ay=f;qLastK='';qUserScroll=0;qExp={ch:S.quran.ch,ay:f};qStart(f);return}}}catch(e){}
  /* أول تشغيل بالسورة: يبدأ من الآية اللي وصلتها (متابعة أو آية مختارة) مو من البداية */
  const fresh=!au||au.dataset.k!==S.quran.ch+':'+S.quran.rid||(au.currentTime<1&&!qWantPlay)||(QMODE==='v'&&QVi===0);
  qStart(fresh&&S.quran.ay>1?S.quran.ay:0)}

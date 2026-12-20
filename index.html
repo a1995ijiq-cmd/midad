@@ -1891,6 +1891,19 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 @media (prefers-reduced-motion:reduce){.qpgw{transform:none!important}}
 /* لوحة Aa تبقى تحت شريط السورة حتى لو نازل بالقراءة، فتبين وين ما جنت */
 .qv:not(.qpm)>.qfsbar{position:sticky;top:calc(var(--qbh,64px) + 6px);z-index:3;max-height:calc(100% - var(--qbh,64px) - 20px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 16px 34px -12px rgb(0 0 0/.45)}
+/* ===== شريط السورة أصغر، والصفحة تاخذ الشاشة كاملة بدون حواف ===== */
+#qview>.qbar{padding:4px 8px!important;margin-bottom:0!important;min-height:0;border-radius:0 0 14px 14px}
+#qview>.qbar button{width:34px!important;height:34px!important;min-height:34px!important;border-radius:10px!important;padding:0!important;justify-content:center}
+#qview>.qbar button i{font-size:18px!important}
+#qview>.qbar b{font-size:17px!important}
+#qview>.qbar .qimm{gap:3px;padding-inline-end:4px}
+.qv.qpm .qpgw,#qview.sc-rug.qpm .qpgw{margin:0!important;border-radius:0!important;box-shadow:none!important}
+.qv.qpm .qpgw::before,.qv.qpm .qpgw::after{border-radius:0}
+.qv.qpm .qpgw::before{display:none}
+.qv.qpm .qpgin{padding:6px 12px 2px}
+.qv.qpm .qpf{padding:2px 14px 6px;font-size:12.5px}
+.qv.qpm .qpf b{padding:1px 12px;font-size:12px}
+#qview.sc-rug:not(.qpm) .qtext{margin:0!important;border-radius:0!important;box-shadow:none!important;padding:8px 12px 14px}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

@@ -1916,6 +1916,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .xmore:active{transform:scale(.98)}
 .xcats em{color:light-dark(var(--cc),color-mix(in srgb,var(--cc) 55%,#fff))!important}
 .xcats span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ===== السور الطويلة: ما يترسم إلا اللي قريب من الشاشة ===== */
+.qp.qck{content-visibility:auto;contain-intrinsic-size:auto 1100px;text-wrap:pretty}
+/* آخر سطر بكل مقطع يتمدد مثل باقي الأسطر حتى ما يبين الفاصل بين المقاطع */
+.qp.qck:has(+.qp.qck){text-align-last:justify}
+.qbook>.qpg{content-visibility:auto;contain-intrinsic-size:auto 390px auto 700px}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

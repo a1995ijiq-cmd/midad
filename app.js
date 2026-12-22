@@ -2104,14 +2104,15 @@ async function quranSurah(ch,target){
  try{const pmOn=S.set.qpm!==false,mp=pmOn?qMeta(ch).catch(()=>null):null;const j=await qget(`/quran/verses/uthmani?chapter_number=${ch}`,'q:v:'+ch);const vs=j.verses||[];const meta=mp?await mp:null;
   const bism=ch!==1&&ch!==9?'<div class="qbism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>':'';
   const frameH=`<div class="qframe"><span class="qfc"></span><span class="qfm">${c.revelation_place==='makkah'?'مكية':'مدنية'}</span><h3>${QSV[c.id-1]?'سُورَةُ '+QSV[c.id-1]:'سورة '+esc(c.name_arabic)}</h3><span class="qfm">${qd(c.verses_count)} آية</span><span class="qfc r"></span></div>${bism}`;
-  const ayH=x=>{const n=+x.verse_key.split(':')[1];QAT[x.verse_key]=x.text_uthmani;return `<span class="qa${target===n?' on':''}" data-qa="${n}" data-k="${x.verse_key}">${qWordSpans(x.text_uthmani)} <i class="qnum">﴿${qd(n)}﴾</i></span>`};
+  const ayH=x=>{const n=+x.verse_key.split(':')[1];QAT[x.verse_key]=x.text_uthmani;return `<span class="qa${target===n?' on':''}" data-qa="${n}" data-k="${x.verse_key}">${qWordSpans(x.text_uthmani)} <i class="qnum">﴿${qd(n)}﴾</i></span>`};
   const endH=`<div class="qend">${QSTAR}<span>نهاية سورة ${esc(c.name_arabic)}</span>${QSTAR}</div><div class="qnav">${ch>1?`<button class="qnb" data-qch="${ch-1}"><i class="ph-bold ph-caret-right"></i><span><small>السورة السابقة</small><b>${esc(QS[ch-2].name_arabic)}</b></span></button>`:'<span></span>'}${ch<114?`<button class="qnb nx" data-qch="${ch+1}"><span><small>السورة التالية</small><b>${esc(QS[ch].name_arabic)}</b></span><i class="ph-bold ph-caret-left"></i></button>`:''}</div>`;
   const pm=!!(meta&&vs.length&&vs.every(x=>meta[x.verse_key]));v.classList.toggle('qpm',pm);
   if(pm){const grp=[];vs.forEach(x=>{const m=meta[x.verse_key],l=grp[grp.length-1];if(l&&l.p===m.p)l.v.push(x);else grp.push({p:m.p,m,v:[x]})});
    v.querySelector('.qtext').innerHTML=`<div class="qbook" id="qbook">${grp.map((g,gi)=>`<section class="qpg" data-pg="${g.p}"><div class="qpgw"><div class="qpgin"><div class="qpgc">${gi===0?frameH:''}<p class="qp">${g.v.map(ayH).join(' ')}</p>${gi===grp.length-1?endH:''}</div></div><footer class="qpf"><span>الجزء ${qd(g.m.j)}</span><b>${qd(g.p)}</b><span>${qRub(g.m.r)}</span></footer></div></section>`).join('')}</div>`;
    const bk=$('#qbook');bk.addEventListener('scroll',()=>{qBookFx();clearTimeout(bk._pt);bk._pt=setTimeout(qSavePos,450)},{passive:true});bk.querySelectorAll('.qpgin').forEach(x=>x.addEventListener('scroll',()=>{clearTimeout(bk._pt);bk._pt=setTimeout(qSavePos,450)},{passive:true}));qBookFx()}
-  else v.querySelector('.qtext').innerHTML=`${frameH}<p class="qp">${vs.map(ayH).join(' ')}</p>
-  ${endH}`;
+  else{/* السور الطويلة تنقسم مقاطع، والمتصفح يرسم بس المقاطع القريبة من الشاشة */const K=vs.length>40?24:1e9,ck=[];for(let i=0;i<vs.length;i+=K)ck.push(vs.slice(i,i+K));
+   v.querySelector('.qtext').innerHTML=`${frameH}${ck.map(g=>`<p class="qp${ck.length>1?' qck':''}">${g.map(ayH).join(' ')}</p>`).join('')}
+  ${endH}`}
   const on=v.querySelector('.qa.on');if(on)setTimeout(()=>{if(!qBookShow(on,false))on.scrollIntoView({block:'center'})},80);else v.scrollTop=0;
   setTimeout(()=>{qPosReady=true},700);
   {const au=$('#qaudio');if(!(au&&!au.paused))qPrep(ch).catch(()=>{})}

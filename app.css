@@ -1991,6 +1991,26 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 @media (min-width:700px) and (orientation:landscape){
  .page{padding-inline:max(32px,calc((100% - 1040px)/2))}
 }
+/* ===== الآيباد والشاشات العريضة: أعمدة بدل قائمة وحدة طويلة ===== */
+@media (min-width:700px){
+ .srcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+ .srcs .src{margin-top:0}
+ .lrows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
+ .xcats{grid-template-columns:repeat(3,1fr)}
+ .xcats:not(.all) button:nth-child(n+11){display:flex}
+ .xcats:not(.all) button:nth-child(n+13){display:none}
+ .lwbk{grid-template-columns:repeat(3,1fr)}
+ .lwst{grid-template-columns:repeat(3,1fr);gap:12px}
+ .lwst li{flex-direction:column;text-align:center;padding:12px 8px;border-radius:16px;background:var(--soft,transparent)}
+ .lwst li::after{display:none}
+ .lwact{max-width:520px;margin-inline:auto}
+ .badges{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .wnote small{max-width:380px}
+}
+@media (min-width:1000px){
+ .xcats{grid-template-columns:repeat(4,1fr)}
+ .srcs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 /* ===== الشريط السفلي: كبسولتين زجاجيتين داكنتين (الأقسام يمين، اسأل مداد وحسابي يسار) ===== */
 #nav.nav{display:flex!important;align-items:stretch;gap:10px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;contain:none!important;width:calc(100% - 24px)!important;max-width:620px;border-radius:0!important;overflow:visible}
 #nav.nav::before{display:none!important}

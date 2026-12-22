@@ -45,7 +45,9 @@ async function onRequestGet({ request }) {
     if (r.headers.get('content-length')) h['content-length'] = r.headers.get('content-length');
     if (r.status === 206 && r.headers.get('content-range')) h['content-range'] = r.headers.get('content-range');
     /* مهم للكتب الكبيرة: نثبت طول الملف (Content-Length) حتى يقرأ عارض PDF الصفحات قطعة قطعة بدل ما ينزّل الملف كله قبل ما يفتح */
-    const len = +(r.headers.get('content-length') || 0);
+    let len = +(r.headers.get('content-length') || 0);
+    /* بعض المواقع (حسوب) تكتب حجم الملف كله على الجزء المطلوب: نحسب طول الجزء من content-range */
+    if (r.status === 206) { const cr = (r.headers.get('content-range') || '').match(/bytes (\d+)-(\d+)/); if (cr) { len = cr[2] - cr[1] + 1; h['content-length'] = String(len) } }
     if (len > 0 && r.body && typeof FixedLengthStream !== 'undefined') { const fl = new FixedLengthStream(len); r.body.pipeTo(fl.writable).catch(() => {}); return new Response(fl.readable, { status: r.status === 206 ? 206 : 200, headers: h }); }
     return new Response(r.body, { status: r.status === 206 ? 206 : 200, headers: h });
   }
@@ -679,6 +681,84 @@ async function pushApi(request, url, env) {
   return PJ({ ok: false }, 404);
 }
 
+/* ===== مستودعات جامعات ومنظمات مفتوحة (DSpace): كتب ورسائل وتقارير عربية بملفات PDF، الأحدث أولاً ===== */
+const DSP = {
+  qu: { b: 'https://qspace.qu.edu.qa', n: 'جامعة قطر', l: 'dc.language.iso:ar AND dc.type:("Book" OR "Book chapter" OR "Master Thesis" OR "Dissertation" OR "Report")', bad: /review|article/i },
+  unep: { b: 'https://wedocs.unep.org', n: 'برنامج الأمم المتحدة للبيئة', l: 'dc.language:Arabic', f: '&f.itemtype=' + encodeURIComponent('Meeting resource,notequals') + '&f.itemtype=' + encodeURIComponent('Communication or other resource,notequals'), multi: 1 },
+  aub: { b: 'https://scholarworks.aub.edu.lb', n: 'الجامعة الأمريكية في بيروت', l: 'dc.language.iso:(ar OR ara)' },
+  cg: { b: 'https://cgspace.cgiar.org', n: 'CGIAR للبحوث الزراعية', l: 'dcterms.language:ar NOT dcterms.type:(Video OR Presentation OR Website OR Audio OR Tool OR "Blog Post")' }
+};
+const RJ = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
+const AR_RE = /[\u0600-\u06FF]/;
+async function dspaceApi(url) {
+  const c = DSP[url.searchParams.get('r')]; if (!c) return err('repo', 400);
+  const q = (url.searchParams.get('q') || '').replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ').trim().slice(0, 120), page = Math.max(1, Math.min(100, +url.searchParams.get('page') || 1)), size = 16;
+  const H = { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)', accept: 'application/json' };
+  try {
+    const query = (q ? `(${q}) AND ` : '') + `(${c.l})`;
+    const r = await fetch(`${c.b}/server/api/discover/search/objects?query=${encodeURIComponent(query)}${c.f || ''}&dsoType=ITEM&size=${size}&page=${page - 1}${q ? '' : '&sort=dc.date.accessioned,DESC'}`, { headers: H, cf: { cacheTtl: q ? 43200 : 10800, cacheEverything: true } });
+    if (!r.ok) return err('dspace ' + r.status, 502);
+    const sr = ((await r.json())._embedded || {}).searchResult || {}, tot = (sr.page || {}).totalElements || 0;
+    const objs = ((sr._embedded || {}).objects || []).map(o => (o._embedded || {}).indexableObject).filter(Boolean);
+    const books = await Promise.all(objs.map(async o => {
+      const m = o.metadata || {}, all = re => Object.entries(m).filter(([k]) => re.test(k)).flatMap(([, v]) => v.map(x => String(x.value || ''))), one = re => all(re)[0] || '';
+      const type = one(/^(dc|dcterms)\.type$/); if (c.bad && c.bad.test(type)) return null;
+      const ts = all(/title/i), t = ts.find(x => AR_RE.test(x)) || ''; let pdf = '', cover = '';
+      try {
+        const br = await fetch(`${c.b}/server/api/core/items/${o.uuid}/bundles?embed=bitstreams`, { headers: H, cf: { cacheTtl: 2592000, cacheEverything: true } });
+        if (br.ok) for (const b of (((await br.json())._embedded || {}).bundles || [])) {
+          const bs = (((b._embedded || {}).bitstreams || {})._embedded || {}).bitstreams || [];
+          if (b.name === 'ORIGINAL') { const ps = bs.filter(x => /\.pdf$/i.test(x.name || '')); const a = ps.find(x => AR_RE.test(x.name) || /arab|(^|[^a-z])ara?([^a-z]|$)/i.test(x.name)); const f = a || (c.multi && ps.length > 1 ? null : ps[0]); if (f) pdf = f._links.content.href }
+          else if (b.name === 'THUMBNAIL' && bs[0]) cover = bs[0]._links.content.href;
+        }
+      } catch (e) { }
+      const abs = all(/abstract|description$/i);
+      return { id: o.uuid, t: t.replace(/\s+/g, ' ').trim(), a: one(/contributor\.author|dc\.creator|dcterms\.creator/i) || c.n, y: (one(/date\.issued|dcterms\.issued|date\.available/i) || '').slice(0, 4), add: one(/date\.accessioned/i).slice(0, 10), ty: type, d: (abs.find(x => AR_RE.test(x)) || '').replace(/\s+/g, ' ').slice(0, 240), pdf, cover };
+    }));
+    return RJ({ ok: true, page, total: tot, more: page * size < tot, books: books.filter(b => b && b.t && b.pdf && !/أرقام وحقائق|التقرير السنوي لجامعة/.test(b.t)) }, q ? 21600 : 10800);
+  } catch (e) { return err('dspace failed', 502) }
+}
+/* ===== ويكيميديا كومنز: كتب عربية مصوّرة بالملكية العامة أو برخصة حرة ===== */
+const CM_CATS = ['Arabic-language books', 'Books in Arabic (Files)', 'Books from Egypt in Arabic', 'Books from Iraq in Arabic', 'Programming books in Arabic', 'The UNESCO Courier in Arabic', 'Books for index in Arabic Wikisource', 'Indexed Books in Arabic (Wikisource)', 'Unindexed Books in Arabic (Wikisource)'];
+const arN = s => String(s || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase();
+/* الفهرس كله (بضع مئات) ينجاب ويتخزّن ٦ ساعات، والبحث يصير عليه عندنا: بحث كومنز نفسه ما يطابق العربي زين */
+async function commonsAll(ctx) {
+  const key = new Request('https://midad.cache/commons-v1'), hit = await caches.default.match(key); if (hit) return hit.json();
+  const st = x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+  const get = async off => { const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=50&gsroffset=' + off + '&gsrsort=create_timestamp_desc&gsrinfo=totalhits&gsrsearch=' + encodeURIComponent(`incategory:"${CM_CATS.join('|')}" filemime:pdf`) + '&prop=imageinfo|categories&cllimit=500&clcategories=' + encodeURIComponent(['The UNESCO Courier in Arabic', 'Books from Iraq in Arabic', 'Programming books in Arabic'].map(c => 'Category:' + c).join('|')) + '&iiprop=url|size|timestamp|extmetadata&iiurlwidth=320&iiextmetadatafilter=Artist|LicenseShortName|DateTimeOriginal'; const r = await fetch(u, { headers: { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)' } }); if (!r.ok) throw new Error('cm ' + r.status); return r.json() };
+  const first = await get(0), tot = Math.min(2000, ((first.query || {}).searchinfo || {}).totalhits || 0), offs = []; for (let o = 50; o < tot; o += 50) offs.push(o);
+  const js = [first]; let miss = 0; for (let i = 0; i < offs.length; i += 4) js.push(...await Promise.all(offs.slice(i, i + 4).map(o => get(o).catch(() => { miss++; return {} }))));
+  const books = js.flatMap(j => Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index)).map(p => { const i = (p.imageinfo || [])[0]; if (!i || !i.url) return null; const x = i.extmetadata || {}, v = k => st((x[k] || {}).value), t = p.title.replace(/^File:/, '').replace(/\.pdf$/i, '').replace(/_/g, ' ').trim(), a = v('Artist'); if (!AR_RE.test(t)) return null; return { id: String(p.pageid), t, a: a.length > 80 || /^(unknown|user:|غير معروف)/i.test(a) ? '' : a, lic: v('LicenseShortName'), y: (v('DateTimeOriginal').match(/1[0-9]{3}|20[0-9]{2}/) || t.match(/\b(1[89]\d\d|20[0-2]\d)\b/) || [''])[0], add: (i.timestamp || '').slice(0, 10), n: i.pagecount || 0, pdf: i.url.split('?')[0], cover: i.thumburl || '', c: (p.categories || []).map(z => z.title.replace('Category:', '')) } }).filter(Boolean);
+  if (books.length) { const put = caches.default.put(key, new Response(JSON.stringify(books), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (miss ? 600 : 21600) } })); ctx && ctx.waitUntil ? ctx.waitUntil(put) : await put }
+  return books;
+}
+async function commonsApi(url, ctx) {
+  const toks = arN(url.searchParams.get('q') || '').replace(/[^\p{L}\p{N}\s]+/gu, ' ').split(/\s+/).filter(w => w.length > 1 && w !== 'كتاب').map(w => w.length > 4 ? w.replace(/^ال/, '') : w).slice(0, 8), page = Math.max(1, Math.min(60, +url.searchParams.get('page') || 1)), cat = url.searchParams.get('cat'), size = 30;
+  try {
+    const all = await commonsAll(ctx), l = all.filter(b => { if (cat && !b.c.includes(cat)) return false; if (!toks.length) return true; const h = arN(b.t + ' ' + b.a); return toks.every(w => h.includes(w)) });
+    return RJ({ ok: true, page, total: l.length, more: l.length > page * size, books: l.slice((page - 1) * size, page * size) }, 10800);
+  } catch (e) { return err('commons failed', 502) }
+}
+/* ===== أكاديمية حسوب: كتب برمجة وعمل حر وريادة أعمال برخصة CC BY-NC-SA ===== */
+const HS_C = { 2: 'ريادة الأعمال', 3: 'العمل الحر', 4: 'التسويق والمبيعات', 5: 'البرمجة', 6: 'التصميم', 7: 'DevOps' };
+const HS_P = { 2: 'c2-entrepreneurship', 3: 'c3-freelance', 4: 'c4-marketing', 5: 'c5-programming', 6: 'c6-design', 7: 'c7-devops' };
+async function hsoubApi(url) {
+  const only = (url.searchParams.get('c') || '').split(',').filter(x => HS_C[x]), cs = only.length ? only : Object.keys(HS_C);
+  const tx = x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+  try {
+    const lists = await Promise.all(cs.map(async c => {
+      const r = await fetch(`https://academy.hsoub.com/files/${HS_P[c]}/`, { headers: { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)' }, cf: { cacheTtl: 21600, cacheEverything: true } }); if (!r.ok) return [];
+      const h = await r.text(), by = new Map();
+      for (const m of h.matchAll(/<a[^>]+href=["'](https:\/\/academy\.hsoub\.com\/files\/(\d+)-[^"'?#]+)[^>]*>([\s\S]*?)<\/a>/g)) { const b = by.get(m[2]) || { id: m[2], u: m[1], t: '', cover: '', cat: HS_C[c] }; const t = tx(m[3]), im = (m[3].match(/(?:data-src|src)=["'](https?:[^"']+\.(?:png|jpe?g|webp)[^"']*)/i) || [])[1]; if (im && !b.cover) b.cover = im; if (t.length > 3 && !b.t && !/^\d|تعليق|مراجع/.test(t)) b.t = t; by.set(m[2], b) }
+      return [...by.values()];
+    }));
+    /* كتب الشريط الجانبي تتكرر بكل قسم بدون غلاف؛ القسم الصحيح هو اللي بيه الغلاف */
+    const seen = new Set(), books = lists.flat().filter(b => b.t).sort((a, b) => (b.cover ? 1 : 0) - (a.cover ? 1 : 0)).filter(b => !seen.has(b.id) && seen.add(b.id)).sort((a, b) => b.id - a.id).map(b => ({ ...b, pdf: b.u.replace(/\/?$/, '/') + '?do=download' }));
+    if (!books.length) return err('hsoub empty', 502);
+    return RJ({ ok: true, total: books.length, books }, 21600);
+  } catch (e) { return err('hsoub failed', 502) }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -698,6 +778,9 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/loc') return locApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);
+    if (url.pathname === '/api/dspace') return dspaceApi(url);
+    if (url.pathname === '/api/commons') return commonsApi(url, ctx);
+    if (url.pathname === '/api/hsoub') return hsoubApi(url);
     if (url.pathname.startsWith('/api/push/')) return pushApi(request, url, env);
     if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env, ctx);
     if (url.pathname.replace(/\/$/, '') === '/api/e3rab') return e3rabApi(url);

@@ -1,6 +1,6 @@
 // مداد — يشتغل بدون إنترنت بعد أول فتح
-const CACHE = 'midad-v264';
-const AV = '264'; // نسخة app.js و app.css — لازم تطابق index.html
+const CACHE = 'midad-v265';
+const AV = '265'; // نسخة app.js و app.css — لازم تطابق index.html
 // كاش دائم ما ينمسح ويه التحديثات: الخطوط ومكتبات عرض PDF وإنشائه وملفات التطبيق الثابتة
 const KEEP = 'midad-keep-1';
 const CORE = ['./', './index.html', './app.css?v=' + AV, './app.js?v=' + AV, './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/ph.css', './daily.json', './fonts/ekalem.woff', './fonts/Phosphor.woff', './fonts/Phosphor-Bold.woff', './fonts/Phosphor-Fill.woff', './fonts/Phosphor-Duotone.woff'];

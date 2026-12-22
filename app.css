@@ -1968,6 +1968,21 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 /* ===== شارة «جديد» على الكتب المضافة خلال آخر شهرين ===== */
 .bk.isnew{position:relative}
 .bk.isnew::before{content:"جديد";position:absolute;top:8px;right:10px;z-index:6;padding:2px 8px;border-radius:99px;background:#9a6d08;color:#fff;font-size:11px;font-weight:700;line-height:1.6;box-shadow:0 2px 6px rgb(0 0 0/.3);pointer-events:none}
+/* ===== ملء الشاشة: الرجوع والخروج بمكان محجوز، ما يطفون فوق الأزرار ولا الكتابة ===== */
+.reader.imm .immx,.reader.imm.idle .immx{position:relative;top:auto;left:auto;flex:none;align-items:center;gap:8px;opacity:1;padding:calc(4px + env(safe-area-inset-top)) 12px 4px;background:var(--rbg);border-bottom:1px solid var(--rline)}
+.immx button{width:36px;height:36px;flex:none;border-radius:11px;background:color-mix(in srgb,var(--rink) 7%,transparent);color:var(--rink);backdrop-filter:none;-webkit-backdrop-filter:none;transition:transform .14s cubic-bezier(.23,1,.32,1)}
+.immx button:active{transform:scale(.94)}
+.immx b{flex:1;min-width:0;text-align:center;font-size:14px;font-weight:600;color:var(--rink);opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reader.imm .page{padding-top:14px}
+/* المفاتيح ومنهاج الصالحين: داخل شريطهم نفسه وبنفس حجم أزراره */
+.mimm{display:none}
+.reader.imm:has(.mfbar) .immx{display:none!important}
+.reader.imm .mfbar{padding-top:calc(8px + env(safe-area-inset-top));gap:4px}
+.reader.imm .mfbar .mimm{display:flex;gap:4px;padding-inline-end:6px;margin-inline-end:2px;border-inline-end:1px solid var(--rline)}
+.reader.imm .mfbar button{width:36px;padding:0;justify-content:center;flex:0 1 auto}
+.reader.imm .mfbar button[data-mffs]{width:42px}
+.reader.imm .mfbar #mffn{display:none}
+@media (max-width:400px){.reader.imm .mfbar{padding-inline:8px;gap:3px}.reader.imm .mfbar button{width:33px}.reader.imm .mfbar button[data-mffs]{width:39px}}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

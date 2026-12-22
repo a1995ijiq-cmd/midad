@@ -1983,6 +1983,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .reader.imm .mfbar button[data-mffs]{width:42px}
 .reader.imm .mfbar #mffn{display:none}
 @media (max-width:400px){.reader.imm .mfbar{padding-inline:8px;gap:3px}.reader.imm .mfbar button{width:33px}.reader.imm .mfbar button[data-mffs]{width:39px}}
+.pdfbar #hwtx{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgb(255 255 255/.12);color:#fff;font-size:15px;flex:none}
+.pdfbar #hwtx:active{transform:scale(.92)}
+.pdfv .pp>canvas{display:block;width:100%;height:auto}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

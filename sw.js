@@ -1,6 +1,6 @@
 // مداد — يشتغل بدون إنترنت بعد أول فتح
-const CACHE = 'midad-v261';
-const AV = '261'; // نسخة app.js و app.css — لازم تطابق index.html
+const CACHE = 'midad-v262';
+const AV = '262'; // نسخة app.js و app.css — لازم تطابق index.html
 // كاش دائم ما ينمسح ويه التحديثات: الخطوط ومكتبات عرض PDF وإنشائه وملفات التطبيق الثابتة
 const KEEP = 'midad-keep-1';
 const CORE = ['./', './index.html', './app.css?v=' + AV, './app.js?v=' + AV, './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/ph.css', './daily.json', './fonts/ekalem.woff', './fonts/Phosphor.woff', './fonts/Phosphor-Bold.woff', './fonts/Phosphor-Fill.woff', './fonts/Phosphor-Duotone.woff'];
@@ -54,4 +54,14 @@ self.addEventListener('fetch', e => {
   const net = fetch(e.request).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); if (e.request.mode === 'navigate') res.clone().text().then(h => prefetchAssets(h)).catch(() => { }); } return res; });
   e.waitUntil(net.then(() => { }, () => { }));
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : null)).then(r => r || timed(net, 8000)).catch(() => caches.match('./index.html')));
+});
+
+// تذكير القراءة اليومي: الإشعار يوصل بدون محتوى، والنص هنا
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {} } catch (x) { }
+  e.waitUntil(self.registration.showNotification(d.title || 'وقت القراءة 📖', { body: d.body || 'خمس دقايق قراءة اليوم تكفي حتى تحافظ على سلسلتك', icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: 'midad-daily', lang: 'ar', dir: 'rtl', data: { url: './' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => { for (const c of cs) { if ('focus' in c) return c.focus() } return self.clients.openWindow((e.notification.data && e.notification.data.url) || './') }));
 });

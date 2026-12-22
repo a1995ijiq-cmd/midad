@@ -610,6 +610,75 @@ async function amthalApi(url) {
   } catch (x) { return err(String(x.message || x), 502) }
 }
 
+
+/* ===== تذكير القراءة اليومي (Web Push بدون محتوى، بدون أي خدمة مدفوعة) =====
+   يحتاج ربط KV باسم PUSH بإعدادات Cloudflare Pages. مفاتيح VAPID تتولد تلقائياً وتنحفظ بالـ KV.
+   الإرسال: /api/push/tick ينادى كل ربع ساعة من GitHub Actions، ويرسل بس للي حان وقتهم وما وصلهم تذكير اليوم. */
+const PJ = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
+const b64u = buf => { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
+const b64uStr = str => b64u(new TextEncoder().encode(str));
+async function vapidKeys(kv) {
+  const have = await kv.get('vapid', 'json'); if (have && have.pub && have.jwk) return have;
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const v = { pub, jwk }; await kv.put('vapid', JSON.stringify(v)); return v;
+}
+async function vapidAuth(endpoint, v) {
+  const aud = new URL(endpoint).origin;
+  const head = b64uStr(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const body = b64uStr(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://midad-51j.pages.dev' }));
+  const key = await crypto.subtle.importKey('jwk', v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(head + '.' + body));
+  return `vapid t=${head}.${body}.${b64u(sig)}, k=${v.pub}`;
+}
+const subId = async ep => b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep))).slice(0, 32);
+function localNow(tz, now = new Date()) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Asia/Baghdad', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(x => [x.type, x.value]));
+    return { day: `${p.year}-${p.month}-${p.day}`, min: (+p.hour) * 60 + (+p.minute) };
+  } catch (e) { return localNow('Asia/Baghdad', now) }
+}
+async function pushApi(request, url, env) {
+  const kv = env && env.PUSH;
+  if (request.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST', 'access-control-allow-headers': 'content-type' } });
+  if (!kv) return PJ({ ok: false, error: 'nokv' }, 503);
+  const op = url.pathname.replace(/\/$/, '').split('/').pop();
+  if (op === 'key') { const v = await vapidKeys(kv); return PJ({ ok: true, key: v.pub }) }
+  if (op === 'sub' || op === 'unsub' || op === 'done') {
+    if (request.method !== 'POST') return PJ({ ok: false }, 405);
+    let j; try { j = await request.json() } catch (e) { return PJ({ ok: false, error: 'json' }, 400) }
+    const sub = j && j.sub; const ep = sub && sub.endpoint;
+    if (!ep || !/^https:\/\//.test(ep) || ep.length > 900) return PJ({ ok: false, error: 'sub' }, 400);
+    const id = 'sub:' + await subId(ep);
+    if (op === 'unsub') { await kv.delete(id); return PJ({ ok: true }) }
+    if (op === 'done') { const cur = await kv.getWithMetadata(id); if (cur && cur.metadata) { const m = cur.metadata; m.done = String(j.day || '').slice(0, 10); await kv.put(id, '1', { metadata: m }) } return PJ({ ok: true }) }
+    const h = Math.max(0, Math.min(23, j.h | 0)), mi = Math.max(0, Math.min(59, j.m | 0)), tz = String(j.tz || 'Asia/Baghdad').slice(0, 60);
+    const old = await kv.getWithMetadata(id); const om = (old && old.metadata) || {};
+    await kv.put(id, '1', { metadata: { ep, t: h * 60 + mi, tz, last: om.last || '', done: om.done || '' } });
+    return PJ({ ok: true });
+  }
+  if (op === 'tick') {
+    const v = await vapidKeys(kv); const now = new Date(); let sent = 0, gone = 0, cursor, n = 0;
+    do {
+      const L = await kv.list({ prefix: 'sub:', cursor }); cursor = L.list_complete ? null : L.cursor;
+      for (const k of L.keys) {
+        n++; const m = k.metadata; if (!m || !m.ep) continue;
+        const ln = localNow(m.tz, now);
+        if (m.last === ln.day || m.done === ln.day) continue;
+        if (ln.min < m.t || ln.min > m.t + 180) continue;
+        try {
+          const r = await fetch(m.ep, { method: 'POST', headers: { Authorization: await vapidAuth(m.ep, v), TTL: '3600', Urgency: 'normal', 'Content-Length': '0' } });
+          if (r.status === 404 || r.status === 410) { await kv.delete(k.name); gone++; continue }
+          if (r.ok) { m.last = ln.day; await kv.put(k.name, '1', { metadata: m }); sent++ }
+        } catch (e) { }
+      }
+    } while (cursor);
+    return PJ({ ok: true, subs: n, sent, gone });
+  }
+  return PJ({ ok: false }, 404);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -629,6 +698,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/loc') return locApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);
+    if (url.pathname.startsWith('/api/push/')) return pushApi(request, url, env);
     if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env, ctx);
     if (url.pathname.replace(/\/$/, '') === '/api/e3rab') return e3rabApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});

@@ -1460,6 +1460,20 @@ function library(){
  <button class="upbtn" data-uppdf="1"><i class="ph-duotone ph-file-pdf"></i><span><b>ارفع كتاب PDF من جهازك</b><small>ينحفظ بمكتبتك وتقرأه بقارئ مداد بدون نت</small></span><i class="ph-bold ph-plus"></i></button>
  <div class="seg s5 sscroll">${Object.keys(lab).map(k=>`<button class="${libTab===k?'on':''}" data-lt="${k}">${lab[k]}<br><small>${ar(cnt(k))}</small></button>`).join('')}</div>${['reading','want','done','fav','hist'].includes(libTab)&&!/class="empty"/.test(body)?`<div class="lrows">${body}</div>`:body}`;
 }
+/* ===== تذكير القراءة اليومي ===== */
+const rmdFmt=()=>{const r=S.set.rmd||{},h=r.h??21,m=r.m??0;return ((((h+11)%12)+1)+':'+String(m).padStart(2,'0')).replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[x])+(h<12?' صباحاً':' مساءً')};
+const rmdKey=k=>{const p='='.repeat((4-k.length%4)%4),b=atob((k+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function rmdSub(create){if(!('serviceWorker' in navigator)||!('PushManager' in window))return null;const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+ if(!sub&&create){const r=await fetch('/api/push/key');const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||'key');sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:rmdKey(j.key)})}return sub}
+async function rmdSync(){try{const sub=await rmdSub(true);if(!sub)return false;const r=S.set.rmd||{};const res=await fetch('/api/push/sub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sub:sub.toJSON(),h:r.h??21,m:r.m??0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone})});
+ if(res.status===503){toast('التذكير بعده يحتاج تفعيل بالسيرفر');return false}return res.ok}catch(e){toast(/nokv/.test(e.message)?'التذكير بعده يحتاج تفعيل بالسيرفر':'تعذّر تفعيل التذكير، جرّب مرة ثانية');return false}}
+async function rmdDone(){try{if(!(S.set.rmd||{}).on)return;const sub=await rmdSub(false);if(!sub)return;fetch('/api/push/done',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sub:sub.toJSON(),day:today()})}).catch(()=>{})}catch(e){}}
+async function rmdToggle(btn){buzz();const r=S.set.rmd||{};
+ if(r.on){S.set.rmd={...r,on:false};save();try{const sub=await rmdSub(false);if(sub){fetch('/api/push/unsub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sub:sub.toJSON()})}).catch(()=>{});await sub.unsubscribe()}}catch(e){}toast('انطفى التذكير');render();return}
+ if(!('Notification' in window)||!('PushManager' in window)){toast(isIOS&&!standalone()?'على الآيفون: ضيف مداد للشاشة الرئيسية من زر المشاركة، وافتحه منها وفعّل التذكير':'هذا المتصفح ما يدعم الإشعارات');return}
+ const perm=await Notification.requestPermission();if(perm!=='granted'){toast('لازم تسمح لمداد بالإشعارات من إعدادات التلفون');return}
+ btn.classList.add('on');const ok=await rmdSync();if(!ok){btn.classList.remove('on');return}
+ S.set.rmd={h:21,m:0,...r,on:true};save();render();toast('تمام! راح أذكّرك كل يوم الساعة '+rmdFmt())}
 const SRCX=new Set();
 function sources(){
  return `<header class="phd"><h1><em><i class="ph-fill ph-plugs-connected"></i></em><span>المصادر</span></h1><p>مداد يبحث في كل المصادر المفعّلة بنفس الوقت. أضف مكتبة رقمية برابطها، وإذا كانت تسمح بالاتصال المباشر تُجلب كتبها فوراً.</p></header>
@@ -1485,6 +1499,7 @@ function profile(){
  <h2>الإعدادات</h2>
  <div class="set"><div><label>العربية أولاً</label><div class="mut">قدّم الكتب العربية في كل النتائج</div></div><button class="sw ${S.set.arFirst?'on':''}" data-act="arFirst" role="switch" aria-checked="${S.set.arFirst}" aria-label="العربية أولاً"></button></div>
  <div class="set"><div><label for="goal">الهدف اليومي</label><div class="mut" id="gv">${ar(S.set.goal)} دقيقة</div></div><input type="range" id="goal" min="5" max="120" step="5" value="${S.set.goal}"></div>
+ <div class="set rmdset"><div><label for="rmdt">تذكير القراءة اليومي</label><div class="mut" id="rmdv">${(S.set.rmd||{}).on?'إشعار كل يوم بالوقت اللي تختاره، وما يوصلك إذا خلّصت هدفك':'إشعار يذكّرك تقرأ إذا ما وصلت هدف اليوم'}</div></div><div class="rmdc"><input type="time" id="rmdt" value="${String((S.set.rmd||{}).h??21).padStart(2,'0')}:${String((S.set.rmd||{}).m??0).padStart(2,'0')}" ${(S.set.rmd||{}).on?'':'disabled'} aria-label="وقت التذكير"><button class="sw ${(S.set.rmd||{}).on?'on':''}" data-act="rmd" role="switch" aria-checked="${!!(S.set.rmd||{}).on}" aria-label="تذكير القراءة اليومي"></button></div></div>
  <div class="set"><div><label for="yg">هدف السنة</label><div class="mut" id="ygv">${ar(S.set.yearGoal)} كتاباً</div></div><input type="range" id="yg" min="4" max="100" step="2" value="${S.set.yearGoal}"></div>
  <div class="set uiset"><div><label>شكل الواجهة</label><div class="mut">الأصلية أو العصرية بمربعات وكبسولات وأيقونات جديدة، وتگدر ترجع بأي وقت</div></div><div class="uiopts"><button class="uio ${uiM()?'':'on'}" data-ui="c"><span class="uipv c"><i></i><i></i><i></i></span>الأصلية</button><button class="uio ${uiM()?'on':''}" data-ui="m"><span class="uipv m"><i></i><i></i><i></i></span>العصرية</button></div></div>
  <div class="set afset"><div><label>خط التطبيق</label><div class="mut">يتغيّر بكل التطبيق مباشرة، وتگدر ترجع للأصلي بأي وقت</div></div><div class="afopts">${Object.entries(window.AF_LIST||{}).map(([k,v])=>`<button class="afo ${(S.set.af||'ekalem')===k?'on':''}" data-af="${k}" style="--aff:url(${v[1][0][0]})"><b class="afp" data-afp="${k}">مداد</b><small>${v[0]}</small></button>`).join('')}</div></div>
@@ -1532,6 +1547,7 @@ function render(){
  {const so=document.querySelector('.sscroll .on');if(so){const p=so.parentElement;p.scrollLeft=so.offsetLeft-(p.clientWidth-so.offsetWidth)/2}}
  if(tab==='explore'&&!restored&&(q||curTitle)){if(results.length||Object.keys(rstat).length)drawResults();else if(q)searchAll(q)}
  const qi=$('#q');if(qi){qi.onfocus=()=>{if(!fOpen){fOpen=true;const fp=$('.fpanel');if(fp)fp.classList.add('on');const fb=$('.fbtn');if(fb)fb.classList.add('on')}};qi.oninput=()=>{q=qi.value;curTitle='';clearTimeout(qt);if(!q.trim()){render();return}{const sc=$('.sortc');if(sc)sc.style.display=''}if(SCRIBD_RE.test(q)){const u=q.trim();q='';qi.value='';openScribd(u);return}qt=setTimeout(()=>searchAll(q.trim()),500)};qi.onkeydown=e=>{if(e.key==='Enter'&&q.trim()){clearTimeout(qt);S.recent=[q.trim(),...S.recent.filter(x=>x!==q.trim())].slice(0,6);save();searchAll(q.trim());qi.blur()}}}
+ const rt=$('#rmdt');if(rt)rt.onchange=()=>{const [h,m]=(rt.value||'21:00').split(':').map(Number);S.set.rmd={...(S.set.rmd||{}),h,m};save();if(S.set.rmd.on)rmdSync().then(ok=>ok&&toast('صار التذكير الساعة '+rmdFmt()))};
  const gi=$('#goal');if(gi)gi.oninput=()=>{S.set.goal=+gi.value;$('#gv').textContent=ar(gi.value)+' دقيقة';save()};
  const yi=$('#yg');if(yi)yi.oninput=()=>{S.set.yearGoal=+yi.value;$('#ygv').textContent=ar(yi.value)+' كتاباً';save()};
  const f=$('#feat');if(f)f.onscroll=()=>{const i=Math.round(Math.abs(f.scrollLeft)/f.clientWidth);document.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',i===j))};
@@ -2773,7 +2789,7 @@ function closeReader(){S.lastOpen=null;setTimeout(askBackNow,30);document.queryS
  stopTTS();try{if(R&&R.audio)R.audio.pause()}catch(e){}setTimeout(qMini,50);
  $('#rmta').style.display='';$('[data-act=rmsave]').style.display='';{const qb=$('#qtaf');if(qb)qb.remove()}
  const mins=Math.max(1,Math.round((Date.now()-rStart)/60000));
- S.days[today()]=(S.days[today()]||0)+mins;save();
+ S.days[today()]=(S.days[today()]||0)+mins;save();if(S.days[today()]>=S.set.goal)rmdDone();
  hlMode=false;closeAnn();$('#rmodal').classList.remove('on');$('#reader').classList.remove('hlm','imm','idle','pdfai');$('#raip').classList.remove('on');$('#hlb').classList.remove('on');if(pdfIO){pdfIO.disconnect();pdfIO=null}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
  $('#reader').classList.remove('on');$('#frame').innerHTML='';document.querySelectorAll('.pnl').forEach(x=>x.classList.remove('on'));R=null;
  /* نرجع لنفس مكان الكتاب: صفحة الاستكشاف/القسم تبقى كما هي بدون إعادة رسم، والبقية تُعاد مع حفظ موضع التمرير */
@@ -3063,6 +3079,7 @@ document.addEventListener('click',async ev=>{
  if(d.fso){fSort=d.fso;document.querySelectorAll('[data-fso]').forEach(x=>x.classList.toggle('on',x.dataset.fso===fSort));drawResults();return}
  if(d.act==='xall'){const g=t.previousElementSibling;if(g){const on=g.classList.toggle('all');t.querySelector('span').textContent=on?'عرض أقل':t.dataset.lab;t.querySelector('i').className='ph-bold ph-caret-'+(on?'up':'down')}return}
  if(d.act==='srcx'){const c=t.closest('.src');if(c){const on=c.classList.toggle('open');t.setAttribute('aria-expanded',on);const id=c.dataset.sid;on?SRCX.add(id):SRCX.delete(id)}return}
+ if(d.act==='rmd'){rmdToggle(t);return}
  if(d.golib){libTab=d.golib;tab='library';render();return}
  if(d.fav){const id=d.fav;const b=getB(id);if(b)remember(b);if(S.fav[id]){delete S.fav[id];toast('أُزيل من المفضلة')}else{S.fav[id]=Date.now();toast('أُضيف للمفضلة ♥')}save();openBook(id,1);if(tab==='library')render();return}
  if(d.tolist){listPicker(d.tolist);return}

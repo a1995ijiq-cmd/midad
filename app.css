@@ -1959,6 +1959,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .src.open>footer{display:flex;margin-top:10px;padding-top:10px}
 .src.open>.hint{display:block}
 .src .sw{flex:none}
+/* ===== تذكير القراءة ===== */
+.rmdc{display:flex;align-items:center;gap:10px;flex:none}
+#rmdt{font:600 16px/1 Tajawal,"IBM Plex Sans Arabic",sans-serif;padding:6px 10px;min-height:38px;border-radius:12px;border:1px solid var(--line2,var(--line));background:var(--soft,transparent);color:inherit;direction:ltr}
+#rmdt:disabled{opacity:.45}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

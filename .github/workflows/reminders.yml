@@ -1,0 +1,13 @@
+# يرسل تذكير القراءة اليومي: ينادي السيرفر كل ربع ساعة، والسيرفر يرسل بس للي حان وقتهم
+name: reading-reminders
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 60 https://midad-51j.pages.dev/api/push/tick || true

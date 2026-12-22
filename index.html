@@ -335,7 +335,7 @@ section .rail{background:linear-gradient(to bottom,transparent calc(100% - 9px),
 .cat em{font-size:20px;box-shadow:inset 0 -3px 0 rgb(0 0 0/.18)}
 .cat{transition:transform .2s,border-color .2s}
 .cat:active{transform:scale(.97)}
-.cat:hover{border-color:var(--gold)}
+@media (hover:hover) and (pointer:fine){.cat:hover{border-color:var(--gold)}}
 .stat i{font-size:22px;color:var(--gold);display:block;margin:0 auto 4px}
 .empty>i{font-size:54px;color:var(--gold);display:block;margin:0 auto 10px;opacity:.85}
 .bdg i.ph,.bdg i.ph-duotone,.bdg i.ph-fill{font-size:26px}
@@ -667,7 +667,7 @@ html[dir=rtl] .npill{right:auto;left:0}
 .qsr.cur{border-color:color-mix(in srgb,var(--qgold) 70%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--qgold) 18%,transparent)}
 .qstar{position:relative;width:48px;height:48px;display:grid;place-items:center;color:var(--qgold)}
 .qstar svg{position:absolute;inset:0;width:100%;height:100%;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
-.qsr:hover .qstar svg,.qsr:active .qstar svg{transform:rotate(45deg)}
+.qsr:active .qstar svg{transform:rotate(45deg)}
 .qstar b{position:relative;font:700 14px eKalem,Amiri;color:color-mix(in srgb,var(--qgold) 75%,var(--rink))}
 .qsn{display:grid;min-width:0}.qsn b{font:700 23px/1.5 "Amiri Quran",eKalem,Amiri,serif}.qsn small{font-size:11.5px;color:var(--rmute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qmeta{display:grid;justify-items:end;gap:4px}.qmeta small{font-size:12px;color:var(--rmute)}
@@ -1909,6 +1909,18 @@ button:active .qring{transform:scale(.94)}.qring i{position:relative;display:gri
 #qview>.qbar b.qbt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.55em 2px .45em;line-height:1.25}
 #qview.sc-rug{--qbt:#f3ecd9}#qview.sc-ivory{--qbt:#8a5f14}#qview.sc-dawn{--qbt:#8f5416}#qview.sc-night,#qview.sc-emerald{--qbt:#f1d48a}
 #qview.tl>.qbar b.qbt{text-shadow:none}
+/* ===== لمسات الإحساس الأصلي على التلفون ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,[role=button],[data-act],[data-tab],label,summary,.sw{touch-action:manipulation}
+button,[role=button],[data-tab],.sw,summary,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+img{-webkit-user-drag:none}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--gold,#c9a24a);outline-offset:2px}
+input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable]:focus-visible{outline:none}
+/* ردّ فعل فوري عند اللمس */
+.nside button{transition:transform .14s cubic-bezier(.23,1,.32,1)}
+.nside button:active{transform:scale(.92)}
+.mfrow:active{background:var(--soft);transform:scale(.99)}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -5288,7 +5300,7 @@ $('#page').onclick=e=>{
  v.addEventListener('touchmove',e=>{if(!on)return;dy=Math.max(0,e.touches[0].clientY-sy);if(v.scrollTop>0){on=false;ind.style.transform='';return}ind.style.transform=`translate(-50%,${Math.min(dy*.5,80)}px) rotate(${dy*2}deg)`;ind.style.opacity=String(Math.min(1,dy/80))},{passive:true});
  v.addEventListener('touchend',()=>{if(!on)return;on=false;if(dy>130){ind.classList.add('spinning');shelfCache={};render();setTimeout(()=>{ind.classList.remove('spinning');ind.style.transform='';ind.style.opacity=''},900);buzz()}else{ind.style.transform='';ind.style.opacity=''}},{passive:true});}
 /* البطاقة الرئيسية تتقلب وحدها كل ٦ ثواني */
-setInterval(()=>{const f=$('#feat');if(!f||tab!=='home'||f.matches(':hover')||document.hidden)return;const n=f.children.length;if(n<2)return;const i=Math.round(Math.abs(f.scrollLeft)/f.clientWidth);const nx=(i+1)%n;const fr=f.getBoundingClientRect(),vr=$('#view').getBoundingClientRect();if(fr.bottom<vr.top+40||fr.top>vr.bottom-40)return;const c=f.children[nx].getBoundingClientRect();f.scrollBy({left:c.left-fr.left-(fr.width-c.width)/2,behavior:'smooth'})},6000);
+setInterval(()=>{const f=$('#feat');if(!f||tab!=='home'||(matchMedia('(hover:hover) and (pointer:fine)').matches&&f.matches(':hover'))||document.hidden)return;const n=f.children.length;if(n<2)return;const i=Math.round(Math.abs(f.scrollLeft)/f.clientWidth);const nx=(i+1)%n;const fr=f.getBoundingClientRect(),vr=$('#view').getBoundingClientRect();if(fr.bottom<vr.top+40||fr.top>vr.bottom-40)return;const c=f.children[nx].getBoundingClientRect();f.scrollBy({left:c.left-fr.left-(fr.width-c.width)/2,behavior:'smooth'})},6000);
 document.addEventListener('keydown',e=>{if(!$('#reader').classList.contains('on'))return;if(e.key==='ArrowLeft')turn(1);else if(e.key==='ArrowRight')turn(-1);else if(e.key==='Escape')closeReader()});
 {const nv0=$('#nav');if(window.ResizeObserver){const ro=new ResizeObserver(()=>movePill());ro.observe(nv0);nv0.querySelectorAll('button').forEach(b=>ro.observe(b))}nv0.addEventListener('transitionend',movePill)}
 /* الشريط يصغر عند النزول ويكبر عند الصعود — بالتحويل فقط (transform) حتى ما يعيد ترتيب الصفحة ويبقى المؤشر بمكانه */
@@ -5310,6 +5322,19 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)doReload()});
 }
 }
+</script>
+<script>
+/* لون شريط الحالة يتبع أعلى الشاشة */
+(()=>{const ms=[...document.querySelectorAll('meta[name=theme-color]')];let last='',t=0;
+const pick=()=>{t=0;let e=document.elementFromPoint(innerWidth/2,2);while(e&&e!==document.documentElement){const cs=getComputedStyle(e);const bc=cs.backgroundColor;
+if(bc&&bc!=='transparent'&&!/rgba\([^)]*,\s*0(\.0+)?\)$/.test(bc))return bc;e=e.parentElement}
+return getComputedStyle(document.body).backgroundColor};
+const run=()=>{try{const c=pick();if(c&&c!==last){last=c;ms.forEach(m=>m.setAttribute('content',c))}}catch(e){}};
+const q=()=>{if(!t)t=setTimeout(()=>requestAnimationFrame(run),380)};
+['click','popstate','scroll','resize'].forEach(ev=>addEventListener(ev,q,{passive:true,capture:true}));
+new MutationObserver(q).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme'],subtree:false});
+new MutationObserver(q).observe(document.body,{attributes:true,attributeFilter:['class']});
+addEventListener('load',()=>setTimeout(run,600))})();
 </script>
 </body>
 </html>

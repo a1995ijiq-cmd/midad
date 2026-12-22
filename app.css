@@ -1943,6 +1943,22 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .lwbk button>i{position:absolute!important;left:12px!important;right:auto!important;top:50%;margin:0!important;transform:translateY(-50%);color:var(--gold);font-size:14px;opacity:.8}
 .lwact{display:flex;gap:8px;margin-top:14px}
 .lwact .btn{flex:1;justify-content:center;display:inline-flex;align-items:center;gap:6px;min-height:46px}
+/* ===== المصادر: كروت مختصرة والتفاصيل بالضغط ===== */
+.src{padding:10px 12px;margin-top:8px}
+.src header{gap:10px}
+.src em{width:38px!important;height:38px!important;border-radius:12px!important;font-size:19px!important}
+.src .sxp{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:6px;text-align:start;background:none;padding:2px 0;min-height:40px;color:inherit}
+.src .sxp h4{grid-column:1;font-size:15px!important;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src .sxp .u{grid-column:1;display:flex;align-items:center;gap:5px;direction:ltr;justify-content:flex-end;font-size:11.5px}
+.src .sxc{grid-column:2;grid-row:1/3;color:var(--mute);font-size:13px;transition:transform .2s cubic-bezier(.23,1,.32,1)}
+.src.open .sxc{transform:rotate(180deg)}
+.sdot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.src:has(.live.off) .sdot{background:var(--mute);opacity:.6}
+.src:has(.live.wait) .sdot{background:var(--gold)}
+.src>footer,.src>.hint{display:none}
+.src.open>footer{display:flex;margin-top:10px;padding-top:10px}
+.src.open>.hint{display:block}
+.src .sw{flex:none}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

@@ -1917,10 +1917,12 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .xcats em{color:light-dark(var(--cc),color-mix(in srgb,var(--cc) 55%,#fff))!important}
 .xcats span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ===== السور الطويلة: ما يترسم إلا اللي قريب من الشاشة ===== */
-.qp.qck{content-visibility:auto;contain-intrinsic-size:auto 1100px;text-wrap:pretty}
+/* بدون content-visibility بوضع التمرير: سفاري جان يرتّب الأسطر أعرض من الشاشة ويقص يسارها */
+.qp.qck{text-wrap:pretty;max-width:100%}
 /* آخر سطر بكل مقطع يتمدد مثل باقي الأسطر حتى ما يبين الفاصل بين المقاطع */
 .qp.qck:has(+.qp.qck){text-align-last:justify}
-.qbook>.qpg{content-visibility:auto;contain-intrinsic-size:auto 390px auto 700px}
+.qbook>.qpg{content-visibility:auto;contain-intrinsic-height:auto 700px}
+.qbook>.qpg .qp{max-width:100%}
 /* ===== مكتبتي: ترحيب أول مرة ===== */
 .lwel{margin-top:14px;padding:18px 16px 16px;border-radius:var(--r-lg,22px);background:var(--surf,var(--card));border:1px solid var(--line2,var(--line));box-shadow:var(--sh1,none),var(--hl,0 0 0 transparent)}
 .lwhd{display:flex;align-items:center;gap:12px}

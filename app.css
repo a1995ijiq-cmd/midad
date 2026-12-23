@@ -1986,6 +1986,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .pdfbar #hwtx{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgb(255 255 255/.12);color:#fff;font-size:15px;flex:none}
 .pdfbar #hwtx:active{transform:scale(.92)}
 .pdfv .pp>canvas{display:block;width:100%;height:auto}
+/* ===== أعلى الشاشة يكمّل شريط الساعة: كل خلفية تبدي بنفس لونه السادة وتظهر بالتدريج، بدون خط فاصل ===== */
+.app::before,.app::after{-webkit-mask:linear-gradient(180deg,transparent 0,rgb(0 0 0/.25) 36px,#000 110px,#000 45%,transparent)!important;mask:linear-gradient(180deg,transparent 0,rgb(0 0 0/.25) 36px,#000 110px,#000 45%,transparent)!important}
+.sechero{--st:color-mix(in srgb,var(--cc) 86%,#0d0814);background:linear-gradient(180deg,var(--st) 0,color-mix(in srgb,var(--st) 70%,transparent) 34px,transparent 110px),radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--cc) 70%,#fff 10%),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--cc) 92%,#000),color-mix(in srgb,var(--cc) 55%,#0d0814)) var(--st)}
+.sechero::before{-webkit-mask:linear-gradient(180deg,transparent 0,#000 80px,transparent)!important;mask:linear-gradient(180deg,transparent 0,#000 80px,transparent)!important}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

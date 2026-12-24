@@ -57,7 +57,7 @@ const A={
    const j=await getJSON(`https://ar.wikisource.org/w/api.php?action=query&list=search&srsearch=${enc(q)}&srnamespace=0&srlimit=40&sroffset=${(pg-1)*40}&srprop=wordcount|snippet&format=json&origin=*`);
    const all=(j.query&&j.query.search||[]).filter(r=>!r.title.includes('/')&&!S.empty[`wiki:${r.title}`]);
    /* نبقي بس الكتب اللي بيها نص فعلي: صفحات طويلة، أو صفحات فهرس إلها أجزاء */
-   const big=all.filter(r=>(r.wordcount||0)>=400),small=all.filter(r=>(r.wordcount||0)<400);
+   const big=all.filter(r=>(r.wordcount||0)>=2000),small=all.filter(r=>(r.wordcount||0)<2000);
    let withParts=new Set();
    if(small.length){try{const lj=await getJSON(`https://ar.wikisource.org/w/api.php?action=query&prop=links&plnamespace=0&pllimit=max&titles=${small.map(r=>enc(r.title)).join('|')}&format=json&origin=*&redirects=1`);
      Object.values(lj.query&&lj.query.pages||{}).forEach(pg=>{const n=(pg.links||[]).filter(l=>l.title.startsWith(pg.title+'/')).length;if(n>=2)withParts.add(pg.title)});
@@ -143,8 +143,8 @@ A.hs={async search(q,o){if((o.page||1)>1){const e=[];e.more=false;return e}if(!h
 /* مكتبة الكونغرس: نتائج من الخادم، والقراءة PDF داخل مداد */
 A.loc={async search(q,o){const j=await getJSON(`/api/loc?q=${enc(q||'')}&page=${o.page||1}`,30000);const l=(j.books||[]).map(x=>mkB({src:'loc',key:x.id,t:x.t,a:x.a,lang:x.lang||'ar',kind:'link',link:x.pdf,ltype:'pdf',cover:x.cover||'',year:x.y||'',d:x.d||''}));l.more=!!j.more;if(j.total)l.total=j.total;return l}};
 /* ويكي الكتب العربية: كتب تعليمية حرة، تُقرأ نصّاً داخل مداد مثل ويكي مصدر */
-A.wb={async search(q,o){const pg=o.page||1;const j=await getJSON(`https://ar.wikibooks.org/w/api.php?action=query&list=search&srsearch=${enc(q||'كتاب')}&srnamespace=0&srlimit=40&sroffset=${(pg-1)*40}&srprop=wordcount|snippet&format=json&origin=*`);
- const l=(j.query&&j.query.search||[]).filter(r=>!r.title.includes('/')&&!S.empty[`wb:wb:${r.title}`]).map(r=>mkB({src:'wb',key:'wb:'+r.title,t:r.title,a:'ويكي الكتب',lang:'ar',kind:'wiki',d:strip(r.snippet).slice(0,240)}));l.more=!!j.continue;l.total=((j.query||{}).searchinfo||{}).totalhits||0;return l}};
+A.wb={async search(q,o){const j=await getJSON(`/api/wikibooks?q=${enc(q||'')}&page=${o.page||1}`,30000);
+ const l=(j.books||[]).filter(r=>!S.empty[`wb:wb:${r.t}`]).map(r=>mkB({src:'wb',key:'wb:'+r.t,t:r.t,a:'ويكي الكتب',lang:'ar',kind:'wiki',d:r.ch?`${ar(r.ch)} فصل · ترخيص CC BY-SA`:'ترخيص CC BY-SA'}));l.more=!!j.more;l.total=j.total||0;return l}};
 /* منظمة الصحة العالمية: منشورات عربية مفتوحة، ملفات PDF تُقرأ داخل مداد */
 A.who={async search(q,o){const j=await getJSON(`/api/who?q=${enc(q||'')}&page=${o.page||1}`,30000);const l=(j.books||[]).map(x=>mkB({src:'who',key:x.id,t:x.t,a:x.a,lang:'ar',kind:'link',link:x.pdf,ltype:'pdf',cover:x.cover||'',year:x.y||'',d:x.d||'',hdl:x.h||''}));l.more=!!j.more;if(j.total)l.total=j.total;return l}};
 /* شبكة الفكر: نتائج البحث والأقسام من الموقع، والقراءة PDF داخل مداد عبر رابط Google Drive المرفق بكل كتاب */
@@ -183,6 +183,8 @@ Object.values(S.books||{}).forEach(b=>{if(b&&b.t&&b.t.indexOf('_')>=0)b.t=b.t.re
 S.src=S.src.filter(x=>x.id!=='oapen');
 if(S.src.some(x=>x.id==='ih')){S.src=S.src.filter(x=>x.id!=='ih');try{IDB.del('ih:v1').catch(()=>{})}catch(e){}}
 ['gb','sw','lv','tr','aco','hw','pc','who','af','loc','wb','cm','qu','aub','hs','unep','cg'].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:!(BUILTIN[k]&&BUILTIN[k].off),sync:0})});
+/* تنظيف مرة وحدة: صفحات «رف:» مو كتب، نشيلها من المكتبة والسجل */
+if(!S.wbFix){S.wbFix=1;Object.keys(S.books||{}).filter(k=>/^wb:wb:(رف|قسم|تصنيف|بوابة)\s*:/.test(k)).forEach(k=>{delete S.books[k];delete S.lib[k];delete S.fav[k];if(S.dl)delete S.dl[k];S.hist=S.hist.filter(h=>h.id!==k);if(S.lastOpen&&S.lastOpen.id===k)delete S.lastOpen;S.lists.forEach(L=>{['ids','b','books','items'].forEach(f=>{if(Array.isArray(L[f]))L[f]=L[f].filter(x=>x!==k)})})})}
 const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('midad4',JSON.stringify(S))}catch(e){try{S.cust={};localStorage.setItem('midad4',JSON.stringify(S))}catch(_){}}};
 let saveT=0;const save=()=>{if(!saveT)saveT=setTimeout(saveNow,600)};
 addEventListener('pagehide',()=>{if(saveT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)saveNow()});
@@ -2728,6 +2730,7 @@ async function openAudio(b){
 let immT=0;function immIdle(){const rd=$('#reader');const it=$('#immt');if(it)it.textContent=($('#rtitle')||{}).textContent||'';rd.classList.remove('idle');clearTimeout(immT);if(rd.classList.contains('imm'))immT=setTimeout(()=>rd.classList.add('idle'),2500)}
 $('#reader').addEventListener('touchstart',()=>{if($('#reader').classList.contains('imm'))immIdle()},{passive:true});
 function markEmpty(id){
+ $('#reader').classList.add('rempty');
  S.empty[id]=1;delete S.lib[id];delete S.dl[id];save();results=results.filter(b=>b.id!==id);Object.keys(shelfCache).forEach(k=>{shelfCache[k]=shelfCache[k].filter(b=>b.id!==id)});
  lstate(`<i class="ph-duotone ph-book-open" style="font-size:48px;color:var(--gold)"></i><b>هذا الكتاب فارغ بالمصدر</b><span>ما بيه نص أو بيه صفحة وحدة بس، فشلناه من النتائج حتى ما يطلعلك مرة ثانية.</span><button class="btn" data-act="rclose">رجوع</button>`);
 }
@@ -2741,7 +2744,7 @@ function listPicker(id){const b=getB(id);if(!b)return;
  <div class="acts" style="margin-top:12px"><button class="btn full" data-lnew="${esc(id)}"><i class="ph-bold ph-plus"></i> قائمة جديدة</button><button class="btn alt" data-open="${esc(id)}">رجوع</button></div>`)}
 function logHist(id){S.lastOpen={id,at:Date.now()};S.hist=S.hist.filter(h=>h.id!==id);S.hist.unshift({id,at:Date.now()});if(S.hist.length>150)S.hist.length=150;save()}
 const PDFSRC=new Set(['cm','qu','aub','hs','unep','cg']);
-async function openReader(id,jump){
+async function openReader(id,jump){$('#reader').classList.remove('rempty');
  const b=getB(id);if(!b)return;logHist(id);
  if(S.dl[id]&&S.dl[id].kind==='pages'&&!jump){openPages(id);return}
  if(S.dl[id]&&S.dl[id].kind==='pdf'&&b.kind==='ia'&&!S.dl[id].vols&&S.dl[id].size<1200000){await removeDownload(id);toast('التنزيل السابق كان ناقصاً (الغلاف فقط) — نزّله من جديد')}
@@ -2773,7 +2776,11 @@ async function openReader(id,jump){
   }else if(b.kind==='wiki'){
    const root=await wikiParse(b.key);
    const txtLen=root.blocks.reduce((s,x)=>s+x.t.length,0);
-   if(root.parts.length>=2&&txtLen<1500){R.parts=root.parts;e.parts=root.parts.length}else{R.parts=[{t:b.t,ref:b.key}];R.root=root;e.parts=1}
+   /* فصول ويكي الكتب أحياناً مو مربوطة بالصفحة الأولى: نجيبها من قائمة صفحات الكتاب */
+   const isWb=String(b.key).startsWith('wb:');let ps=root.parts;
+   if(isWb&&ps.length<2){const T=b.key.slice(3);try{const aj=await getJSON(`https://ar.wikibooks.org/w/api.php?action=query&list=allpages&apnamespace=0&apfilterredir=nonredirects&aplimit=200&apprefix=${enc(T+'/')}&format=json&origin=*`);const q=((aj.query||{}).allpages||[]).map(x=>({t:x.title.slice(T.length+1),ref:'wb:'+x.title}));if(q.length)ps=q}catch(e){}}
+   if(isWb&&ps.length&&(txtLen>=1500||ps.length===1))ps=[{t:'المقدمة',ref:b.key},...ps];
+   if(ps.length>=2&&(txtLen<1500||isWb)){R.parts=ps;e.parts=ps.length}else{R.parts=[{t:b.t,ref:b.key}];R.root=root;e.parts=1}
    if(e.parts===1&&txtLen<1300){markEmpty(id);return}
    await loadPart(e.part||0,e.p||1);
   }else if(b.kind==='hw'){

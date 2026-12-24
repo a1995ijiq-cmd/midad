@@ -723,12 +723,12 @@ const CM_CATS = ['Arabic-language books', 'Books in Arabic (Files)', 'Books from
 const arN = s => String(s || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase();
 /* الفهرس كله (بضع مئات) ينجاب ويتخزّن ٦ ساعات، والبحث يصير عليه عندنا: بحث كومنز نفسه ما يطابق العربي زين */
 async function commonsAll(ctx) {
-  const key = new Request('https://midad.cache/commons-v1'), hit = await caches.default.match(key); if (hit) return hit.json();
+  const key = new Request('https://midad.cache/commons-v2'), hit = await caches.default.match(key); if (hit) return hit.json();
   const st = x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
   const get = async off => { const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=50&gsroffset=' + off + '&gsrsort=create_timestamp_desc&gsrinfo=totalhits&gsrsearch=' + encodeURIComponent(`incategory:"${CM_CATS.join('|')}" filemime:pdf`) + '&prop=imageinfo|categories&cllimit=500&clcategories=' + encodeURIComponent(['The UNESCO Courier in Arabic', 'Books from Iraq in Arabic', 'Programming books in Arabic'].map(c => 'Category:' + c).join('|')) + '&iiprop=url|size|timestamp|extmetadata&iiurlwidth=320&iiextmetadatafilter=Artist|LicenseShortName|DateTimeOriginal'; const r = await fetch(u, { headers: { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)' } }); if (!r.ok) throw new Error('cm ' + r.status); return r.json() };
   const first = await get(0), tot = Math.min(2000, ((first.query || {}).searchinfo || {}).totalhits || 0), offs = []; for (let o = 50; o < tot; o += 50) offs.push(o);
   const js = [first]; let miss = 0; for (let i = 0; i < offs.length; i += 4) js.push(...await Promise.all(offs.slice(i, i + 4).map(o => get(o).catch(() => { miss++; return {} }))));
-  const books = js.flatMap(j => Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index)).map(p => { const i = (p.imageinfo || [])[0]; if (!i || !i.url) return null; const x = i.extmetadata || {}, v = k => st((x[k] || {}).value), t = p.title.replace(/^File:/, '').replace(/\.pdf$/i, '').replace(/_/g, ' ').trim(), a = v('Artist'); if (!AR_RE.test(t)) return null; return { id: String(p.pageid), t, a: a.length > 80 || /^(unknown|user:|غير معروف)/i.test(a) ? '' : a, lic: v('LicenseShortName'), y: (v('DateTimeOriginal').match(/1[0-9]{3}|20[0-9]{2}/) || t.match(/\b(1[89]\d\d|20[0-2]\d)\b/) || [''])[0], add: (i.timestamp || '').slice(0, 10), n: i.pagecount || 0, pdf: i.url.split('?')[0], cover: i.thumburl || '', c: (p.categories || []).map(z => z.title.replace('Category:', '')) } }).filter(Boolean);
+  const books = js.flatMap(j => Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index)).map(p => { const i = (p.imageinfo || [])[0]; if (!i || !i.url) return null; const x = i.extmetadata || {}, v = k => st((x[k] || {}).value), t = p.title.replace(/^File:/, '').replace(/\.pdf$/i, '').replace(/_/g, ' ').trim(), a = v('Artist'); if (!AR_RE.test(t)) return null; return { id: String(p.pageid), t, a: a.length > 80 || /^(unknown|user:|غير معروف)/i.test(a) ? '' : a, lic: v('LicenseShortName'), y: (v('DateTimeOriginal').match(/1[0-9]{3}|20[0-9]{2}/) || t.match(/\b(1[89]\d\d|20[0-2]\d)\b/) || [''])[0], add: (i.timestamp || '').slice(0, 10), n: i.pagecount || 0, pdf: i.url.split('?')[0], cover: i.thumburl || '', c: (p.categories || []).map(z => z.title.replace('Category:', '')) } }).filter(b => b && !(b.n > 0 && b.n < 10));
   if (books.length) { const put = caches.default.put(key, new Response(JSON.stringify(books), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (miss ? 600 : 21600) } })); ctx && ctx.waitUntil ? ctx.waitUntil(put) : await put }
   return books;
 }
@@ -759,6 +759,38 @@ async function hsoubApi(url) {
   } catch (e) { return err('hsoub failed', 502) }
 }
 
+/* ===== ويكي الكتب العربية: فهرس يجمع كل كتاب ويّا فصوله ويحسب حجمه، حتى ما تطلع رفوف التصنيف ولا الكتب الفارغة ===== */
+const WB_API = 'https://ar.wikibooks.org/w/api.php?format=json&action=query', WB_UA = { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)' };
+const WB_NOT = /^(رف|قسم|تصنيف|بوابة|موضوع|مستخدم|ويكي[ _]?الكتب|ويكي[ _]?كتب|ويكيبكس|قالب|مساعدة|ملف|نقاش[^:]*|وصفة|كتاب الطبخ|الصفحة الرئيسية|ميدياويكي|وحدة|شعبة|مجال)\s*:|^(الصفحة الرئيسية|ملعب)$/;
+const WB_MIN = 30000; /* بايت من نص الكتاب كله: تقريباً عشر صفحات قراءة */
+async function wbIndex(ctx) {
+  const key = new Request('https://midad.cache/wikibooks-v1'), hit = await caches.default.match(key); if (hit) return hit.json();
+  const by = new Map(); let cont = '', n = 0, pages = 0, full = false;
+  while (n++ < 40) {
+    const r = await fetch(`${WB_API}&generator=allpages&gapnamespace=0&gapfilterredir=nonredirects&gaplimit=500&prop=info${cont ? '&gapcontinue=' + encodeURIComponent(cont) : ''}`, { headers: WB_UA }); if (!r.ok) throw new Error('wb ' + r.status);
+    const j = await r.json(); for (const p of Object.values((j.query || {}).pages || {})) { pages++; const root = p.title.split('/')[0].trim(); if (!root || WB_NOT.test(root)) continue; const b = by.get(root) || { t: root, sz: 0, ch: 0, up: '', ok: 0 }; b.sz += p.length || 0; if (p.title === root) b.ok = 1; else b.ch++; if ((p.touched || '') > b.up) b.up = p.touched; by.set(root, b) }
+    cont = (j.continue || {}).gapcontinue || ''; if (!cont) { full = true; break }
+  }
+  const all = [...by.values()].filter(b => b.ok), books = all.filter(b => b.sz >= WB_MIN).sort((a, b) => b.sz - a.sz).map(b => ({ t: b.t, sz: b.sz, ch: b.ch }));
+  const out = { pages, all: all.length, books, full };
+  const put = caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (full ? 43200 : 900) } })); ctx && ctx.waitUntil ? ctx.waitUntil(put) : await put;
+  return out;
+}
+async function wbApi(url, ctx) {
+  const q = (url.searchParams.get('q') || '').replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ').trim().slice(0, 120), page = Math.max(1, Math.min(40, +url.searchParams.get('page') || 1)), size = 30;
+  try {
+    const ix = await wbIndex(ctx), by = new Map(ix.books.map(b => [b.t, b])); let l = ix.books;
+    if (q) {
+      const toks = arN(q).split(/\s+/).filter(w => w.length > 1).map(w => w.length > 4 ? w.replace(/^ال/, '') : w), pick = new Map();
+      ix.books.forEach(b => { const h = arN(b.t); if (toks.every(w => h.includes(w))) pick.set(b.t, b) });
+      /* والبحث داخل الفصول: أي فصل يطابق يرجّع كتابه */
+      try { const r = await fetch(`${WB_API}&list=search&srnamespace=0&srlimit=200&srprop=&srsearch=${encodeURIComponent(q)}`, { headers: WB_UA, cf: { cacheTtl: 43200, cacheEverything: true } }); if (r.ok) (((await r.json()).query || {}).search || []).forEach(x => { const t = x.title.split('/')[0].trim(); if (by.has(t)) pick.set(t, by.get(t)) }) } catch (e) { }
+      l = [...pick.values()];
+    }
+    return RJ({ ok: true, page, total: l.length, more: l.length > page * size, pages: ix.pages, all: ix.all, full: ix.full, books: l.slice((page - 1) * size, page * size) }, 21600);
+  } catch (e) { return err('wikibooks failed', 502) }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -778,6 +810,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/loc') return locApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);
+    if (url.pathname === '/api/wikibooks') return wbApi(url, ctx);
     if (url.pathname === '/api/dspace') return dspaceApi(url);
     if (url.pathname === '/api/commons') return commonsApi(url, ctx);
     if (url.pathname === '/api/hsoub') return hsoubApi(url);

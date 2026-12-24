@@ -23,7 +23,7 @@ window.AF_LIST={ekalem:["كالم (الأصلي)",[["fonts/ekalem.woff","100 900
 window.applyAF=function(k){var F=AF_LIST[k]||AF_LIST.ekalem,el=document.getElementById("aff");if(!el)return;el.textContent=F[1].map(function(f){return '@font-face{font-family:"eKalem";src:url("'+f[0]+'") format("woff");font-weight:'+f[1]+';font-display:swap;size-adjust:'+F[2]+';unicode-range:U+0600-065F,U+066A-06EF,U+06FA-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}'}).join("")};
 try{var _s=JSON.parse(localStorage.getItem("midad4")||"{}");if(_s.set&&_s.set.af&&_s.set.af!=="ekalem")applyAF(_s.set.af)}catch(e){}
 </script>
-<link rel="stylesheet" href="app.css?v=267">
+<link rel="stylesheet" href="app.css?v=268">
 <link rel="stylesheet" href="fonts/ph.css">
 </head>
 <body>
@@ -88,7 +88,7 @@ try{var _s=JSON.parse(localStorage.getItem("midad4")||"{}");if(_s.set&&_s.set.af
   </section>
   <div class="toast" id="toast" role="status"></div>
 </div>
-<script src="app.js?v=267"></script>
+<script src="app.js?v=268"></script>
 <script>
 /* لون شريط الحالة يتبع أعلى الشاشة */
 (()=>{const ms=[...document.querySelectorAll('meta[name=theme-color]')];let last='',t=0;

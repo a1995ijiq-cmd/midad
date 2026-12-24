@@ -2133,6 +2133,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .k-space .sxwm,.k-math .sxwm,.k-eng .sxwm,.k-audio .sxwm{opacity:.2}
 .sxirab.sm{font-size:22px;gap:4px}.sxirab.sm button{padding:0 8px}.sxt .ayl{margin:0 0 4px;text-align:center}
 .sxsurah{margin-top:12px}.tfsel{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}.tfsel .sxb{flex:none}
+.sxt .sxwat i{border-radius:3px}.sxt .sxwat div{grid-template-columns:78px minmax(0,1fr) 82px}.sxwat span small{display:block;font-size:11.5px;line-height:1.5;color:var(--mute)}.sxwat b{text-align:end;white-space:nowrap}
 /* قارئ التفسير */
 #tfv{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;background:light-dark(#fbf8f1,#121512);color:light-dark(#22281f,#ece9df);--g:light-dark(#2a4a3a,#a9d0b9);--gl:light-dark(#8a6414,#e0bd6a);--l:light-dark(#e5dfcf,#2b322c);transform:translateY(100%);visibility:hidden;transition:transform .32s cubic-bezier(.32,.72,0,1),visibility 0s .32s}
 #tfv.on{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.32,.72,0,1)}

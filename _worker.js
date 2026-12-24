@@ -483,8 +483,8 @@ function hwList(h) {
     const c = c0.slice(0, 5000); const id = (c.match(/\/books\/(\d{5,})\//) || [])[1]; if (!id || out.some(x => x.id === id)) continue;
     const img = (c.match(/<img[^>]+(?:data-src|src)=["']([^"']+)["']/) || [])[1] || '';
     const alt = (c.match(/<img[^>]+alt=["']([^"']*)["']/) || [])[1] || '';
-    const hh = (c.match(/<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/) || [])[1];
-    const au = [...c.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => hwT(m[1])).filter(Boolean);
+    let hh = (c.match(/<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/) || [])[1]; if (/^(مؤسسة هنداوي|المساهمون)$/.test(hwT(hh))) hh = ''; /* آخر كتاب بالصفحة جان ياخذ عنوان التذييل */
+    const au = [...c.matchAll(/<a[^>]+href=["'][^"']*\/contributors\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/g)].map(m => hwT(m[1])).filter(x => x && x !== 'المساهمون');
     const d = hwT((c.match(/<p[^>]*>([\s\S]*?)<\/p>/) || [])[1]).slice(0, 220);
     out.push({ id, t: (hwT(hh) || hwT(alt)).replace(/^كتاب بعنوان\s*/, ''), a: [...new Set(au)].join('، '), cover: img ? (img.startsWith('http') ? img : HW + img) : '', d });
   }

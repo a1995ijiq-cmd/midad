@@ -1002,7 +1002,7 @@ function localRail(kind){const ids=kind==='want'?Object.entries(S.lib).filter(([
  if(!ids.length)return '';const T=kind==='want'?['bookmark-simple','قائمة القراءة','want']:['heart','المفضلة','fav'];
  return `<section><h2><span><i class="ph-duotone ph-${T[0]}" style="color:var(--gold)"></i> ${T[1]} <small class="mut" style="font-weight:500;font-size:13px">${ar(ids.length)}</small></span><button data-golib="${T[2]}">عرض الكل<i class="ph-bold ph-caret-left"></i></button></h2><div class="rail">${ids.slice(0,12).map(id=>card(S.books[id])).join('')}</div></section>`}
 function home(){
- if(uiM())return homeM();
+ if(uiE()){setTimeout(edLoad,0);return homeE()}if(uiM())return homeM();
  const reading=Object.entries(S.lib).filter(([id,e])=>e.s==='reading'&&S.books[id]).sort((a,b)=>(b[1].last||0)-(a[1].last||0)).map(([id])=>S.books[id]);
  const m=S.days[today()]||0,g=S.set.goal,fr=Math.min(1,m/g),C=2*Math.PI*29,h=new Date().getHours();
  const hero=reading.length?reading.slice(0,3).map(b=>{const e=S.lib[b.id];return `<div class="hero">${cover(b)}<div><h3>${esc(b.t)}</h3><div class="mut">${esc(b.a||srcOf(b.src)?.n||'')}</div>${b.kind==='wiki'||e.pages?`<div class="bar"><b style="width:${pctOf(b.id)}%"></b></div><div class="mut">${e.pages?`صفحة ${ar(e.p)} من ${ar(e.pages)}${e.parts>1?` · الجزء ${ar((e.part||0)+1)} من ${ar(e.parts)}`:''}`:''} · ${ar(pctOf(b.id))}٪</div>`:'<div class="mut" style="margin-top:8px">يُقرأ بقارئ المصدر</div>'}<button class="btn" style="margin-top:12px" data-read="${esc(b.id)}"><i class="ph-fill ph-book-open-text"></i>تابع القراءة</button></div></div>`}).join('')
@@ -1067,8 +1067,47 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-stab],[dat
  resFKey='';drawResultsNow();const st=$('#stabs'),v=$('#view');if(st){const y=st.getBoundingClientRect().top-v.getBoundingClientRect().top+v.scrollTop-70;if(v.scrollTop>y)v.scrollTop=y}});
 /* ===================== الواجهة العصرية + دفتري (ملاحظات وسبورة) ===================== */
 const MI=(n,c)=>`<svg class="mi${c?' '+c:''}" aria-hidden="true"><use href="#mi-${n}"/></svg>`;
+/* ===== مداد: الواجهة التحريرية ===== */
+const uiE=()=>S.set.ui==='e';
+const ED_SH=[['novels','الرواية'],['philosophy','الفلسفة'],['history','التاريخ'],['poetry','الشعر'],['science','العلوم']];
+const ED_AU=['المتنبي','الجاحظ','ابن خلدون','طه حسين','جبران خليل جبران','نجيب محفوظ','ابن رشد','مي زيادة','بدر شاكر السياب','دوستويفسكي'];
+const ED_PATH=[['ابدأ بالفلسفة','من السؤال الأول إلى المنطق',[['philo','الفلسفة'],['history','التاريخ'],['world','الأدب العالمي']]],['ادخل على الشعر','من المعلقات إلى اليوم',[['poetry','الشعر'],['lang','اللغة'],['heritage','الأدب']]],['افهم الكون','من الذرة إلى المجرة',[['math','الرياضيات'],['science','العلوم'],['space','الفلك']]]];
+const edDate=()=>{const d=new Date(),f=(o)=>{try{return new Intl.DateTimeFormat(o.l,o.o).format(d)}catch(e){return ''}};return [f({l:'ar-IQ',o:{weekday:'long',day:'numeric',month:'long'}}),f({l:'ar-SA-u-ca-islamic-umalqura',o:{day:'numeric',month:'long',year:'numeric'}})]};
+const edH=(t,sub,btn)=>`<header class="edh"><div><h2>${t}</h2>${sub?`<p>${sub}</p>`:''}</div>${btn||''}</header>`;
+function homeE(){
+ const reading=Object.entries(S.lib).filter(([id,e])=>e.s==='reading'&&S.books[id]).sort((a,b)=>(b[1].last||0)-(a[1].last||0)).map(([id])=>S.books[id]);
+ const m=S.days[today()]||0,g=S.set.goal||20,h=new Date().getHours(),D=edDate(),c0=reading[0],V=pick(DAILY?DAILY.poetry:QUO,0),W=pick(wisList(),0);
+ const gs=[...new Set(SECTIONS.map(x=>x.g))];
+ return `<header class="edm"><div class="edd"><span>${D[0]}</span><span>${D[1]}</span></div><h1>مداد</h1><p>${h<5?'ليلة هادئة للقراءة':h<12?'صباح الخير. شنو تقرأ اليوم؟':h<18?'نهارك سعيد. خذلك صفحة':'مساء الخير. وقت الكتاب'}</p></header>
+ <button class="eds" data-tab="explore" data-focus="1"><span>ابحث عن كتاب أو مؤلف أو فكرة</span><i class="ph ph-magnifying-glass"></i></button>
+ <section class="edday" id="edday">${edDayHTML()}</section>
+ ${c0?`<section>${edH('تكمل القراءة','')}<button class="edc" data-read="${esc(c0.id)}"><span class="edcv">${cover(c0)}</span><span><b>${esc(c0.t)}</b><small>${esc(c0.a||'')}</small><i class="edp"><i style="width:${pctOf(c0.id)}%"></i></i><em>${pctOf(c0.id)?ar(pctOf(c0.id))+'٪':'بدأتها توّك'}</em></span></button>${reading.length>1?`<div class="rail">${reading.slice(1,10).map(b=>card(b)).join('')}</div>`:''}</section>`:''}
+ <section class="edq"><figure><blockquote><span>${esc(V[0])}</span><span>${esc(V[1])}</span></blockquote><figcaption>${esc(V[2])}</figcaption></figure></section>
+ <section>${edH('المكتبة الإسلامية','نصوص كاملة داخل مداد')}<div class="edi"><button class="q" data-act="qopen"><b>القرآن الكريم</b><small>١١٤ سورة، تلاوات وتفاسير</small></button><button data-tab="nahj"><b>نهج البلاغة</b><small>المتن والشروح</small></button><button data-tab="mafatih"><b>مفاتيح الجنان</b><small>الأدعية والزيارات</small></button><button data-tab="minhaj"><b>منهاج الصالحين</b><small>أبواب الفقه</small></button></div></section>
+ <section id="edtop">${edTopHTML()}</section>
+ <section class="edask">${edH('اسأل مداد','يجاوبك من القرآن والتفاسير ونهج البلاغة والأدعية، ويذكر المصدر.')}<button class="btn" data-act="askopen">اكتب سؤالك</button></section>
+ <section>${edH('مسارات قراءة','ثلاثة أقسام بترتيب يبني واحد على الثاني')}<div class="edpt">${ED_PATH.map(p=>`<article><h3>${p[0]}</h3><p>${p[1]}</p><div>${p[2].map(([k,l],i)=>`${i?'<i class="ph ph-arrow-left"></i>':''}<button data-sec="${k}">${l}</button>`).join('')}</div></article>`).join('')}</div></section>
+ <section>${edH('أقسام المعرفة',ar(SECTIONS.length)+' قسم')}<div class="edx">${gs.map((gg,i)=>{const L=SECTIONS.filter(x=>x.g===gg);return `<details${i?'':' open'}><summary><b>${gg==='عام'?'مختارات':gg}</b><span>${ar(L.length)}</span><i class="ph ph-plus"></i></summary><div>${L.map(x=>`<button data-sec="${x.k}"><i class="ph ph-${x.ic}"></i>${esc(x.t)}</button>`).join('')}</div></details>`}).join('')}</div></section>
+ <section>${edH('مؤلفون','')}<div class="eda">${ED_AU.map(a=>`<button data-edq="${a}">${a}</button>`).join('')}</div></section>
+ <section class="edw"><p>${esc(W[0])}</p><small>${esc(W[1])}</small></section>
+ <section class="edg"><div><b>${ar(m)}</b><span>من ${ar(g)} دقيقة اليوم</span></div><div><b>${ar(streakN())}</b><span>أيام متتالية</span></div><div><b>${ar(Object.values(S.lib).filter(e=>e.s==='done').length)}</b><span>كتاب مكتمل</span></div></section>
+ ${localRail('want')}${localRail('fav')}
+ ${homeSecs().slice(0,6).map(sec=>`<section data-shelf-k="${sec.k}">${edH((sec.sug?'مقترح لك: ':'')+sec.t,esc(sec.d),`<button data-sec="${sec.k}">الكل</button>`)}<div id="sh-${sec.k}">${skel(4)}</div></section>`).join('')}
+ <p class="edft">كل الكتب من مصادر مرخّصة أو ملكية عامة</p>`}
+let ED=null;
+function edDayHTML(){const l=ED&&ED.day;if(!l||!l.length)return ED&&ED.x?'':`<div class="edsk"><div class="skel"></div><div><i></i><i></i><i></i></div></div>`;const b=l[0];
+ return `<button class="edb" data-open="${esc(b.id)}" style="--c1:${(b.c||pal(b.t))[0]}"><span class="edcv">${cover(b)}</span><span class="edt"><small>كتاب اليوم</small><b>${esc(b.t)}</b>${b.a?`<em>${esc(b.a)}</em>`:''}${b.d?`<p>${esc(b.d.slice(0,150))}</p>`:''}<span class="edgo">افتح الكتاب</span></span></button>
+ ${l.length>3?`<div class="edl"><h3>ومن رف ${esc(ED.n)}</h3>${l.slice(1,5).map(x=>`<button data-open="${esc(x.id)}"><span class="edcv">${cover(x)}</span><span><b>${esc(x.t)}</b>${x.a?`<small>${esc(x.a)}</small>`:''}</span></button>`).join('')}</div>`:''}`}
+function edTopHTML(){const l=ED&&ED.top;if(!l||!l.length)return '';return edH('الأكثر تنزيلاً','بالعربي، حسب عدّاد أرشيف الإنترنت')+`<ol class="edo">${l.slice(0,5).map((b,i)=>`<li><button data-open="${esc(b.id)}"><i>${ar(i+1)}</i><span><b>${esc(b.t)}</b>${b.a?`<small>${esc(b.a)}</small>`:''}</span><span class="edcv">${cover(b)}</span></button></li>`).join('')}</ol>`}
+async function edLoad(){const n=dayN();if(ED&&ED.k===n&&(ED.day||ED.x))return edPaint();const [cat,nm]=ED_SH[n%ED_SH.length];ED={k:n,n:nm};
+ const reg=L=>{L.forEach(b=>MEM[b.id]=b);return L};
+ const a=runJob({src:'hw',q:'',o:{cat}},1).then(l=>{const C=l.filter(b=>b.cover&&b.t);if(C.length){const s=(n*7)%C.length;ED.day=reg([...C.slice(s),...C.slice(0,s)].slice(0,6))}else ED.x=1}).catch(()=>{ED.x=1}).then(edPaint);
+ runJob({src:'ia',q:'الأدب العربي',o:{ar:true,ts:true}},1).then(l=>{ED.top=reg(l.filter(b=>b.lang==='ar'&&b.t.length<90).slice(0,8))}).catch(()=>{}).then(edPaint);return a}
+function edPaint(){const a=$('#edday'),b=$('#edtop');if(a)a.innerHTML=edDayHTML();if(b)b.innerHTML=edTopHTML()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-edq]');if(!t)return;q=t.dataset.edq;curTitle='';curSec=null;tab='explore';render();searchAll(q)});
+/* نسخة المعاينة تفتح على الشكل الجديد أول مرة */if(!S.set.edPrev){S.set.edPrev=1;setTimeout(()=>toast('نسخة معاينة. تطبيقك الأصلي ما تغيّر'),1500);S.set.ui='e';S.set.af='plex';save();try{applyAF('plex')}catch(e){}}
 const uiM=()=>S.set.ui==='m';
-function applyUI(){document.body.classList.toggle('ui-m',uiM())}
+function applyUI(){document.body.classList.toggle('ui-m',uiM());document.body.classList.toggle('ui-e',uiE())}
 /* ---------- الرئيسية العصرية: رأس شخصي، بحث، كبسولات، شبكة مربعات (بنتو)، متابعة القراءة، رفوف ---------- */
 function homeM(){
  const reading=Object.entries(S.lib).filter(([id,e])=>e.s==='reading'&&S.books[id]).sort((a,b)=>(b[1].last||0)-(a[1].last||0)).map(([id])=>S.books[id]);

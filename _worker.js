@@ -240,6 +240,7 @@ async function aiHandler(request, env) {
   if (over('ai:' + ipOf(request), 15, 6e4)) return slow('أسئلة كثيرة بوقت قصير، انتظر دقيقة وجرّب.');
   if (await overDay('ai:' + ipOf(request), 200)) return slow('وصلت حد أسئلة اليوم، يتجدد باچر.');
   let b; try { b = await request.json(); } catch { return J({ error: 'bad json' }, 400); }
+  if (Object.hasOwn(AIX, b.task)) return aiExtra(b, env, J);
   const task = AI_TASKS[b.task] ? b.task : 'ask';
   const ctxAll = (Array.isArray(b.ctx) ? b.ctx : []).filter(x => x && (x.text || x.img)).slice(0, 40);
   /* صفحات PDF الممسوحة تُرسل كصور (حتى 8) ويقرأها Gemini مباشرة */
@@ -837,6 +838,166 @@ async function wbApi(url, ctx) {
   } catch (e) { return err('wikibooks failed', 502) }
 }
 
+/* ===================== الحسابات والمزامنة والمجتمع والإدارة =====================
+   تحتاج قاعدة D1 مربوطة باسم DB. بدونها ترجع ready:false والواجهة تقول هذا بصراحة.
+   كلمة السر ما توصل للخادم: الجهاز يشتق منها مفتاح (PBKDF2) والخادم يخزن اشتقاق ثاني بملح عشوائي. */
+const DDL = [
+  "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT UNIQUE NOT NULL,disp TEXT,bio TEXT DEFAULT '',salt TEXT,hash TEXT,rsalt TEXT,rhash TEXT,role TEXT DEFAULT 'user',ban INTEGER DEFAULT 0,pub INTEGER DEFAULT 0,stat TEXT DEFAULT '',at INTEGER,seen INTEGER)",
+  "CREATE TABLE IF NOT EXISTS sess(h TEXT PRIMARY KEY,uid TEXT,at INTEGER,exp INTEGER,ua TEXT)",
+  "CREATE INDEX IF NOT EXISTS sess_u ON sess(uid)",
+  "CREATE TABLE IF NOT EXISTS sync(uid TEXT PRIMARY KEY,rev INTEGER,at INTEGER,data TEXT)",
+  "CREATE TABLE IF NOT EXISTS revs(id INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT,bk TEXT,t TEXT,a TEXT,stars INTEGER,txt TEXT,at INTEGER,hid INTEGER DEFAULT 0,UNIQUE(uid,bk))",
+  "CREATE INDEX IF NOT EXISTS revs_b ON revs(bk)",
+  "CREATE TABLE IF NOT EXISTS quotes(id INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT,t TEXT,a TEXT,txt TEXT,at INTEGER,hid INTEGER DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS clubs(id INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT,n TEXT,d TEXT,bk TEXT,at INTEGER,hid INTEGER DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS members(cid INTEGER,uid TEXT,at INTEGER,PRIMARY KEY(cid,uid))",
+  "CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY AUTOINCREMENT,cid INTEGER,uid TEXT,txt TEXT,at INTEGER,hid INTEGER DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS posts_c ON posts(cid)",
+  "CREATE TABLE IF NOT EXISTS rel(a TEXT,b TEXT,k TEXT,at INTEGER,PRIMARY KEY(a,b,k))",
+  "CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT,kind TEXT,ref TEXT,why TEXT,at INTEGER,st TEXT DEFAULT 'open',UNIQUE(uid,kind,ref))",
+  "CREATE TABLE IF NOT EXISTS oplog(id INTEGER PRIMARY KEY AUTOINCREMENT,uid TEXT,act TEXT,ref TEXT,at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS errs(k TEXT PRIMARY KEY,msg TEXT,ver TEXT,n INTEGER,at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS used(day TEXT,k TEXT,n INTEGER,PRIMARY KEY(day,k))",
+  "CREATE TABLE IF NOT EXISTS picks(id INTEGER PRIMARY KEY AUTOINCREMENT,t TEXT,a TEXT,why TEXT,at INTEGER)"
+];
+let dbUp = null;
+const dbInit = env => dbUp || (dbUp = env.DB.batch(DDL.map(s => env.DB.prepare(s))).catch(e => { dbUp = null; throw e; }));
+const HEX = u => [...new Uint8Array(u)].map(x => x.toString(16).padStart(2, '0')).join('');
+const rnd = n => HEX(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async s => HEX(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+async function stretch(pk, salt) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pk), 'PBKDF2', false, ['deriveBits']); return HEX(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 5000 }, k, 256)); }
+const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return !d; };
+const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
+const CK = '__Host-md';
+const setCk = (tok, age) => `${CK}=${tok}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+class Bad extends Error { constructor(m, s) { super(m); this.s = s || 400; } }
+const bump = (env, k) => env.DB ? dbInit(env).then(() => env.DB.prepare('INSERT INTO used(day,k,n) VALUES(?,?,1) ON CONFLICT(day,k) DO UPDATE SET n=n+1').bind(new Date().toISOString().slice(0, 10), k).run()).catch(() => { }) : Promise.resolve();
+
+async function hubApi(request, url, env) {
+  const J = (o, st, h) => new Response(JSON.stringify(o), { status: st || 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(h || {}) } });
+  const op = url.pathname.replace(/^\/api\/hub\/|\/$/g, ''), POST = request.method === 'POST', now = Date.now(), ip = ipOf(request);
+  if (!env.DB) return op === 'status' ? J({ ok: true, ready: false }) : J({ ok: false, error: 'nodb', message: 'قاعدة البيانات غير مربوطة بعد.' }, 503);
+  if (POST && !request.headers.get('origin')) return J({ ok: false, message: 'طلب مرفوض.' }, 403);
+  if (POST && over('hub:' + ip, 60, 6e4)) return slow('طلبات كثيرة، انتظر دقيقة.');
+  if (POST && +(request.headers.get('content-length') || 0) > 2e6) return J({ ok: false, message: 'الحجم أكبر من المسموح.' }, 413);
+  try {
+    await dbInit(env);
+    const one = (s, ...a) => env.DB.prepare(s).bind(...a).first(), all = async (s, ...a) => (await env.DB.prepare(s).bind(...a).all()).results || [], run = (s, ...a) => env.DB.prepare(s).bind(...a).run();
+    let b = {}; if (POST) { try { b = await request.json(); } catch { throw new Bad('طلب غير صالح.'); } if (!b || typeof b !== 'object') throw new Bad('طلب غير صالح.'); }
+    const tok = ((request.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-md=([a-f0-9]{64})/) || [])[1], th = tok ? await sha(tok) : '';
+    let me = th ? await one('SELECT u.* FROM sess s JOIN users u ON u.id=s.uid WHERE s.h=? AND s.exp>?', th, now) : null; if (me && me.ban) me = null;
+    const need = () => { if (!me) throw new Bad('سجّل الدخول أول.', 401); return me; }, needMod = () => { need(); if (!['admin', 'mod'].includes(me.role)) throw new Bad('ما عندك صلاحية.', 403); }, needAdm = () => { need(); if (me.role !== 'admin') throw new Bad('ما عندك صلاحية.', 403); };
+    const pubU = u => u && ({ name: u.name, disp: u.disp, bio: u.bio, role: u.role, pub: !!u.pub });
+    const log = (act, ref) => run('INSERT INTO oplog(uid,act,ref,at) VALUES(?,?,?,?)', me.id, act, String(ref).slice(0, 200), now);
+    const open = async u => { const t = rnd(32); await run('INSERT INTO sess(h,uid,at,exp,ua) VALUES(?,?,?,?,?)', await sha(t), u.id, now, now + 60 * 864e5, txt(request.headers.get('user-agent'), 160)); await run('UPDATE users SET seen=? WHERE id=?', now, u.id); return setCk(t, 60 * 86400); };
+    const pkOk = v => /^[a-f0-9]{64}$/.test(v || ''), nm = v => txt(v, 24).toLowerCase();
+    const isAdmin = n => !!env.ADMIN_USER && n === String(env.ADMIN_USER).trim().toLowerCase();
+    const daily = async (k, n) => { if (await overDay(k + ':' + me.id, n)) throw new Bad('وصلت الحد اليومي، جرّب باچر.', 429); };
+    const U = 'u.name,u.disp', HB = " AND u.ban=0 AND NOT EXISTS(SELECT 1 FROM rel r WHERE r.k='block' AND r.a=? AND r.b=u.id)", mid = me ? me.id : '';
+    switch ((POST ? 'P ' : 'G ') + op) {
+      case 'G status': return J({ ok: true, ready: true, me: pubU(me) });
+      case 'P signup': {
+        if (over('su:' + ip, 5, 36e5)) return slow('محاولات كثيرة، جرّب بعد ساعة.');
+        const n = nm(b.name); if (!/^[a-z0-9_\u0621-\u064a]{3,24}$/.test(n)) throw new Bad('اسم المستخدم من ٣ إلى ٢٤ حرف أو رقم بدون فراغات.'); if (!pkOk(b.pk)) throw new Bad('كلمة السر غير صالحة.');
+        if (await one('SELECT id FROM users WHERE name=?', n)) throw new Bad('هذا الاسم مأخوذ، اختر غيره.', 409);
+        const u = { id: rnd(12) }, salt = rnd(16), rs = rnd(16), code = rnd(10).replace(/(.{5})(?=.)/g, '$1-');
+        await run('INSERT INTO users(id,name,disp,salt,hash,rsalt,rhash,role,at,seen) VALUES(?,?,?,?,?,?,?,?,?,?)', u.id, n, txt(b.disp, 40) || n, salt, await stretch(b.pk, salt), rs, await stretch(code, rs), isAdmin(n) ? 'admin' : 'user', now, now);
+        return J({ ok: true, code }, 200, { 'set-cookie': await open(u) });
+      }
+      case 'P login': case 'P recover': {
+        const n = nm(b.name); if (over('li:' + ip, 12, 9e5) || over('ln:' + n, 20, 9e5)) return slow('محاولات كثيرة، انتظر ربع ساعة.');
+        const u = await one('SELECT * FROM users WHERE name=?', n), rec = op === 'recover';
+        const h = await stretch(rec ? txt(b.code, 40).toLowerCase() : String(b.pk || ''), u ? (rec ? u.rsalt : u.salt) : 'x');
+        if (!u || !same(h, rec ? u.rhash : u.hash)) throw new Bad(rec ? 'الاسم أو رمز الاسترجاع غلط.' : 'الاسم أو كلمة السر غلط.', 401); if (u.ban) throw new Bad('هذا الحساب موقوف.', 403);
+        let code; if (rec) { if (!pkOk(b.pk)) throw new Bad('كلمة السر غير صالحة.'); const s = rnd(16), rs = rnd(16); code = rnd(10).replace(/(.{5})(?=.)/g, '$1-'); await run('UPDATE users SET salt=?,hash=?,rsalt=?,rhash=? WHERE id=?', s, await stretch(b.pk, s), rs, await stretch(code, rs), u.id); await run('DELETE FROM sess WHERE uid=?', u.id); }
+        if (isAdmin(n) && u.role !== 'admin') await run("UPDATE users SET role='admin' WHERE id=?", u.id);
+        return J({ ok: true, code }, 200, { 'set-cookie': await open(u) });
+      }
+      case 'P logout': if (th) await run('DELETE FROM sess WHERE h=?', th); return J({ ok: true }, 200, { 'set-cookie': setCk('', 0) });
+      case 'G sessions': need(); return J({ ok: true, list: (await all('SELECT h,at,ua FROM sess WHERE uid=? AND exp>? ORDER BY at DESC LIMIT 20', me.id, now)).map(x => ({ at: x.at, ua: x.ua, cur: x.h === th })) });
+      case 'P logoutall': need(); await run('DELETE FROM sess WHERE uid=? AND h<>?', me.id, th); return J({ ok: true });
+      case 'P password': { need(); if (!same(await stretch(String(b.old || ''), me.salt), me.hash)) throw new Bad('كلمة السر الحالية غلط.', 401); if (!pkOk(b.pk)) throw new Bad('كلمة السر غير صالحة.'); const s = rnd(16); await run('UPDATE users SET salt=?,hash=? WHERE id=?', s, await stretch(b.pk, s), me.id); await run('DELETE FROM sess WHERE uid=? AND h<>?', me.id, th); return J({ ok: true }); }
+      case 'P profile': need(); await run('UPDATE users SET disp=?,bio=?,pub=?,stat=? WHERE id=?', txt(b.disp, 40) || me.name, txt(b.bio, 200), b.pub ? 1 : 0, b.pub ? JSON.stringify({ done: Math.max(0, Math.min(9999, b.done | 0)), days: Math.max(0, Math.min(9999, b.days | 0)) }) : '', me.id); return J({ ok: true });
+      case 'P delete': {
+        need(); if (!same(await stretch(String(b.pk || ''), me.salt), me.hash)) throw new Bad('كلمة السر غلط.', 401);
+        await env.DB.batch(['DELETE FROM sess WHERE uid=?1', 'DELETE FROM sync WHERE uid=?1', 'DELETE FROM revs WHERE uid=?1', 'DELETE FROM quotes WHERE uid=?1', 'DELETE FROM posts WHERE uid=?1', 'DELETE FROM members WHERE uid=?1', 'DELETE FROM rel WHERE a=?1 OR b=?1', 'DELETE FROM reports WHERE uid=?1', 'UPDATE clubs SET hid=1 WHERE uid=?1', 'DELETE FROM users WHERE id=?1'].map(s => env.DB.prepare(s).bind(me.id)));
+        return J({ ok: true }, 200, { 'set-cookie': setCk('', 0) });
+      }
+      case 'G sync': { need(); const s = await one('SELECT rev,at,data FROM sync WHERE uid=?', me.id); return J({ ok: true, rev: s ? s.rev : 0, at: s ? s.at : 0, data: s ? s.data : null }); }
+      case 'P sync': {
+        need(); if (typeof b.data !== 'string' || b.data.length > 1.4e6 || !/^[A-Za-z0-9+/=]+$/.test(b.data)) throw new Bad('بيانات المزامنة أكبر من المسموح.', 413);
+        const r = b.rev | 0, x = r ? await run('UPDATE sync SET rev=rev+1,at=?,data=? WHERE uid=? AND rev=?', now, b.data, me.id, r) : await run('INSERT INTO sync(uid,rev,at,data) VALUES(?,1,?,?) ON CONFLICT(uid) DO NOTHING', me.id, now, b.data);
+        if (!x.meta || !x.meta.changes) return J({ ok: false, error: 'conflict', message: 'جهاز ثاني حدّث قبلك.' }, 409); return J({ ok: true, rev: r + 1, at: now });
+      }
+      case 'G book': { const k = txt(url.searchParams.get('k'), 200), s = await one('SELECT COUNT(*) n,AVG(stars) v FROM revs WHERE bk=? AND hid=0', k); return J({ ok: true, n: s.n, avg: s.n ? Math.round(s.v * 10) / 10 : null, list: await all(`SELECT r.id,r.stars,r.txt,r.at,${U},r.uid=? mine FROM revs r JOIN users u ON u.id=r.uid WHERE r.bk=? AND r.hid=0${HB} ORDER BY r.at DESC LIMIT 30`, mid, k, mid) }); }
+      case 'G feed': {
+        const fo = url.searchParams.get('f') === '1' && me, F = fo ? " AND EXISTS(SELECT 1 FROM rel f WHERE f.k='follow' AND f.a=? AND f.b=u.id)" : '', X = fo ? [mid, mid] : [mid];
+        const R = await all(`SELECT 'rev' k,r.id,r.t,r.a,r.stars,r.txt,r.at,${U} FROM revs r JOIN users u ON u.id=r.uid WHERE r.hid=0 AND r.txt<>''${HB}${F} ORDER BY r.at DESC LIMIT 30`, ...X), Q = await all(`SELECT 'quote' k,q.id,q.t,q.a,q.txt,q.at,${U} FROM quotes q JOIN users u ON u.id=q.uid WHERE q.hid=0${HB}${F} ORDER BY q.at DESC LIMIT 30`, ...X);
+        return J({ ok: true, list: [...R, ...Q].sort((x, y) => y.at - x.at).slice(0, 40) });
+      }
+      case 'P review': { need(); await daily('rv', 30); const st = Math.max(1, Math.min(5, b.stars | 0)), k = txt(b.bk, 200), t = txt(b.t, 200); if (!k || !t) throw new Bad('الكتاب غير معروف.'); await run('INSERT INTO revs(uid,bk,t,a,stars,txt,at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(uid,bk) DO UPDATE SET stars=excluded.stars,txt=excluded.txt,at=excluded.at', me.id, k, t, txt(b.a, 120), st, txt(b.txt, 1500), now); return J({ ok: true }); }
+      case 'P quote': { need(); await daily('qt', 20); const x = txt(b.txt, 300); if (x.length < 8) throw new Bad('الاقتباس قصير.'); if (!txt(b.t, 200)) throw new Bad('اكتب اسم الكتاب.'); await run('INSERT INTO quotes(uid,t,a,txt,at) VALUES(?,?,?,?,?)', me.id, txt(b.t, 200), txt(b.a, 120), x, now); return J({ ok: true }); }
+      case 'P remove': { need(); const T = { rev: 'revs', quote: 'quotes', post: 'posts' }[b.k]; if (!T) throw new Bad('نوع غير معروف.'); await run(`DELETE FROM ${T} WHERE id=? AND uid=?`, b.id | 0, me.id); return J({ ok: true }); }
+      case 'G user': { const u = await one('SELECT * FROM users WHERE name=? AND ban=0', nm(url.searchParams.get('n'))); if (!u) throw new Bad('الحساب غير موجود.', 404); const c = await one("SELECT COUNT(*) n FROM rel WHERE k='follow' AND b=?", u.id), f = me ? await all('SELECT k FROM rel WHERE a=? AND b=?', me.id, u.id) : []; let st = null; try { st = u.pub && JSON.parse(u.stat); } catch { } return J({ ok: true, u: { ...pubU(u), at: u.at, stat: st || null }, followers: c.n, rel: f.map(x => x.k), revs: await all('SELECT t,a,stars,txt,at FROM revs WHERE uid=? AND hid=0 ORDER BY at DESC LIMIT 20', u.id) }); }
+      case 'P rel': { need(); const u = await one('SELECT id FROM users WHERE name=?', nm(b.n)); if (!u || u.id === me.id || !['follow', 'block'].includes(b.k)) throw new Bad('غير ممكن.'); if (b.on) { await run('INSERT OR IGNORE INTO rel(a,b,k,at) VALUES(?,?,?,?)', me.id, u.id, b.k, now); if (b.k === 'block') await run("DELETE FROM rel WHERE k='follow' AND ((a=? AND b=?) OR (a=? AND b=?))", me.id, u.id, u.id, me.id); } else await run('DELETE FROM rel WHERE a=? AND b=? AND k=?', me.id, u.id, b.k); return J({ ok: true }); }
+      case 'G clubs': return J({ ok: true, list: await all(`SELECT c.id,c.n,c.d,c.bk,c.at,${U},(SELECT COUNT(*) FROM members m WHERE m.cid=c.id) m,EXISTS(SELECT 1 FROM members m WHERE m.cid=c.id AND m.uid=?) inn FROM clubs c JOIN users u ON u.id=c.uid WHERE c.hid=0${HB} ORDER BY m DESC,c.at DESC LIMIT 50`, mid, mid) });
+      case 'P club': { need(); await daily('cl', 3); const n = txt(b.n, 60); if (n.length < 3) throw new Bad('اكتب اسم النادي.'); const r = await run('INSERT INTO clubs(uid,n,d,bk,at) VALUES(?,?,?,?,?)', me.id, n, txt(b.d, 300), txt(b.bk, 200), now), id = r.meta.last_row_id; await run('INSERT INTO members(cid,uid,at) VALUES(?,?,?)', id, me.id, now); return J({ ok: true, id }); }
+      case 'P join': need(); if (b.on) { if (!await one('SELECT id FROM clubs WHERE id=? AND hid=0', b.id | 0)) throw new Bad('النادي غير موجود.', 404); await run('INSERT OR IGNORE INTO members(cid,uid,at) VALUES(?,?,?)', b.id | 0, me.id, now); } else await run('DELETE FROM members WHERE cid=? AND uid=?', b.id | 0, me.id); return J({ ok: true });
+      case 'G posts': return J({ ok: true, list: await all(`SELECT p.id,p.txt,p.at,${U},p.uid=? mine FROM posts p JOIN users u ON u.id=p.uid WHERE p.cid=? AND p.hid=0${HB} ORDER BY p.at DESC LIMIT 60`, mid, +url.searchParams.get('c') | 0, mid) });
+      case 'P post': { need(); await daily('ps', 100); const x = txt(b.txt, 1000); if (!x) throw new Bad('اكتب شي أول.'); if (!await one('SELECT m.cid FROM members m JOIN clubs c ON c.id=m.cid WHERE m.cid=? AND m.uid=? AND c.hid=0', b.c | 0, me.id)) throw new Bad('انضم للنادي أول.', 403); await run('INSERT INTO posts(cid,uid,txt,at) VALUES(?,?,?,?)', b.c | 0, me.id, x, now); return J({ ok: true }); }
+      case 'P report': need(); await daily('rp', 20); if (!['rev', 'quote', 'post', 'club', 'user'].includes(b.k)) throw new Bad('نوع غير معروف.'); await run('INSERT OR IGNORE INTO reports(uid,kind,ref,why,at) VALUES(?,?,?,?,?)', me.id, b.k, txt(b.ref, 60), txt(b.why, 300), now); return J({ ok: true });
+      case 'G picks': return J({ ok: true, list: await all('SELECT id,t,a,why FROM picks ORDER BY at DESC LIMIT 12') });
+      case 'P err': { if (over('er:' + ip, 10, 6e4)) return J({ ok: true }); const m = txt(b.m, 300); if (m) { const k = (await sha(m + '|' + txt(b.v, 12))).slice(0, 32); await run('INSERT INTO errs(k,msg,ver,n,at) VALUES(?,?,?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1,at=excluded.at', k, m, txt(b.v, 12), now); } return J({ ok: true }); }
+      case 'G admin': {
+        needMod(); const C = async s => (await one(s)).n, d7 = now - 7 * 864e5;
+        const REP = await all("SELECT r.id,r.kind,r.ref,r.why,r.at,u.name FROM reports r JOIN users u ON u.id=r.uid WHERE r.st='open' ORDER BY r.at DESC LIMIT 50");
+        for (const r of REP) { const T = { rev: ['revs', 'txt'], quote: ['quotes', 'txt'], post: ['posts', 'txt'], club: ['clubs', 'n'] }[r.kind]; r.body = T ? ((await one(`SELECT ${T[1]} x FROM ${T[0]} WHERE id=?`, r.ref | 0)) || {}).x : r.ref; }
+        const o = { ok: true, role: me.role, n: { users: await C('SELECT COUNT(*) n FROM users'), week: (await one('SELECT COUNT(*) n FROM users WHERE seen>?', d7)).n, revs: await C('SELECT COUNT(*) n FROM revs'), quotes: await C('SELECT COUNT(*) n FROM quotes'), clubs: await C('SELECT COUNT(*) n FROM clubs WHERE hid=0'), posts: await C('SELECT COUNT(*) n FROM posts'), sync: await C('SELECT COUNT(*) n FROM sync') }, reports: REP, picks: await all('SELECT id,t,a,why FROM picks ORDER BY at DESC') };
+        if (me.role === 'admin') Object.assign(o, { used: await all('SELECT day,k,n FROM used ORDER BY day DESC LIMIT 60'), errs: await all('SELECT msg,ver,n,at FROM errs ORDER BY at DESC LIMIT 30'), users: await all('SELECT name,disp,role,ban,at,seen FROM users ORDER BY seen DESC LIMIT 60'), log: await all('SELECT l.act,l.ref,l.at,u.name FROM oplog l LEFT JOIN users u ON u.id=l.uid ORDER BY l.id DESC LIMIT 40') });
+        return J(o);
+      }
+      case 'P resolve': { needMod(); const r = await one('SELECT * FROM reports WHERE id=?', b.id | 0); if (!r) throw new Bad('البلاغ غير موجود.', 404); const T = { rev: 'revs', quote: 'quotes', post: 'posts', club: 'clubs' }[r.kind]; if (b.hide && T) await run(`UPDATE ${T} SET hid=1 WHERE id=?`, r.ref | 0); await run('UPDATE reports SET st=? WHERE kind=? AND ref=?', b.hide ? 'hidden' : 'kept', r.kind, r.ref); await log(b.hide ? 'إخفاء محتوى' : 'رفض بلاغ', r.kind + ' ' + r.ref); return J({ ok: true }); }
+      case 'P setuser': { needAdm(); const n = nm(b.n), u = await one('SELECT id,role FROM users WHERE name=?', n); if (!u || u.id === me.id) throw new Bad('غير ممكن.'); if (b.ban != null) { await run('UPDATE users SET ban=? WHERE id=?', b.ban ? 1 : 0, u.id); if (b.ban) await run('DELETE FROM sess WHERE uid=?', u.id); await log(b.ban ? 'إيقاف حساب' : 'إعادة حساب', n); } if (['user', 'mod'].includes(b.role)) { await run('UPDATE users SET role=? WHERE id=?', b.role, u.id); await log('تغيير دور إلى ' + b.role, n); } return J({ ok: true }); }
+      case 'P pick': needMod(); if (b.del) { await run('DELETE FROM picks WHERE id=?', b.del | 0); await log('حذف اختيار محرر', b.del); } else { const t = txt(b.t, 150); if (!t) throw new Bad('اكتب اسم الكتاب.'); await run('INSERT INTO picks(t,a,why,at) VALUES(?,?,?,?)', t, txt(b.a, 100), txt(b.why, 300), now); await log('إضافة اختيار محرر', t); } return J({ ok: true });
+    }
+    return J({ ok: false, message: 'غير موجود.' }, 404);
+  } catch (e) { return e instanceof Bad ? J({ ok: false, message: e.message }, e.s) : J({ ok: false, message: 'صار خلل بالخادم، جرّب بعد شوي.' }, 500); }
+}
+
+/* ===================== أوضاع الذكاء: بطاقات، خرائط، بحث، معلم، اكتشاف، مقارنة ===================== */
+const HONEST = 'قواعد الأمانة: لا تخترع مراجع أو أسماء كتب أو أقوالاً أو أرقاماً. كل معلومة من المقاطع المرفقة اختمها برقم المقطع مثل [2]. ما تستنتجه أنت ابدأه بكلمة «استنتاج:»، وما لا تتأكد منه ابدأه بـ«غير مؤكد:». لا تقل إنك قرأت كتاباً كاملاً، فأنت لا ترى إلا المقاطع المرفقة. اكتب بعربية فصيحة واضحة.';
+const AIX = {
+  cards: { json: 1, src: 1, p: 'أنشئ من المقاطع فقط 8 بطاقات مراجعة. أعد JSON: {"cards":[{"q":"سؤال قصير","a":"جواب من جملة أو جملتين","p":"رقم المقطع"}]}' },
+  map: { json: 1, src: 1, p: 'استخرج من المقاطع فقط خريطة مفاهيم. أعد JSON: {"center":"المفهوم المركزي","nodes":[{"t":"مفهوم من كلمة إلى ثلاث","n":"شرح بجملة","p":"اسم المفهوم الأب أو المركزي"}]} بين 6 و14 مفهوماً.' },
+  research: { src: 1, p: 'أنت مساعد بحث. من ملخصات الدراسات المرفقة فقط: لخّص الموضوع، ثم نقاط الاتفاق، ثم نقاط الاختلاف، ثم الفجوات، ثم مخطط بحث مقترح.' },
+  compare: { src: 1, p: 'قارن بين الطرفين من المقاطع المرفقة: الفكرة، والمنهج، والأسلوب، ومواضع الاتفاق والاختلاف. نبّه إذا كانت المقاطع لا تكفي.' },
+  teacher: { p: 'أنت مدرّس صبور. اشرح الموضوع بحسب المستوى المذكور في السؤال بخطوات قصيرة ومثال، ثم اختم بسؤال واحد تفاعلي. إذا كانت رسالة الطالب جواباً على سؤالك السابق فصحّحه أولاً وحدّد موضع الضعف وأعد الشرح بأسلوب مختلف.' },
+  discover: { p: 'أنت دليل معرفي. من اهتمامات القارئ المذكورة اقترح رحلة من خمس محطات: موضوع كل محطة، ولماذا ترتبط بما قبلها، وكلمة بحث قصيرة. لا تذكر عنوان كتاب إلا إذا كنت متأكداً من وجوده.' }
+};
+async function aiExtra(b, env, J) {
+  const T = AIX[b.task], q = txt(b.q, 800); let used = 0, body = '';
+  (Array.isArray(b.ctx) ? b.ctx : []).slice(0, 30).forEach((c, i) => { const t = txt(c && c.text, 3500); if (t && used + t.length < 24000) { used += t.length; body += `\n[${i + 1}] ${txt(c.s, 160)}\n${t}\n`; } });
+  if (T.src && !body) return J({ error: 'no_text', message: 'ماكو نص كافي للتحليل.' }, 422); if (!T.src && !q) return J({ error: 'empty', message: 'اكتب سؤالك.' }, 400);
+  const mem = txt(b.mem, 400), hist = (Array.isArray(b.hist) ? b.hist : []).slice(-6).map(h => `الطالب: ${txt(h.q, 400)}\nأنت: ${txt(h.a, 900)}`).join('\n\n');
+  const user = `${hist ? 'سياق المحادثة:\n' + hist + '\n\n' : ''}${mem ? 'اهتمامات القارئ (بموافقته): ' + mem + '\n' : ''}${q ? 'الطلب: ' + q + '\n' : ''}${body ? '<المقاطع>' + body + '</المقاطع>' : ''}`;
+  const system = T.p + '\n' + HONEST;
+  const key = !hist && !mem && new Request('https://midad.cache/aix/' + await sha(b.task + system + user)), hit = key && await caches.default.match(key); if (hit) return J({ ok: true, answer: await hit.text(), cached: true });
+  let ans = '', msg = '';
+  if (env.GEMINI_API_KEY) {
+    const E = String(env.GEMINI_MODEL || '').trim().replace(/^models\//, '').toLowerCase();
+    for (const m of [...new Set([/^[a-z0-9][a-z0-9.\-]{2,60}$/.test(E) ? E : '', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest'].filter(Boolean))]) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { maxOutputTokens: 6000, temperature: T.json ? 0.2 : 0.5, ...(T.json ? { responseMimeType: 'application/json' } : {}) } }) }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) : {}; if (r && r.ok) { ans = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim(); if (ans) break; } else if (r && ![400, 404, 429, 500, 503].includes(r.status)) break; else if (r && r.status === 429) msg = 'خلص الحد المجاني اليومي للذكاء، يتجدد باچر.';
+    }
+  }
+  if (!ans && env.ANTHROPIC_API_KEY) { const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: env.AI_MODEL || 'claude-haiku-5-5', max_tokens: 2500, system, messages: [{ role: 'user', content: user }] }) }); const j = await r.json().catch(() => ({})); if (r.ok) ans = (j.content || []).map(x => x.text || '').join('').trim(); }
+  if (!ans && !env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY) return J({ error: 'not_configured', message: 'المساعد الذكي غير مفعّل على هذا الخادم.' }, 503);
+  if (!ans) return J({ error: 'provider', message: msg || 'المساعد ما جاوب، جرّب بعد شوي.' }, 502);
+  if (T.json) { ans = ans.replace(/^```(json)?|```$/g, '').trim(); try { JSON.parse(ans); } catch { return J({ error: 'provider', message: 'الجواب وصل ناقص، جرّب مرة ثانية.' }, 502); } }
+  if (key) await caches.default.put(key, new Response(ans, { headers: { 'cache-control': 'public, max-age=604800' } })).catch(() => { });
+  return J({ ok: true, answer: ans });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -869,7 +1030,8 @@ export default {
     if (url.pathname.startsWith('/api/push/')) return pushApi(request, url, env);
     if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env, ctx);
     if (url.pathname.replace(/\/$/, '') === '/api/e3rab') return e3rabApi(url);
-    if (url.pathname.replace(/\/$/, '') === '/api/ai') return aiHandler(request, env || {});
+    if (url.pathname.replace(/\/$/, '') === '/api/ai') { const r = await aiHandler(request, env || {}); if (request.method === 'POST' && r.ok && env.DB) ctx.waitUntil(bump(env, 'ai')); return r; }
+    if (url.pathname.startsWith('/api/hub/')) return hubApi(request, url, env || {});
     if (url.pathname.replace(/\/$/, '') === '/api/acon') {
       const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9_]/gi, '');
       if (!id) return err('missing id', 400);

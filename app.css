@@ -2243,6 +2243,8 @@ body.ui-e #nav .nside button[data-tab=profile].on{background:var(--paper)!import
 .ui-e .set input[type=range]{background:light-dark(#cfc3ae,#4c473b)!important;height:4px;border-radius:2px}
 .ui-e #scrim{background:rgb(36 35 31/.5)}
 .ui-e .chal .mut{color:#d8cdb8!important}.ui-e .chal .bar{background:rgb(233 224 209/.22)}.ui-e .chal,.ui-e .chal b,.ui-e .chal span{color:#f7f3ea}
+.pfk{border-top:1px solid var(--line)}.pfk button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:start}.pfk span{flex:1;min-width:0}.pfk b{display:block;font-size:17px;line-height:1.6;font-weight:600}.pfk small{display:block;font-size:14px;line-height:1.6;color:var(--mute)}.pfk i{color:var(--mute)}.pfk button:active{opacity:.6}
+.ui-e .sb,.ui-e .bk .sb{background:none!important;color:var(--gt);border:1px solid var(--line);border-radius:3px;font-size:11.5px}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

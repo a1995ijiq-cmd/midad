@@ -1,9 +1,9 @@
 // مداد — يشتغل بدون إنترنت بعد أول فتح
-const CACHE = 'midad-vP2';
-const AV = 'P2'; // نسخة app.js و app.css — لازم تطابق index.html
+const CACHE = 'midad-vP3';
+const AV = 'P3'; // نسخة app.js و app.css — لازم تطابق index.html
 // كاش دائم ما ينمسح ويه التحديثات: الخطوط ومكتبات عرض PDF وإنشائه وملفات التطبيق الثابتة
 const KEEP = 'midad-keep-1';
-const CORE = ['./', './index.html', './app.css?v=' + AV, './app.js?v=' + AV, './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/ph.css', './daily.json', './fonts/ekalem.woff', './fonts/Phosphor.woff', './fonts/Phosphor-Bold.woff', './fonts/Phosphor-Fill.woff', './fonts/Phosphor-Duotone.woff'];
+const CORE = ['./', './index.html', './app.css?v=' + AV, './app.js?v=' + AV, './plus.js?v=' + AV, './plus.css?v=' + AV, './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/ph.css', './daily.json', './fonts/ekalem.woff', './fonts/Phosphor.woff', './fonts/Phosphor-Bold.woff', './fonts/Phosphor-Fill.woff', './fonts/Phosphor-Duotone.woff'];
 // قارئ PDF لازم يكون موجود حتى تنفتح الكتب المحمّلة بدون نت
 const LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
 const CDN = /fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/;
@@ -46,7 +46,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // ملفات التطبيق المرقّمة: نفس النسخة اللي طلبتها الصفحة بالضبط حتى ما يختلط قديم ويه جديد
-  if (/^\/app\.(js|css)$/.test(url.pathname)) {
+  if (/^\/(app|plus)\.(js|css)$/.test(url.pathname)) {
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return res; }).catch(() => caches.match(e.request, { ignoreSearch: true }))));
     return;
   }

@@ -1086,7 +1086,9 @@ function homeE(){
  <section>${edH('المكتبة الإسلامية','نصوص كاملة داخل مداد')}<div class="edi"><button class="q" data-act="qopen"><b>القرآن الكريم</b><small>١١٤ سورة، تلاوات وتفاسير</small></button><button data-tab="nahj"><b>نهج البلاغة</b><small>المتن والشروح</small></button><button data-tab="mafatih"><b>مفاتيح الجنان</b><small>الأدعية والزيارات</small></button><button data-tab="minhaj"><b>منهاج الصالحين</b><small>أبواب الفقه</small></button></div></section>
  <section id="edtop">${edTopHTML()}</section>
  <section class="edask">${edH('اسأل مداد','يجاوبك من القرآن والتفاسير ونهج البلاغة والأدعية، ويذكر المصدر.')}<button class="btn" data-act="askopen">اكتب سؤالك</button></section>
- <section>${edH('مسارات قراءة','ثلاثة أقسام بترتيب يبني واحد على الثاني')}<div class="edpt">${ED_PATH.map(p=>`<article><h3>${p[0]}</h3><p>${p[1]}</p><div>${p[2].map(([k,l],i)=>`${i?'<i class="ph ph-arrow-left"></i>':''}<button data-sec="${k}">${l}</button>`).join('')}</div></article>`).join('')}</div></section>
+ <div id="edpk"></div>
+ <section>${edH('المعرفة','اللي تقرأه يتحول إلى شي تفهمه',`<button data-kno="hub">الكل</button>`)}<div class="pfk">${(()=>{const n=((S.kn||{}).cards||[]).filter(c=>(c.due||0)<=Date.now()).length;return [n?['cards/run','مراجعة اليوم',ar(n)+' بانتظارك']:['cards','بطاقات المراجعة','ثبّت اللي قريته'],['acad','الأكاديمية','دروس قصيرة واختبارات'],['map','خريطة المفاهيم','افتح فكرة وامشِ وياها'],['brain','العقل الثاني','أفكارك واقتباساتك'],['find','الباحث','دراسات محكّمة بمراجعها']]})().map(x=>`<button data-kno="${x[0]}"><span><b>${x[1]}</b><small>${x[2]}</small></span><i class="ph ph-caret-left"></i></button>`).join('')}</div></section>
+ <section>${edH('مسارات قراءة','ثلاثة أقسام بترتيب يبني واحد على الثاني')}<div class="edpt">${ED_PATH.map(p=>`<article><h3>${p[0]}</h3><p>${p[1]}</p><div>${p[2].map(([k,l],i)=>`${i?'<i class="ph ph-caret-left"></i>':''}<button data-sec="${k}">${l}</button>`).join('')}</div></article>`).join('')}</div></section>
  <section>${edH('أقسام المعرفة',ar(SECTIONS.length)+' قسم')}<div class="edx">${gs.map((gg,i)=>{const L=SECTIONS.filter(x=>x.g===gg);return `<details${i?'':' open'}><summary><b>${gg==='عام'?'مختارات':gg}</b><span>${ar(L.length)}</span><i class="ph ph-plus"></i></summary><div>${L.map(x=>`<button data-sec="${x.k}"><i class="ph ph-${x.ic}"></i>${esc(x.t)}</button>`).join('')}</div></details>`}).join('')}</div></section>
  <section>${edH('مؤلفون','')}<div class="eda">${ED_AU.map(a=>`<button data-edq="${a}">${a}</button>`).join('')}</div></section>
  <section class="edw"><p>${esc(W[0])}</p><small>${esc(W[1])}</small></section>
@@ -1099,7 +1101,9 @@ function edDayHTML(){const l=ED&&ED.day;if(!l||!l.length)return ED&&ED.x?'':`<di
  return `<button class="edb" data-open="${esc(b.id)}" style="--c1:${(b.c||pal(b.t))[0]}"><span class="edcv">${cover(b)}</span><span class="edt"><small>كتاب اليوم</small><b>${esc(b.t)}</b>${b.a?`<em>${esc(b.a)}</em>`:''}${b.d?`<p>${esc(b.d.slice(0,150))}</p>`:''}<span class="edgo">افتح الكتاب</span></span></button>
  ${l.length>3?`<div class="edl"><h3>ومن رف ${esc(ED.n)}</h3>${l.slice(1,5).map(x=>`<button data-open="${esc(x.id)}"><span class="edcv">${cover(x)}</span><span><b>${esc(x.t)}</b>${x.a?`<small>${esc(x.a)}</small>`:''}</span></button>`).join('')}</div>`:''}`}
 function edTopHTML(){const l=ED&&ED.top;if(!l||!l.length)return '';return edH('الأكثر تنزيلاً','بالعربي، حسب عدّاد أرشيف الإنترنت')+`<ol class="edo">${l.slice(0,5).map((b,i)=>`<li><button data-open="${esc(b.id)}"><i>${ar(i+1)}</i><span><b>${esc(b.t)}</b>${b.a?`<small>${esc(b.a)}</small>`:''}</span><span class="edcv">${cover(b)}</span></button></li>`).join('')}</ol>`}
-async function edLoad(){const n=dayN();if(ED&&ED.k===n&&(ED.day||ED.x))return edPaint();const [cat,nm]=ED_SH[n%ED_SH.length];ED={k:n,n:nm};
+async function edPicks(){if(ED_PK===null){ED_PK=[];try{const h=await getJSON('/api/hub/status',8000);if(h.ready){const j=await getJSON('/api/hub/picks',8000);ED_PK=j.list||[]}}catch(e){}}const e=$('#edpk');if(e&&ED_PK.length)e.innerHTML=`<section>${edH('اختيار المحرر','')}<div class="pfk">${ED_PK.slice(0,4).map(p=>`<button data-rq="${esc(p.t)}"><span><b>${esc(p.t)}${p.a?'، '+esc(p.a):''}</b><small>${esc(p.why||'')}</small></span><i class="ph ph-caret-left"></i></button>`).join('')}</div></section>`}
+let ED_PK=null;
+async function edLoad(){edPicks();const n=dayN();if(ED&&ED.k===n&&(ED.day||ED.x))return edPaint();const [cat,nm]=ED_SH[n%ED_SH.length];ED={k:n,n:nm};
  const reg=L=>{L.forEach(b=>MEM[b.id]=b);return L};
  const a=runJob({src:'hw',q:'',o:{cat}},1).then(l=>{const C=l.filter(b=>b.cover&&b.t);if(C.length){const s=(n*7)%C.length;ED.day=reg([...C.slice(s),...C.slice(0,s)].slice(0,6))}else ED.x=1}).catch(()=>{ED.x=1}).then(edPaint);
  runJob({src:'ia',q:'الأدب العربي',o:{ar:true,ts:true}},1).then(l=>{ED.top=reg(l.filter(b=>b.lang==='ar'&&b.t.length<90).slice(0,8))}).catch(()=>{}).then(edPaint);return a}
@@ -1840,6 +1844,7 @@ function explore(){
   :`<header class="phd"><h1><em><i class="ph-fill ph-compass"></i></em><span>استكشف</span></h1><p>ابحث في كل المصادر المفتوحة مرة وحدة</p></header>`;
  return `${head}
  <div class="sbrow"><label class="sbar"><i class="ph-duotone ph-magnifying-glass"></i><input id="q" type="search" placeholder="${sec?'ابحث عن أي كتاب…':'عنوان، مؤلف، موضوع…'}" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></label><button class="fbtn ${fOpen?'on':''}" data-act="ftog" aria-label="الفلاتر" aria-expanded="${fOpen}"><i class="ph-bold ph-sliders-horizontal"></i>${nf?`<b>${ar(nf)}</b>`:''}</button></div>
+ <div id="sug" aria-live="polite"></div>${sec&&sec.au?`<div id="aux" data-n="${esc(sec.t)}"></div>`:''}
  <div class="fpanel ${fOpen?'on':''}"><div><div class="fsec"><span class="flab"><i class="ph-duotone ph-translate"></i> اللغة</span><div class="chips">${ch('all',fLang,'كل اللغات','fl')}${ch('ar',fLang,'العربية','fl')}${ch('en',fLang,'الإنجليزية','fl')}</div></div>
  <div class="fsec"><span class="flab"><i class="ph-duotone ph-stack"></i> المصدر</span><div class="chips">${ch('all',fSrc,'كل المصادر','fs')}${enabled().map(s=>ch(s.id,fSrc,esc(srcMeta(s).n),'fs')).join('')}</div></div>
  <div class="fsec sortc" style="${q||curTitle?'':'display:none'}"><span class="flab"><i class="ph-duotone ph-sort-ascending"></i> الترتيب</span><div class="chips">${ch('rel',fSort,'الأقرب للبحث','fso')}${ch('title',fSort,'العنوان','fso')}${ch('new',fSort,'الأحدث نشراً','fso')}${ch('old',fSort,'الأقدم','fso')}</div></div>
@@ -1852,8 +1857,8 @@ function xHist(){const ids=[];for(const h of S.hist||[]){if(S.books[h.id]&&!ids.
  return ids.length?`<section class="xsec"><h2><span><i class="ph-duotone ph-clock-counter-clockwise" style="color:var(--gold)"></i> فتحتها مؤخراً</span></h2><div class="rail">${ids.map(id=>card(S.books[id])).join('')}</div></section>`:''}
 function xCats(){return `<section class="xsec"><h2><span><i class="ph-duotone ph-squares-four" style="color:var(--gold)"></i> تصفّح الأقسام</span></h2><div class="xcats">${SECTIONS.map((c,i)=>`<button data-sec="${c.k}" style="--cc:${c.c};--i:${i}"><em><i class="ph-duotone ph-${c.ic}"></i></em><span>${c.t}</span></button>`).join('')}</div>${SECTIONS.length>10?`<button class="xmore" data-act="xall" data-lab="كل الأقسام (${ar(SECTIONS.length)})"><span>كل الأقسام (${ar(SECTIONS.length)})</span><i class="ph-bold ph-caret-down"></i></button>`:''}</section>`}
 /* ===== رفع كتاب PDF من الجهاز ===== */
-function pickPdf(){const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,.pdf';inp.multiple=true;inp.onchange=async()=>{const fs=[...(inp.files||[])];let last=null;for(const f of fs){const id=await addPdf(f,fs.length===1);if(id)last=id}if(fs.length>1&&last){toast(`انضافت ${ar(fs.length)} كتب لمكتبتك ✓`);libTab='dl';if(tab==='library')render()}};inp.click()}
-async function addPdf(f,open){if(!/pdf/i.test(f.type||'')&&!/\.pdf$/i.test(f.name||'')){toast('«'+(f.name||'الملف')+'» مو ملف PDF');return null}
+function pickPdf(){const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,.pdf,application/epub+zip,.epub';inp.multiple=true;inp.onchange=async()=>{const fs=[...(inp.files||[])];let last=null;for(const f of fs){const id=await addPdf(f,fs.length===1);if(id)last=id}if(fs.length>1&&last){toast(`انضافت ${ar(fs.length)} كتب لمكتبتك ✓`);libTab='dl';if(tab==='library')render()}};inp.click()}
+async function addPdf(f,open){if(/epub/i.test(f.type||'')||/\.epub$/i.test(f.name||''))return addEpub(f,open);if(!/pdf/i.test(f.type||'')&&!/\.pdf$/i.test(f.name||'')){toast('«'+(f.name||'الملف')+'» مو ملف PDF أو EPUB');return null}
  try{const head=new Uint8Array(await f.slice(0,5).arrayBuffer());if(String.fromCharCode(...head)!=='%PDF-'){toast('الملف تالف أو مو PDF');return null}}catch(e){}
  const key=Date.now().toString(36)+Math.random().toString(36).slice(2,6),t=(f.name||'كتاب').replace(/\.pdf$/i,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120)||'كتاب';
  const b=mkB({src:'up',key,t,a:'',kind:'upload',up:1,d:'كتاب رفعته من جهازك',link:''});
@@ -1879,8 +1884,8 @@ function library(){
  else if(libTab==='lists')body=`<button class="addsrc" data-lnew="-" style="margin-top:0"><i><i class="ph-bold ph-plus"></i></i><span><b>قائمة قراءة جديدة</b><br><span class="mut">رتّب كتبك بقوائم تسمّيها بنفسك</span></span></button>`+(S.lists.length?S.lists.map(L=>{const bs=L.books.filter(x=>S.books[x]);const open=libList===L.id;return `<div class="lcard${open?' open':''}"><button class="lhead" data-lopen="${L.id}"><span class="lcov">${bs.slice(0,3).map(x=>cover(S.books[x])).join('')||'<i class="ph-duotone ph-list-bullets"></i>'}</span><span><b>${esc(L.n)}</b><small class="mut">${ar(bs.length)} كتاب · ${ago(L.at)}</small></span><i class="ph-bold ph-caret-down"></i></button>${open?`<div class="lbody">${bs.map(x=>`<div class="lbk">${brow(x)}<button class="ib" data-lrm="${L.id}|${esc(x)}" aria-label="إزالة"><i class="ph-bold ph-x"></i></button></div>`).join('')||'<p class="mut">القائمة فارغة. افتح أي كتاب واضغط «أضف لقائمة».</p>'}<div class="lacts"><button class="chip" data-lren="${L.id}"><i class="ph-bold ph-pencil-simple"></i> إعادة تسمية</button><button class="chip" data-ldel="${L.id}" style="color:var(--bad)"><i class="ph-bold ph-trash"></i> حذف</button></div></div>`:''}</div>`}).join(''):'');
  else if(libTab==='hist')body=histList.length?histList.slice(0,80).map(h=>brow(h.id,`<div class="mut" style="font-size:12px"><i class="ph-duotone ph-clock-counter-clockwise"></i> ${ago(h.at)}</div>`)).join('')+`<button class="chip" data-hclr="1" style="margin:14px auto;display:flex"><i class="ph-bold ph-trash"></i> مسح السجل</button>`:`<div class="empty"><i class="ph-duotone ph-clock-counter-clockwise"></i><b>السجل فارغ</b>الكتب اللي تفتحها تظهر هنا</div>`;
  else if(libTab==='hl')body=annList.length?annList.map(({id,k,a})=>{const b=S.books[id];const [pt,pp]=k.split(':');return `<button class="row" style="grid-template-columns:1fr" data-annj="${esc(id)}|${pt}|${pp}"><div><p style="margin:0;font:16px/1.8 eKalem,Amiri;border-radius:8px;padding:6px 10px;background:${a.c?`color-mix(in srgb,${CL[a.c]} 45%,transparent)`:'var(--soft)'}">${esc(a.s||'')}</p>${a.note?`<p style="margin:6px 0 0;font-size:14px"><i class="ph-fill ph-note" style="color:var(--gold)"></i> ${esc(a.note)}</p>`:''}${a.add?`<p style="margin:6px 0 0;font-size:14px;color:var(--plum)">✎ ${esc(a.add.slice(0,160))}</p>`:''}<div class="mut" style="margin-top:6px">${esc(b.t)} · صفحة ${ar(pp)}${a.text!=null?' · نص معدّل':''}</div></div></button>`}).join(''):`<div class="empty"><i class="ph-duotone ph-note-pencil"></i><b>لا توجد ملاحظات</b>افتح كتاباً واضغط زر القلم، وبعدها اضغط على أي فقرة لتظليلها أو كتابة ملاحظة أو تعديلها</div>`;
- else if(libTab==='dl')body=dlList.length?dlList.map(([id,d])=>{const b=S.books[id];const hasPdf=d.kind==='pdf'||d.pdf;return `<div class="row" style="grid-template-columns:62px minmax(0,1fr)">${cover(b)}<div><h4>${esc(b.t)}</h4><div class="mut">${d.kind==='pages'?`${ar(d.n)} صفحة أصلية · ${fmtSize(d.size||0)}`:d.kind==='pdf'?(b.kind==='upload'?'رفعته من جهازك · ':'PDF من المصدر · ')+fmtSize(d.size||0):'نص كامل بدون نت'+(d.pdf?' · PDF '+fmtSize(d.pdfSize||0):'')}</div>
-  <div class="dlrow">${d.kind==='pages'?`<button class="btn" data-pgo="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ</button><button class="btn alt" data-${d.pdf?'pdfs':'pgpdf'}="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> حفظ PDF</button>`:''}${d.kind==='text'?`<button class="btn" data-read="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ</button>`:''}${hasPdf&&d.kind!=='pages'?`<button class="btn ${d.kind==='text'?'alt':''}" data-pdfo="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> فتح PDF</button><button class="btn alt" data-pdfs="${esc(id)}"><i class="ph-bold ph-share-network"></i> حفظ/مشاركة</button>`:''}<button class="btn alt" data-dlx="${esc(id)}" aria-label="حذف"><i class="ph-bold ph-trash"></i></button></div></div></div>`}).join(''):`<div class="empty"><i class="ph-duotone ph-download-simple"></i><b>لا توجد تحميلات</b>من صفحة أي كتاب اضغط «تحميل» حتى تقرأه بدون إنترنت أو تحفظه PDF</div>`;
+ else if(libTab==='dl')body=dlList.length?dlList.map(([id,d])=>{const b=S.books[id];const hasPdf=d.kind==='pdf'||d.pdf;return `<div class="row" style="grid-template-columns:62px minmax(0,1fr)">${cover(b)}<div><h4>${esc(b.t)}</h4><div class="mut">${d.kind==='pages'?`${ar(d.n)} صفحة أصلية · ${fmtSize(d.size||0)}`:d.kind==='pdf'?(b.kind==='upload'?'رفعته من جهازك · ':'PDF من المصدر · ')+fmtSize(d.size||0):d.kind==='epub'?'EPUB · '+fmtSize(d.size||0):'نص كامل بدون نت'+(d.pdf?' · PDF '+fmtSize(d.pdfSize||0):'')}</div>
+  <div class="dlrow">${d.kind==='pages'?`<button class="btn" data-pgo="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ</button><button class="btn alt" data-${d.pdf?'pdfs':'pgpdf'}="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> حفظ PDF</button>`:''}${d.kind==='text'||d.kind==='epub'?`<button class="btn" data-read="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ</button>`:''}${hasPdf&&d.kind!=='pages'?`<button class="btn ${d.kind==='text'?'alt':''}" data-pdfo="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> فتح PDF</button><button class="btn alt" data-pdfs="${esc(id)}"><i class="ph-bold ph-share-network"></i> حفظ/مشاركة</button>`:''}<button class="btn alt" data-dlx="${esc(id)}" aria-label="حذف"><i class="ph-bold ph-trash"></i></button></div></div></div>`}).join(''):`<div class="empty"><i class="ph-duotone ph-download-simple"></i><b>لا توجد تحميلات</b>من صفحة أي كتاب اضغط «تحميل» حتى تقرأه بدون إنترنت أو تحفظه PDF</div>`;
  else{const list=ents.filter(([,e])=>(libTab==='want'?(e.want||e.s==='want'):e.s===libTab)).sort((a,b)=>(b[1].last||0)-(a[1].last||0));
  body=list.length?list.map(([id,e])=>{const b=S.books[id];return `<button class="row" data-open="${esc(id)}">${cover(b)}<div><h4>${esc(b.t)}</h4><div class="mut">${esc(b.a)}</div>${sbadge(b)}
  ${e.s==='reading'?(e.pages?`<div class="bar"><b style="width:${pctOf(id)}%"></b></div><div class="mut">وصلت إلى صفحة ${ar(e.p)} من ${ar(e.pages)}${e.parts>1?` · الجزء ${ar((e.part||0)+1)}/${ar(e.parts)}`:''}</div>`:'<div class="mut">بقارئ المصدر</div>'):e.s==='done'?'<span class="tag">✓ مكتمل</span>':''}</div>
@@ -1892,10 +1897,10 @@ function library(){
  <ol class="lwst">${[['magnifying-glass','ابحث','عن أي كتاب بكل المصادر مرة وحدة'],['bookmark-simple','أضف','للقراءة أو المفضلة أو قائمة تسمّيها'],['book-open-text','اقرأ','ومداد يحفظ مكانك وتقدّمك تلقائياً']].map(([ic,t,d],i)=>`<li style="--i:${i}"><em><i class="ph-duotone ph-${ic}"></i></em><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol>
  <p class="lwlab"><i class="ph-duotone ph-sparkle"></i> جرّب واحد من هذني</p>
  <div class="lwbk">${[['كليلة ودمنة','ابن المقفع'],['البخلاء','الجاحظ'],['مقدمة ابن خلدون','ابن خلدون'],['الأيام','طه حسين'],['ديوان المتنبي','المتنبي'],['ألف ليلة وليلة','حكايات']].map(([t,a])=>`<button data-rq="${t}"><b>${t}</b><small>${a}</small><i class="ph-bold ph-magnifying-glass"></i></button>`).join('')}</div>
- <div class="lwact"><button class="btn" data-tab="explore" data-focus="1"><i class="ph-bold ph-magnifying-glass"></i> ابحث عن كتاب</button><button class="btn alt" data-uppdf="1"><i class="ph-bold ph-file-pdf"></i> ارفع PDF</button></div></section>`;
+ <div class="lwact"><button class="btn" data-tab="explore" data-focus="1"><i class="ph-bold ph-magnifying-glass"></i> ابحث عن كتاب</button><button class="btn alt" data-uppdf="1"><i class="ph-bold ph-file-pdf"></i> ارفع كتابك</button></div></section>`;
  return `<header class="phd"><h1><em><i class="ph-fill ph-books"></i></em><span>مكتبتي</span></h1><p>كتبك وقوائمك وملاحظاتك وتحميلاتك بمكان واحد</p></header>
  <div class="stats"><div class="stat"><i class="ph-fill ph-seal-check"></i><b data-count="${done}">٠</b><span>كتب أنهيتها</span></div><div class="stat"><i class="ph-fill ph-files"></i><b data-count="${S.stat.pages||0}">٠</b><span>صفحة مقروءة</span></div><div class="stat"><i class="ph-fill ph-fire"></i><b data-count="${streak()}">٠</b><span>أيام متتالية</span></div></div>
- <button class="upbtn" data-uppdf="1"><i class="ph-duotone ph-file-pdf"></i><span><b>ارفع كتاب PDF من جهازك</b><small>ينحفظ بمكتبتك وتقرأه بقارئ مداد بدون نت</small></span><i class="ph-bold ph-plus"></i></button>
+ <button class="upbtn" data-uppdf="1"><i class="ph-duotone ph-file-pdf"></i><span><b>ارفع كتاب PDF أو EPUB</b><small>ينحفظ بمكتبتك وتقرأه بقارئ مداد بدون نت</small></span><i class="ph-bold ph-plus"></i></button>
  <div class="seg s5 sscroll">${Object.keys(lab).map(k=>`<button class="${libTab===k?'on':''}" data-lt="${k}">${lab[k]}<br><small>${ar(cnt(k))}</small></button>`).join('')}</div>${['reading','want','done','fav','hist'].includes(libTab)&&!/class="empty"/.test(body)?`<div class="lrows">${body}</div>`:body}`;
 }
 /* ===== تذكير القراءة اليومي ===== */
@@ -1934,6 +1939,7 @@ function profile(){
  <div class="week${tot?'':' wempty'}">${days.map(d=>`<div class="${d.o===0?'td':''}"><i style="height:${Math.round(d.m/mx*85)}%"></i>${dn[new Date(d.k).getDay()]}</div>`).join('')}${tot?'':`<div class="wnote"><span><i class="ph-duotone ph-book-open-text"></i></span><b>أسبوعك يبدأ بصفحة</b><small>خمس دقايق قراءة باليوم تكفي حتى تبني سلسلة أيام متتالية</small>${S.lastOpen&&S.books[S.lastOpen.id]?`<button class="btn" data-open="${esc(S.lastOpen.id)}"><i class="ph-fill ph-play"></i> كمّل «${esc(S.books[S.lastOpen.id].t.slice(0,22))}»</button>`:`<button class="btn" data-tab="explore"><i class="ph-bold ph-magnifying-glass"></i> ابدأ القراءة</button>`}</div>`}</div>
  <h2>الأوسمة <small>${ar(BD.filter(b=>b[2]).length)} من ${ar(BD.length)}</small></h2>
  <div class="badges">${BD.map(b=>`<div class="bdg ${b[2]?'on':''}"><span><i class="${b[2]?'ph-fill':'ph'} ph-${b[0]}"></i></span>${b[1]}</div>`).join('')}</div>
+ <h2>المعرفة</h2><div class="pfk">${[['hub','مساحة المعرفة','خرائط، أكاديمية، بطاقات، أفكار'],['stats','سجل القراءة','أيامك ودقايقك بالتفصيل'],['com','مجتمع مداد','مراجعات ونوادي قراءة'],['acc','حسابك والمزامنة','نفس مكتبتك على كل أجهزتك']].map(x=>`<button data-kno="${x[0]}"><span><b>${x[1]}</b><small>${x[2]}</small></span><i class="ph-bold ph-caret-left"></i></button>`).join('')}</div>
  <h2>الإعدادات</h2>
  <div class="set"><div><label>العربية أولاً</label><div class="mut">قدّم الكتب العربية في كل النتائج</div></div><button class="sw ${S.set.arFirst?'on':''}" data-act="arFirst" role="switch" aria-checked="${S.set.arFirst}" aria-label="العربية أولاً"></button></div>
  <div class="set"><div><label for="goal">الهدف اليومي</label><div class="mut" id="gv">${ar(S.set.goal)} دقيقة</div></div><input type="range" id="goal" min="5" max="120" step="5" value="${S.set.goal}"></div>
@@ -1971,8 +1977,8 @@ async function bkParse(f){const h=await f.slice(0,12).arrayBuffer();if(h.byteLen
  m.kv=bkObj(m.kv)?m.kv:{};return m}
 /* الدمج: الموجود بالجهاز يبقى، والناقص ينضاف */
 function bkMix(a,b){if(a===undefined||a===null)return b;if(Array.isArray(a)&&Array.isArray(b)){const id=x=>bkObj(x)&&x.id!=null?'i'+x.id:JSON.stringify(x),L=new Map(a.map(x=>[id(x),x]));b.forEach(x=>{const k=id(x);L.set(k,L.has(k)?bkMix(L.get(k),x):x)});return [...L.values()]}
- if(bkObj(a)&&bkObj(b)){const r={...a};Object.keys(b).forEach(k=>{if(!BK_BAD(k))r[k]=bkMix(a[k],b[k])});return r}return a}
-function bkMerge(cur,bk){const fresh=!Object.keys(cur.lib||{}).length&&!(cur.nbs||[]).length,skip=new Set(['dl','askIdx','lib','days','ann','nbs','stat','set','quran','recent','lastOpen','cust']),out={...cur};
+ if(bkObj(a)&&bkObj(b)){if(a.u&&b.u)return b.u>a.u?b:a;const r={...a};Object.keys(b).forEach(k=>{if(!BK_BAD(k))r[k]=bkMix(a[k],b[k])});return r}return a}
+function bkMerge(cur,bk){const fresh=!Object.keys(cur.lib||{}).length&&!(cur.nbs||[]).length,skip=new Set(['dl','askIdx','lib','days','ann','nbs','stat','set','quran','recent','lastOpen','cust','sy']),out={...cur};
  Object.keys(bk).forEach(k=>{if(!skip.has(k)&&!BK_BAD(k))out[k]=bkMix(cur[k],bk[k])});
  out.lib={...cur.lib};Object.entries(bk.lib).forEach(([id,e])=>{const c=out.lib[id];if(BK_BAD(id)||!bkObj(e))return;const old=c&&(c.last||0)>=(e.last||0);out.lib[id]=c?{...(old?e:c),...(old?c:e),marks:bkMix(c.marks||[],e.marks||[])}:e});
  out.days={...cur.days};Object.entries(bk.days||{}).forEach(([d,m])=>{out.days[d]=Math.max(+m||0,+out.days[d]||0)});
@@ -1981,12 +1987,13 @@ function bkMerge(cur,bk){const fresh=!Object.keys(cur.lib||{}).length&&!(cur.nbs
  const N=new Map((cur.nbs||[]).map(n=>[n.id,n]));out._nb=[];(bk.nbs||[]).forEach(n=>{if(!n||!/^[\w-]+$/.test(n.id||''))return;const c=N.get(n.id);if(!c||(n.u||0)>(c.u||0)){N.set(n.id,n);out._nb.push(n.id)}});if(N.size||cur.nbs)out.nbs=[...N.values()];
  if(fresh){out.set={...cur.set,...(bk.set||{}),rmd:cur.set.rmd};out.recent=bk.recent||[];if(bk.lastOpen)out.lastOpen=bk.lastOpen}
  out.quran=cur.quran&&cur.quran.pos?cur.quran:bkObj(bk.quran)?{...bk.quran,dl:(cur.quran||{}).dl||{}}:cur.quran;if(!out.quran)delete out.quran;
+ if(out.kn&&out.kn.del){const D=out.kn.del;['cards','ideas','maps'].forEach(k=>{if(Array.isArray(out.kn[k]))out.kn[k]=out.kn[k].filter(x=>!D[x.id])})}
  out.cust={...(bk.cust||{}),...(cur.cust||{})};return out}
 async function bkApply(m,f){const before=Object.keys(S.lib).length,out=bkMerge(S,m.S),nb=new Set(out._nb);delete out._nb;
  const prev={S:JSON.parse(JSON.stringify(S)),at:Date.now(),kv:{}};for(const id of nb){const o=await IDB.get('nb:'+id);if(o)prev.kv['nb:'+id]=o}await IDB.set('bk:prev',prev);
  for(const [k,v] of Object.entries(m.kv))if(k.startsWith('nb:')&&nb.has(k.slice(3)))await IDB.set(k,v);
  out.dl={...S.dl};for(const x of m.files){if(!BK_KEY.test(x.k)||x.k.startsWith('nb:'))continue;const pdf=x.k.startsWith('pdf:')&&x.k.slice(4),b=pdf&&out.books[pdf];if(pdf&&(!b||b.kind!=='upload'))continue;
-  if(!await IDB.get(x.k)){const bl=new Blob([await f.slice(x.o,x.o+x.size).arrayBuffer()],{type:x.type});await IDB.set(x.k,x.w?{blob:bl,n:x.w.n,at:x.w.at}:bl)}if(pdf)out.dl[pdf]=out.dl[pdf]||{kind:'pdf',at:Date.now(),size:x.size}}
+  if(!await IDB.get(x.k)){const bl=new Blob([await f.slice(x.o,x.o+x.size).arrayBuffer()],{type:x.type});await IDB.set(x.k,x.w?{blob:bl,n:x.w.n,at:x.w.at}:bl)}if(pdf)out.dl[pdf]=out.dl[pdf]||{kind:b.fmt==='epub'?'epub':'pdf',at:Date.now(),size:x.size}}
  S=out;saveNow();applyUI();try{applyAF(S.set.af||'ekalem')}catch(e){}Object.keys(tabStore).forEach(k=>delete tabStore[k]);
  return {add:Object.keys(S.lib).length-before,miss:Object.values(S.books).filter(b=>b&&b.kind==='upload'&&!S.dl[b.id]).length}}
 async function bkUndo(){const p=await IDB.get('bk:prev');if(!p)return;for(const [k,v] of Object.entries(p.kv||{}))await IDB.set(k,v);S=p.S;saveNow();await IDB.del('bk:prev');applyUI();try{applyAF(S.set.af||'ekalem')}catch(e){}Object.keys(tabStore).forEach(k=>delete tabStore[k])}
@@ -2034,7 +2041,7 @@ addEventListener('resize',movePill);
 $('#nav').addEventListener('transitionend',movePill);
 /* إبقاء الرئيسية حيّة: عند مغادرتها تُحفظ عناصرها كما هي، وعند الرجوع تُعاد فوراً بدل إعادة بنائها، ما لم تتغير بياناتها */
 const tabStore={};
-const homeKey=()=>{try{return JSON.stringify([S.set.ui||'',(S.nbs||[]).length,S.lib,S.days[today()]||0,S.set.goal,S.set.theme,new Date().getHours(),Object.keys(S.books).length,Object.keys(S.fav||{}).length,(S.lists||[]).length,Object.keys(S.empty||{}).length,(S.src||[]).map(x=>x.on?1:0).join('')])}catch(e){return String(Math.random())}};
+const homeKey=()=>{try{return JSON.stringify([((S.kn||{}).cards||[]).filter(c=>(c.due||0)<=Date.now()).length,S.set.ui||'',(S.nbs||[]).length,S.lib,S.days[today()]||0,S.set.goal,S.set.theme,new Date().getHours(),Object.keys(S.books).length,Object.keys(S.fav||{}).length,(S.lists||[]).length,Object.keys(S.empty||{}).length,(S.src||[]).map(x=>x.on?1:0).join('')])}catch(e){return String(Math.random())}};
 const KEEP={explore:()=>[q,curTitle,curSec&&curSec.k,results.length,JSON.stringify(rstat),fLang,fSrc,fSort,fOpen,resN,Object.keys(S.empty||{}).length].join('|'),home:()=>homeKey(),nahj:()=>Object.keys(S.empty||{}).length+'|'+S.set.theme,minhaj:()=>mhB+'|'+mhG+'|'+!!MHT[mhB]+'|'+JSON.stringify(S.mh||{}),mafatih:()=>mfPart+'|'+mfG+'|'+mfFamAll+'|'+JSON.stringify(S.mf||{})+'|'+new Date().getDay()};
 function render(){
  const v0=$('#view');let restored=false;
@@ -2042,13 +2049,15 @@ function render(){
  if(KEEP[tab]&&lastTab!==tab&&tabStore[tab]&&tabStore[tab].key===KEEP[tab]()){v0.textContent='';v0.appendChild(tabStore[tab].f);restored=true}
  if(KEEP[tab])delete tabStore[tab];
  wasRestored=restored;
- if(!restored)v0.innerHTML=({home,explore,library,sources,profile,nahj,mafatih,minhaj,notes,abraj})[tab]();
- const navTab=['nahj','mafatih','minhaj','notes','abraj'].includes(tab)?'home':tab;
+ if(!restored)v0.innerHTML=({home,explore,library,sources,profile,nahj,mafatih,minhaj,notes,abraj,know})[tab]();
+ const navTab=['nahj','mafatih','minhaj','notes','abraj','know'].includes(tab)?'home':tab;
  document.querySelectorAll('.nav button[data-tab]').forEach(b=>{const on=b.dataset.tab===navTab;b.classList.toggle('on',on);b.firstElementChild.className=(on?'ph-fill ph-':'ph ph-')+b.dataset.ic});countUp();requestAnimationFrame(movePill);
  if(lastTab!==tab){const v=$('#view');try{if(window.__va)window.__va.cancel()}catch(e){}window.__va=v.animate([{opacity:.4},{opacity:1}],{duration:160,easing:'cubic-bezier(.2,.8,.2,1)'});lastTab=tab}
  if(tab==='home'){if(restored){document.querySelectorAll('[data-shelf-k]').forEach(e=>{const k=e.dataset.shelfK,r=document.getElementById('sh-'+k);if(shelfCache[k]&&r&&!r.classList.contains('rail'))fillShelf(SECTIONS.find(x=>x.k===k))})}else observeShelves()}
  if(tab==='abraj'){const sc=SECTIONS.find(x=>x.k==='abraj');if(sc)loadShelf(sc)}
  if(tab==='nahj'){const sc=SECTIONS.find(x=>x.k==='nahj');if(sc&&(!restored||!$('#sh-nahj.rail')))loadShelf(sc)}
+ if(tab==='know')loadPlus().then(k=>{const e=$('#kn');if(tab==='know'&&e&&!e.dataset.r)k.render()}).catch(plusFail);
+ if(tab==='explore'&&!restored){const ax=$('#aux');if(ax)plusDo(k=>k.author(ax.dataset.n))}
  if(tab==='mafatih'&&!restored)mfHook();
  if(tab==='minhaj'&&!restored)mhHook();
  {const so=document.querySelector('.sscroll .on');if(so){const p=so.parentElement;p.scrollLeft=so.offsetLeft-(p.clientWidth-so.offsetWidth)/2}}
@@ -2103,7 +2112,7 @@ function openBook(id,keep){
  const b=getB(id);if(!b)return;if(curSec&&!keep){S.secHit[curSec.k]=(S.secHit[curSec.k]||0)+1}const e=S.lib[id],s=srcOf(b.src);
  const sb=(st,l,ic)=>{const on=e&&(st==='want'?(e.want||e.s==='want'):e.s===st);return `<button class="chip ${on?'on':''}" data-shelf="${st}" data-id="${esc(id)}"><i class="ph${on?'-fill':''} ph-${ic}"></i>${st==='want'&&on?'بقائمة القراءة':l}</button>`};
  const sc=$('#sheet').scrollTop;
- const how=b.kind==='tr'?'نص كامل داخل قارئ مداد، مع فهرس الأبواب':b.kind==='gb'?'قارئ كتب Google داخل التطبيق':b.kind==='sw'?'قصة مصوّرة بقارئ StoryWeaver':b.kind==='audio'?'كتاب صوتي بمشغّل مداد':b.kind==='libiq'?'قارئ المكتبة الرقمية العراقية الرسمي':b.kind==='wiki'?'نص كامل داخل قارئ مداد':b.kind==='gut'?'نص كامل، أو صفحة Gutenberg':b.kind==='hw'?'صفحات بقارئ PDF، مع الفهرس':b.kind==='ia'?'قارئ أرشيف الإنترنت داخل التطبيق':'من المصدر';
+ const how=isEpub(b)?'نص كامل داخل قارئ مداد (EPUB)':b.kind==='tr'?'نص كامل داخل قارئ مداد، مع فهرس الأبواب':b.kind==='gb'?'قارئ كتب Google داخل التطبيق':b.kind==='sw'?'قصة مصوّرة بقارئ StoryWeaver':b.kind==='audio'?'كتاب صوتي بمشغّل مداد':b.kind==='libiq'?'قارئ المكتبة الرقمية العراقية الرسمي':b.kind==='wiki'?'نص كامل داخل قارئ مداد':b.kind==='gut'?'نص كامل، أو صفحة Gutenberg':b.kind==='hw'?'صفحات بقارئ PDF، مع الفهرس':b.kind==='ia'?'قارئ أرشيف الإنترنت داخل التطبيق':'من المصدر';
  sheetOn(`<div class="dhead">${cover(b)}<div>${sbadge(b)}<h3>${esc(b.t)}</h3><div class="mut">${esc(b.a)}</div></div></div>
  <div class="meta"><div><b>${b.lang==='ar'?'عربي':'أجنبي'}</b><span>اللغة</span></div><div><b>${b.year?esc(b.year):'—'}</b><span>السنة</span></div><div><b>${e&&e.pages?ar(e.pages):'—'}</b><span>صفحة</span></div><div><b>${e&&e.s==='reading'&&e.pages?ar(pctOf(id))+'٪':'—'}</b><span>التقدم</span></div></div>
  ${b.d?`<p style="margin:0 0 14px">${esc(b.d)}</p>`:''}
@@ -2115,8 +2124,10 @@ function openBook(id,keep){
   d?`${d.kind==='pages'?`<button class="btn" data-pgo="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ بدون نت</button><button class="btn alt" data-${d.pdf?'pdfs':'pgpdf'}="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> حفظ PDF</button>`:''}${d.kind==='text'?`<span class="tag" style="align-self:center"><i class="ph-fill ph-check-circle"></i> محفوظ بدون نت</span>`:''}${(d.kind==='pdf'||d.pdf)&&d.kind!=='pages'?`<button class="btn" data-pdfo="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> فتح PDF</button><button class="btn alt" data-pdfs="${esc(id)}"><i class="ph-bold ph-share-network"></i> حفظ/مشاركة</button>`:''}${txt?`<button class="btn alt" data-pdfx="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> ${d.pdf?'تحديث PDF':'إنشاء PDF بملاحظاتي'}</button>`:''}<button class="btn alt" data-dlx="${esc(id)}" aria-label="حذف التحميل"><i class="ph-bold ph-trash"></i></button>`:
   txt?`<button class="btn" data-pdfx="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> تحميل PDF</button><button class="btn alt" data-dl="${esc(id)}"><i class="ph-bold ph-download-simple"></i> حفظ النص بدون نت</button>`:`<button class="btn" data-dl="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> ${b.kind==='ia'?'تحميل PDF / بدون نت':'تحميل PDF'}</button>`}</div>`})()}
  ${e&&e.marks&&e.marks.length?`<h2 style="font-size:18px">العلامات</h2><div class="shelf">${marksOf(e).map(m=>{const [pt,p]=m.k.split(':');return `<button class="chip" data-hj="${esc(id)}" data-part="${pt}" data-p="${p}"><i class="ph-fill ph-bookmark-simple"></i> ${m.n?esc(m.n.slice(0,28))+' · ':''}${+pt?`ج${ar(+pt+1)} · `:''}ص ${ar(p)}</button>`}).join('')}</div>`:''}
+ <div id="bx" class="bx" data-id="${esc(id)}"></div>
  <div class="links">${b.a?`<button class="ext" data-rq2="${esc(b.a)}"><i class="ph-duotone ph-user-list"></i><span>المزيد من ${esc(b.a)}</span><i class="ph-bold ph-caret-left lgo"></i></button>`:''}
  <a class="ext" href="${esc(extUrl(b))}" target="_blank" rel="noopener"><i class="ph-duotone ph-arrow-square-out"></i><span>فتح في ${esc(s?s.n:'المصدر')}</span><i class="ph-bold ph-caret-left lgo"></i></a></div>`);
+ plusDo(k=>k.book(id));
  $('#sheet').scrollTop=keep?sc:0;
 }
 
@@ -2230,6 +2241,27 @@ if(!S.dl)S.dl={};
 const fmtSize=n=>n>1048576?ar((n/1048576).toFixed(1))+' م.ب':ar(Math.max(1,Math.round(n/1024)))+' ك.ب';
 
 /* ---------- تجميع نص الكتاب كاملاً (من الكاش أو الشبكة) ---------- */
+/* ===== قارئ EPUB: فك الملف بالجهاز نفسه وتحويله لصفحات القارئ النصي (فهرس، بحث، تظليل، مساعد) ===== */
+async function unzip(blob){const u=new Uint8Array(await blob.arrayBuffer()),d=new DataView(u.buffer);let e=u.length-22;for(;e>=0&&e>u.length-65600;e--)if(d.getUint32(e,true)===0x06054b50)break;if(e<0||d.getUint32(e,true)!==0x06054b50)throw new Error('الملف مو EPUB سليم');
+ const n=d.getUint16(e+10,true);let p=d.getUint32(e+16,true);const F=new Map(),T=new TextDecoder();for(let i=0;i<n&&d.getUint32(p,true)===0x02014b50;i++){const nl=d.getUint16(p+28,true);F.set(T.decode(u.subarray(p+46,p+46+nl)),{m:d.getUint16(p+10,true),c:d.getUint32(p+20,true),s:d.getUint32(p+24,true),o:d.getUint32(p+42,true)});p+=46+nl+d.getUint16(p+30,true)+d.getUint16(p+32,true)}
+ const raw=async k=>{const f=F.get(k);if(!f)return null;if(f.s>25e6)throw new Error('ملف كبير جداً داخل الكتاب');const o=f.o+30+d.getUint16(f.o+26,true)+d.getUint16(f.o+28,true),b=u.subarray(o,o+f.c);if(f.m===0)return new Blob([b]);if(f.m!==8)throw new Error('ضغط غير مدعوم');if(typeof DecompressionStream==='undefined')throw new Error('حدّث نظام جهازك حتى يفتح EPUB');return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob()};
+ return{F,raw,text:async k=>{const b=await raw(k);return b?b.text():null}}}
+const epJoin=(b,h)=>{const s=(b+decodeURIComponent(h.split('#')[0])).split('/'),o=[];s.forEach(x=>{if(x==='..')o.pop();else if(x&&x!=='.')o.push(x)});return o.join('/')};
+async function epubParse(blob){const Z=await unzip(blob),P=(t,m)=>new DOMParser().parseFromString(t,m||'application/xml'),el=(d,n)=>[...d.getElementsByTagName('*')].filter(x=>x.localName===n);
+ const c=await Z.text('META-INF/container.xml');if(!c)throw new Error('الملف مو EPUB سليم');const enc0=await Z.text('META-INF/encryption.xml');if(enc0&&/xmlenc#(aes|rsa)/i.test(enc0))throw new Error('الكتاب محمي من الناشر، افتحه بتطبيقه الأصلي');
+ const op=el(P(c),'rootfile')[0].getAttribute('full-path'),base=op.includes('/')?op.slice(0,op.lastIndexOf('/')+1):'',D=P(await Z.text(op)),M={};el(D,'item').forEach(i=>{M[i.getAttribute('id')]={h:i.getAttribute('href')||'',t:i.getAttribute('media-type')||'',p:i.getAttribute('properties')||''}});
+ const g=n=>((el(D,n)[0]||{}).textContent||'').trim(),meta={t:g('title'),a:el(D,'creator').map(x=>x.textContent.trim()).filter(Boolean).slice(0,3).join('، '),lang:/^ar/i.test(g('language'))?'ar':/^[a-z]{2}/i.test(g('language'))?'en':''};
+ /* عناوين الفصول من الفهرس */const TT=new Map(),nv=Object.values(M).find(x=>/\bnav\b/.test(x.p)),ncx=Object.values(M).find(x=>/dtbncx/.test(x.t));try{if(nv){const nb=epJoin(base,nv.h),nd=P(await Z.text(nb),'text/html');nd.querySelectorAll('nav a[href]').forEach(a=>{const k=epJoin(nb.slice(0,nb.lastIndexOf('/')+1),a.getAttribute('href'));if(!TT.has(k))TT.set(k,a.textContent.replace(/\s+/g,' ').trim())})}else if(ncx){const nb=epJoin(base,ncx.h);el(P(await Z.text(nb)),'navPoint').forEach(x=>{const h=el(x,'content')[0],l=el(x,'text')[0];if(h&&l){const k=epJoin(nb.slice(0,nb.lastIndexOf('/')+1),h.getAttribute('src'));if(!TT.has(k))TT.set(k,l.textContent.trim())}})}}catch(e){}
+ const blocks=[],toc=[];for(const r of el(D,'itemref')){const it=M[r.getAttribute('idref')];if(!it||!/html/.test(it.t)||/\bnav\b/.test(it.p))continue;const k=epJoin(base,it.h);let h;try{h=await Z.text(k)}catch(e){if(/حدّث/.test(e.message))throw e;continue}if(!h)continue;const dc=P(h.replace(/<(title|script|style)([^>]*)\/>/gi,'<$1$2></$1>'),'text/html');dc.querySelectorAll('style,script,svg,nav').forEach(x=>x.remove());dc.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));const L=[],S0='h1,h2,h3,h4,h5,p,li,blockquote,dd,dt,pre,td,div,section';
+  dc.body.querySelectorAll(S0).forEach(x=>{if(/^(DIV|SECTION|BLOCKQUOTE|LI|TD)$/.test(x.tagName)&&x.querySelector(S0))return;if(x.parentElement.closest('p,h1,h2,h3,h4,h5,li:not(:has(p,li)),pre'))return;const t=x.textContent.replace(/[ \t\u00a0]+/g,' ').replace(/ *\n */g,x.tagName==='PRE'||x.querySelector('br')?'\n':' ').replace(/\n{2,}/g,'\n').trim();if(t)L.push({k:/^H/.test(x.tagName)?'h':t.includes('\n')&&t.length<900?'v':'p',t})});
+  if(!L.length){const t=(dc.body.textContent||'').replace(/\s+/g,' ').trim();if(t.length>40)L.push({k:'p',t})}if(!L.length)continue;const tt=TT.get(k);if(tt)toc.push({t:tt,b:L[0]});blocks.push(...L)}
+ if(!blocks.length)throw new Error('الكتاب صور بدون نص');return{meta,blocks,toc}}
+async function openEpub(b,e){let bl=await IDB.get('pdf:'+b.id).catch(()=>null);if(!bl){if(b.kind==='upload')throw new Error('الملف غير موجود بجهازك');const src=b.link||b.html;let r;try{r=await fetch(src,{mode:'cors'});if(!r.ok)throw 0}catch(x){r=await fetch(PROXY+enc(src));if(!r.ok)throw new Error('تعذّر تنزيل الكتاب من المصدر')}bl=await r.blob()}
+ const d=await epubParse(bl);R.parts=[{t:b.t}];e.parts=1;R.pages=paginate(d.blocks);const pos=new Map();R.pages.forEach((pg,i)=>pg.forEach(x=>pos.set(x,i+1)));if(d.toc.length>1)R.toc=d.toc.map(x=>({title:x.t,page:pos.get(x.b)})).filter(x=>x.page);e.pages=R.pages.length;e.p=Math.max(1,Math.min(e.p||1,e.pages));if(b.kind!=='upload'){remember(b);IDB.set('pdf:'+b.id,bl).then(()=>{S.dl[b.id]={kind:'epub',at:Date.now(),size:bl.size};save()}).catch(()=>{})}save();drawPage(0)}
+async function addEpub(f,open){let d;try{d=await epubParse(f)}catch(e){toast(e.message||'تعذّر فتح الملف');return null}
+ const key=Date.now().toString(36)+Math.random().toString(36).slice(2,6),b=mkB({src:'up',key,t:(d.meta.t||f.name.replace(/\.epub$/i,'')).slice(0,120),a:d.meta.a.slice(0,80),lang:d.meta.lang||undefined,kind:'upload',fmt:'epub',up:1,d:'كتاب EPUB رفعته من جهازك',link:''});
+ try{await IDB.set('pdf:'+b.id,f)}catch(e){toast('ما في مساحة كافية بالجهاز');return null}S.books[b.id]=b;S.dl[b.id]={kind:'epub',at:Date.now(),size:f.size};ensureEntry(b);if(S.lib[b.id])S.lib[b.id].s='reading';save();if(open){toast('انضاف الكتاب لمكتبتك ✓');openReader(b.id)}return b.id}
+const isEpub=b=>!!b&&(b.fmt==='epub'||(b.kind==='link'&&/epub/i.test(b.ltype||b.link||'')));
 const isTxtKind=b=>b&&(b.kind==='wiki'||b.kind==='hw'||b.kind==='tr'||b.kind==='nahj'||(b.kind==='gut'&&!!b.txt));
 /* ما ينزل لأسباب الترخيص أو لأنه صوتي */
 const noDlWhy=b=>b.kind==='libiq'?'كتب المكتبة الوطنية العراقية تُقرأ بقارئها الرسمي فقط، وهي ما تسمح بتنزيلها.':b.kind==='scribd'?'مستندات Scribd محمية بحقوق النشر وما تنزل خارج موقعهم.':b.kind==='gb'?'Google Books ما توفر ملف PDF إلا للكتب العامة، وهذا الكتاب محمي بحقوق النشر.':b.kind==='sw'?'قصص StoryWeaver تُقرأ وتنزل من موقعهم بعد تسجيل دخول مجاني.':b.kind==='audio'||b.media==='audio'?'هذا كتاب صوتي، مو PDF.':'';
@@ -2318,7 +2350,7 @@ async function downloadBook(id){
  delete busy[id];setTimeout(()=>hideProg(id),900);if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render();
 }
 const cssId=id=>id.replace(/[^a-z0-9]/gi,'_');
-async function removeDownload(id){const d=S.dl[id];if(!d)return;if(d.vols)for(let k=1;k<d.vols.length;k++)await IDB.del(`pdf:${id}:${k}`).catch(()=>{});if(d.kind==='pages'){for(let i=0;i<d.n;i++)await IDB.del(`pg:${id}:${i}`).catch(()=>{})}if(d.kind==='pdf'||d.pdf)await IDB.del('pdf:'+id).catch(()=>{});delete S.dl[id];{const ub=S.books[id];if(ub&&ub.kind==='upload'){delete S.books[id];delete S.lib[id];delete S.fav[id];S.hist=S.hist.filter(h=>h.id!==id);closeSheet();save();toast('حُذف الكتاب');if(tab==='library')render();return}}save();toast('حُذف التحميل');if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render()}
+async function removeDownload(id){const d=S.dl[id];if(!d)return;if(d.vols)for(let k=1;k<d.vols.length;k++)await IDB.del(`pdf:${id}:${k}`).catch(()=>{});if(d.kind==='pages'){for(let i=0;i<d.n;i++)await IDB.del(`pg:${id}:${i}`).catch(()=>{})}if(d.kind==='pdf'||d.kind==='epub'||d.pdf)await IDB.del('pdf:'+id).catch(()=>{});delete S.dl[id];{const ub=S.books[id];if(ub&&ub.kind==='upload'){delete S.books[id];delete S.lib[id];delete S.fav[id];S.hist=S.hist.filter(h=>h.id!==id);closeSheet();save();toast('حُذف الكتاب');if(tab==='library')render();return}}save();toast('حُذف التحميل');if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render()}
 
 /* ---------- تصدير PDF مع تظليلاتك وملاحظاتك وتعديلاتك ---------- */
 const HLC={y:'rgba(245,215,110,.55)',g:'rgba(143,209,158,.5)',b:'rgba(140,196,240,.5)',p:'rgba(243,163,196,.5)'};
@@ -3317,7 +3349,7 @@ async function openAudio(b){
  const play=(i,t,go)=>{const sec=b.secs[i];if(!sec)return;au.src=sec.u.replace('http:','https:');e.aud={i,t:t||0};save();$('#audnow').textContent='الفصل '+ar(i+1)+' من '+ar(b.secs.length);document.querySelectorAll('.audlist button').forEach((x,k)=>x.classList.toggle('cur',k===i));
   au.onloadedmetadata=()=>{if(t)au.currentTime=t};au._more=i+1<b.secs.length;sess();if(go){kaOn();au.play().catch(()=>{})}};
  au.ontimeupdate=()=>{if(MSA===au&&kaNeed())kaOn();if(Date.now()-last>4000){last=Date.now();e.aud={i:e.aud.i,t:au.currentTime};e.pct=(e.aud.i+(au.duration?au.currentTime/au.duration:0))/b.secs.length*100;save()}};
- au.onended=()=>{if(e.aud.i+1<b.secs.length)play(e.aud.i+1,0,true);else{e.s='done';save();toast('انتهى الكتاب الصوتي 🎉')}};
+ au.onended=()=>{if(e.aud.i+1<b.secs.length)play(e.aud.i+1,0,true);else{e.s='done';save();toast('انتهى الكتاب الصوتي');const Q=((S.kn||{}).play||[]).filter(x=>x!==b.id&&S.books[x]);if(S.kn&&S.kn.play)S.kn.play=Q;if(Q.length&&R&&R.id===b.id){openReader(Q[0]).then(()=>{const a2=$('#aud');if(a2){kaOn();a2.play().catch(()=>{})}})}}};
  play(st.i,st.t,false);R.audio=au;R.audplay=play;
 }
 let immT=0;function immIdle(){const rd=$('#reader');const it=$('#immt');if(it)it.textContent=($('#rtitle')||{}).textContent||'';rd.classList.remove('idle');clearTimeout(immT);if(rd.classList.contains('imm'))immT=setTimeout(()=>rd.classList.add('idle'),2500)}
@@ -3344,6 +3376,7 @@ async function openReader(id,jump){$('#reader').classList.remove('rempty');
  if(S.dl[id]&&S.dl[id].kind==='pdf'&&!jump){openPDF(id);return}
  if(b.src==='af'&&!jump){try{toast('جارٍ فتح الكتاب…');const P=await afParts(b);if(P.parts.every(p=>p.u)){if(P.parts.length>1){b.rvols=P.parts.map(p=>({l:p.l,u:p.u}));S.books[id]=b;save();const E=S.lib[id];const k=E&&E.pdfv!=null&&b.rvols[E.pdfv]?+E.pdfv:0;openPDF(id,k,b.rvols[k].u)}else openPDF(id,null,P.parts[0].u);return}afExtCard(id,b,P);return}catch(e){}}
  if((b.src==='who'||b.src==='loc'||PDFSRC.has(b.src))&&!jump){openPDF(id,null,b.link);return}
+ if(b.fmt==='epub'&&b.kind==='upload'&&!S.dl[id]){toast('ملف الكتاب مو موجود بهذا الجهاز');return}
  if(b.kind==='hw'&&!jump&&hwForce!==id){openHwPdf(id);return}hwForce='';
  ensureEntry(b);closeSheet();
  const e=S.lib[id];if(jump){e.part=jump.part;e.p=jump.p}
@@ -3352,10 +3385,10 @@ async function openReader(id,jump){$('#reader').classList.remove('rempty');
  $('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
  applyR();rd.classList.add('on');rStart=Date.now();
  if(b.kind==='audio'){openAudio(b);return}
- if(b.kind==='ia'||b.kind==='comic'||b.kind==='libiq'||b.kind==='gb'||b.kind==='sw'||b.kind==='aco'||b.kind==='scribd'||b.kind==='link'||(b.kind==='gut'&&!b.txt)){openFrame(b);return}
+ if(b.kind==='ia'||b.kind==='comic'||b.kind==='libiq'||b.kind==='gb'||b.kind==='sw'||b.kind==='aco'||b.kind==='scribd'||(b.kind==='link'&&!isEpub(b))||(b.kind==='gut'&&!b.txt)){openFrame(b);return}
  $('#page').innerHTML=ldHTML();ldRun($('#page'));
  try{
-  if(b.kind==='tr'){
+  if(isEpub(b)){await openEpub(b,e)}else if(b.kind==='tr'){
    const g=await getVia(`${TRB}/book?id=${b.ref}&include=indexes&ver=3`,20000);const j=await g.r.json();
    const hs=((j.indexes||{}).headings||[]).filter(h=>h.page&&h.title);const est=Math.max(e.trTotal||0,...hs.map(h=>+h.page),20)+10;
    R.parts=[{t:b.t}];R.toc=hs;R.lazy=true;R.pages=new Array(e.trTotal||est).fill(null);e.parts=1;e.pages=R.pages.length;
@@ -3386,7 +3419,7 @@ async function openReader(id,jump){$('#reader').classList.remove('rempty');
   }
  }catch(err){
   if(b.kind==='gut'){openFrame(b);return}
-  lstate(`<b>تعذّر تحميل الكتاب</b><span>تأكد من الإنترنت وحاول مرة ثانية.</span><button class="btn" data-read="${esc(id)}">إعادة المحاولة</button><a class="ext" href="${esc(extUrl(b))}" target="_blank" rel="noopener">فتح في المصدر ↗</a>`);
+  lstate(`<b>تعذّر تحميل الكتاب</b><span>${isEpub(b)&&/[ء-ي]/.test(err.message||'')?esc(err.message):'تأكد من الإنترنت وحاول مرة ثانية.'}</span><button class="btn" data-read="${esc(id)}">إعادة المحاولة</button><a class="ext" href="${esc(extUrl(b))}" target="_blank" rel="noopener">فتح في المصدر ↗</a>`);
  }
 }
 async function loadPart(i,p){
@@ -3475,7 +3508,7 @@ async function turn(d){
  if(R.lazy&&!(await ensurePage(n))){if(d>0){e.s='done';save();toast('وصلت لنهاية الكتاب 🎉')}return}
  e.p=n;e.last=Date.now();if(d>0)S.stat.pages=(S.stat.pages||0)+1;save();drawPage(d);if(R.lazy)prefetchTr(n);
 }
-function stopTTS(){try{speechSynthesis.cancel()}catch(e){}$('#tts').classList.remove('on')}
+let ttsGo=0;function stopTTS(){try{speechSynthesis.cancel()}catch(e){}$('#tts').classList.remove('on')}
 function closeReader(){S.lastOpen=null;setTimeout(askBackNow,30);document.querySelectorAll('.qresume').forEach(x=>x.remove());closeFind();{const fb=$('#fbar');if(fb)fb.classList.remove('on')}try{save()}catch(e){}setTimeout(()=>{try{const qa=$('#qaudio');if(window.__pendingSW&&!(qa&&!qa.paused)&&!(MFDA&&!MFDA.paused))location.reload()}catch(e){}},400);
  stopTTS();try{if(R&&R.audio)R.audio.pause()}catch(e){}setTimeout(qMini,50);
  $('#rmta').style.display='';$('[data-act=rmsave]').style.display='';{const qb=$('#qtaf');if(qb)qb.remove()}
@@ -3550,7 +3583,7 @@ function findBar(){let b=$('#fbar');if(!b){b=document.createElement('div');b.id=
 function pageSnippet(pg){const b=(pg||[]).find(x=>x.t&&x.k!=='n');return b?String(b.t).replace(/\s+/g,' ').slice(0,60):''}
 /* ---------- المساعد الذكي (يعتمد على نص الكتاب الفعلي) ---------- */
 let AI_ST=null,aiScope='chap';
-const AI_ACTS=[['summary','لخّص','text-align-right'],['ideas','الأفكار الرئيسية','lightbulb'],['terms','اشرح المصطلحات','book-open-text'],['quiz','أسئلة مراجعة','exam'],['notes','لخّص ملاحظاتي','note-pencil']];
+const AI_ACTS=[['summary','لخّص','text-align-right'],['ideas','الأفكار الرئيسية','lightbulb'],['terms','اشرح المصطلحات','book-open-text'],['quiz','أسئلة مراجعة','exam'],['cards','بطاقات مراجعة','cards'],['map','خريطة مفاهيم','graph'],['notes','لخّص ملاحظاتي','note-pencil']];
 function blocksText(pg){return (pg||[]).map(b=>b.t?(b.k==='p'||b.k==='q'?b.t:'## '+b.t):'').filter(Boolean).join('\n')}
 function aiRange(){if(R.pdfDoc){const N=R.pdfN,p=R.pdfP||1;return aiScope==='page'?[p,p]:[Math.max(1,p-2),Math.min(N,p+3)]}const e=S.lib[R.id]||{},p=e.p||1,N=R.pages.length;if(aiScope==='page')return [p,Math.min(N,p+1)];
  const hs=[];(R.toc&&R.toc.length?R.toc.map(t=>+t.page):[]).forEach(x=>x&&hs.push(x));if(!hs.length)R.pages.forEach((pg,i)=>{if(pg.some(b=>/^[hHn]$/.test(b.k)))hs.push(i+1)});
@@ -3737,14 +3770,15 @@ async function aiRun(task,q){const box=$('#aiout');if(!box)return;const b=R.b||{
  else if(R.pdfDoc){if(aiScope==='book'){ctx=await pdfPickPages(q||'',box);if(!ctx){box.innerHTML='<div class="ainote"><i class="ph-duotone ph-info"></i><span>هذا الكتاب صفحاته صور ممسوحة، فالبحث بالكتاب كله غير متاح. اختر «هذه الصفحة» أو «الفصل الحالي» والذكاء يقرأ صور الصفحات مباشرة.</span></div>';return}}else{const [a,z]=aiRange();ctx=await pdfCtx(a,z,box)}}
  else if(aiScope==='book'){ctx=askPickPages(q||'',task)}
  else{const [a,z]=aiRange();for(let i=a;i<=z;i++)ctx.push({p:i,text:blocksText(R.pages[i-1])})}
- if(!ctx.some(x=>(x.text&&x.text.trim())||x.img)){box.innerHTML='<div class="ainote"><i class="ph-duotone ph-warning"></i><span>لا يوجد نص قابل للقراءة في هذا النطاق.</span></div>';return}
+ const XT=task==='cards'||task==='map';if(XT)ctx=ctx.filter(x=>x.text&&x.text.trim()).map(x=>({...x,s:'صفحة '+x.p}));if(!ctx.some(x=>(x.text&&x.text.trim())||x.img)){box.innerHTML='<div class="ainote"><i class="ph-duotone ph-warning"></i><span>لا يوجد نص قابل للقراءة في هذا النطاق.</span></div>';return}
  const key=`ai:${R.id}:${task}:${aiScope}:${ctx[0].p}-${ctx[ctx.length-1].p}:${q||''}`;
- const cached=task==='ask'?null:await IDB.get(key).catch(()=>null);if(cached){box.innerHTML=`<div class="aians">${aiFmt(cached)}</div><p class="mut aisrc">من الذاكرة المحلية · اعتمد على صفحات ${ar(ctx[0].p)}–${ar(ctx[ctx.length-1].p)}</p>`;return}
+ const cached=task==='ask'||XT?null:await IDB.get(key).catch(()=>null);if(cached){box.innerHTML=`<div class="aians">${aiFmt(cached)}</div><p class="mut aisrc">من الذاكرة المحلية · اعتمد على صفحات ${ar(ctx[0].p)}–${ar(ctx[ctx.length-1].p)}</p>`;return}
  const TH=task==='ask'?(AIT[R.id]=AIT[R.id]||[]):null;const thr=()=>TH&&TH.length?TH.map(x=>`<div class="aiq2"><i class="ph-fill ph-user"></i>${esc(x.q)}</div><div class="aians">${aiFmt(x.a)}</div>`).join(''):'';
  box.innerHTML=thr()+(task==='ask'?`<div class="aiq2"><i class="ph-fill ph-user"></i>${esc(q)}</div>`:'')+'<div class="aiload"><span class="spin">◌</span> يقرأ المساعد النص…</div>';
  try{const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({task,q,title:b.t,author:b.a,ctx,hist:TH?TH.slice(-4):[]})});const j=await r.json();
   if(!r.ok||!j.answer)throw new Error(j.message||'تعذّر الحصول على إجابة');
   if(TH){TH.push({q,a:j.answer});const inp=$('#aiq');if(inp)inp.value='';box.innerHTML=thr()+`<p class="mut aisrc">اعتمد على صفحات ${ctx.map(x=>ar(x.p)).slice(0,10).join('، ')}${ctx.length>10?'…':''} · قد يخطئ المساعد، راجع الصفحات المذكورة</p>`;box.lastElementChild.scrollIntoView({block:'nearest'});return}
+  if(XT){const k=await loadPlus();remember(b);box.innerHTML=`<div class="aians">${k.study(task,j.answer,b)}</div>`;return}
   IDB.set(key,j.answer).catch(()=>{});box.innerHTML=`<div class="aians">${aiFmt(j.answer)}</div><p class="mut aisrc">اعتمد على صفحات ${ar(ctx[0].p)}–${ar(ctx[ctx.length-1].p)} من الكتاب · قد يخطئ المساعد، راجع الصفحات المذكورة</p>`}
  catch(e){box.innerHTML=`<div class="ainote"><i class="ph-duotone ph-warning"></i><span>${esc(e.message||'تعذّر الاتصال')}</span></div>`}}
 function toc(){
@@ -3922,7 +3956,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='fclose'){R.fres=null;R.findQ='';const b=$('#fbar');if(b)b.classList.remove('on');document.querySelectorAll('mark.sfind').forEach(m=>m.replaceWith(...m.childNodes))}
  else if(a==='rtoc'){if(!R||!R.pages)return;$('#rsetp').classList.remove('on');$('#raip').classList.remove('on');toc();$('#rtocp').classList.toggle('on')}
  else if(a==='hlm'){hlMode=!hlMode;$('#reader').classList.toggle('hlm',hlMode);t.classList.toggle('on',hlMode);if(!hlMode)closeAnn();else{$('#reader').classList.remove('imm');toast('اضغط على أي فقرة')}}
- else if(a==='tts'){try{if(speechSynthesis.speaking){stopTTS();return}const u=new SpeechSynthesisUtterance([...$('#page').querySelectorAll('p[data-i]')].map(p=>p.textContent).join(' '));u.lang=R&&R.b.lang==='ar'?'ar-SA':'en-US';u.rate=.95;u.onend=()=>$('#tts').classList.remove('on');speechSynthesis.speak(u);t.classList.add('on')}catch(e){toast('القراءة الصوتية غير متاحة')}}
+ else if(a==='tts'){try{if(speechSynthesis.speaking){ttsGo=0;stopTTS();return}const say=()=>{const L=[...$('#page').querySelectorAll('p[data-i]')].map(p=>p.textContent.trim()).filter(Boolean).flatMap(x=>x.match(/[^.!?؟…\n]{1,220}(?:[.!?؟…\n]+|\s|$)/g)||[x]);if(!L.length){ttsGo=0;t.classList.remove('on');return}const tk=ttsGo;L.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang=R&&R.b.lang==='ar'?'ar-SA':'en-US';u.rate=S.set.ttsr||.95;if(i===L.length-1)u.onend=async()=>{if(ttsGo!==tk||!R||!R.pages)return;const e=S.lib[R.id],p0=e.p,q0=e.part;await turn(1);if(ttsGo!==tk)return;if(e.p!==p0||e.part!==q0){setTimeout(()=>{if(ttsGo===tk&&R){say();t.classList.add('on')}},350)}else{ttsGo=0;t.classList.remove('on')}};speechSynthesis.speak(u)})};ttsGo=Date.now();say();t.classList.add('on')}catch(e){toast('القراءة الصوتية غير متاحة')}}
  else if(a==='rmark'){if(!R||!R.pages)return;const e=S.lib[R.id];const ms=marksOf(e);const k=(e.part||0)+':'+e.p,i=ms.findIndex(m=>m.k===k);
   if(i>-1){ms.splice(i,1);e.marks=ms;save();drawPage(0);toast('أُزيلت العلامة')}
   else rmodal('سمِّ العلامة (اختياري)',pageSnippet(R.pages[e.p-1]),v=>{ms.push({k,n:v.trim().slice(0,80),at:Date.now()});e.marks=ms;save();drawPage(0);toast('حُفظت العلامة ✓')})}
@@ -3976,6 +4010,17 @@ document.addEventListener('keydown',e=>{if(!$('#reader').classList.contains('on'
 {const nv0=$('#nav');if(window.ResizeObserver){const ro=new ResizeObserver(()=>movePill());ro.observe(nv0);nv0.querySelectorAll('button').forEach(b=>ro.observe(b))}nv0.addEventListener('transitionend',movePill)}
 /* الشريط يصغر عند النزول ويكبر عند الصعود — بالتحويل فقط (transform) حتى ما يعيد ترتيب الصفحة ويبقى المؤشر بمكانه */
 {let lastY=0,scT=0;const v=$('#view'),nv=$('#nav');v.addEventListener('scroll',()=>{const y=v.scrollTop;if(!scT)nv.classList.add('scr');clearTimeout(scT);scT=setTimeout(()=>{scT=0;nv.classList.remove('scr')},180);const cur=nv.classList.contains('mini');let m=cur;if(y>lastY+6&&y>90)m=true;else if(y<lastY-6||y<40)m=false;if(m!==cur)nv.classList.toggle('mini',m);lastY=y},{passive:true})}
+/* ===== جسر مساحة المعرفة: plus.js ينزل عند الحاجة فقط ===== */
+let plusP=null;const loadPlus=()=>plusP||(plusP=new Promise((res,rej)=>{const v=((document.querySelector('script[src*="app.js"]')||{}).src||'').split('v=').pop();const l=document.createElement('link');l.rel='stylesheet';l.href='plus.css?v='+v;document.head.appendChild(l);const s=document.createElement('script');s.src='plus.js?v='+v;s.onload=()=>res(window.KN);s.onerror=()=>{plusP=null;s.remove();rej(new Error('plus'))};document.head.appendChild(s)}));
+window.MD={get S(){return S},get tab(){return tab},MEM,SECTIONS,IDB,AUTH:[...new Set([...ED_AU,...SECTIONS.flatMap(s=>s.aus||[])])],esc,ar,ago,norm,toast,save,cover,card,getB,remember,srcOf,enabled,runJob,extUrl,pctOf,streak:()=>streakN(),ANN,ary,aiFmt,go,doSearch:x=>{closeSheet();doSearch(x)},openAuthor:n=>{closeSheet();openAuthor(n)},closeSheet,closeReader,view:()=>$('#view'),keyOf:d=>d.toISOString().slice(0,10),want:id=>{const b=getB(id);if(b){remember(b);S.lib[id]={s:'want',want:true,p:1,marks:[],last:Date.now()};save()}},merge:o=>{const m=bkMerge(S,o);delete m._nb;S=m;saveNow();Object.keys(tabStore).forEach(k=>delete tabStore[k])}};
+const know=()=>'<div id="kn" class="kn"><div class="knload"><span class="spin">◌</span> لحظة</div></div>';
+const plusDo=f=>loadPlus().then(f).catch(()=>{});
+const plusFail=()=>{const k=$('#kn');if(k)k.innerHTML='<div class="njtop"><button class="ib" data-tab="home" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button></div><div class="empty"><i class="ph-duotone ph-wifi-slash"></i><b>هذي الصفحة تحتاج نت أول مرة</b></div>'};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-kno]');if(!t)return;closeSheet();const r=t.dataset.kno;loadPlus().then(k=>k.go(r)).catch(()=>{go('know');plusFail()})});
+document.addEventListener('input',e=>{if(e.target.id==='q')plusDo(k=>k.suggest(e.target.value))});
+/* تقرير الأخطاء: نص الخطأ ورقم النسخة فقط، بدون أي بيانات للمستخدم */
+let erN=0;const erSend=m=>{m=String(m||'').slice(0,300);if(!m||erN>4||/Script error|ResizeObserver|AbortError/.test(m))return;erN++;aLog('خطأ: '+m.slice(0,120));fetch('/api/hub/err',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({m,v:((document.querySelector('script[src*="app.js"]')||{}).src||'').split('v=').pop()})}).catch(()=>{})};
+addEventListener('error',e=>erSend(e.message));addEventListener('unhandledrejection',e=>erSend(e.reason&&e.reason.message));
 render();
 setTimeout(()=>lqLoad().catch(()=>{}),2500);
 setTimeout(()=>{const sp=$('#splash');sp.classList.add('off');setTimeout(()=>sp.remove(),700)},1000);

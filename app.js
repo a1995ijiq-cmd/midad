@@ -176,7 +176,7 @@ const extUrl=b=>b.kind==='upload'?'#':b.kind==='scribd'?b.link:b.kind==='nahj'?'
 const seed=()=>({lib:{},books:{},hl:[],recent:[],cust:{},stat:{pages:0},
  src:Object.keys(BUILTIN).map(k=>({id:k,on:!BUILTIN[k].off,sync:0})),
  set:{fs:20,lh:2,font:'eKalem',theme:'sepia',arFirst:true,goal:20,yearGoal:24},days:{}});
-let S;try{S=JSON.parse(localStorage.getItem('midad4'))||seed()}catch(e){S=seed()}
+let S,BOOT_LOST=0;try{S=JSON.parse(localStorage.getItem('midad4'));if(!S){BOOT_LOST=1;S=seed()}}catch(e){BOOT_LOST=1;S=seed()}
 if(!S.empty)S.empty={};if(!S.fontMig3){if(!S.fontMig2||S.set.font==='Amiri')S.set.font='eKalem';S.fontMig=S.fontMig2=S.fontMig3=1}if(!S.fav)S.fav={};if(!S.lists)S.lists=[];if(!S.hist)S.hist=[];if(!S.secHit)S.secHit={};
 if(!S.src.some(s=>s.id==='libiq'))S.src.splice(0,0,{id:'libiq',on:true,sync:0});
 Object.values(S.books||{}).forEach(b=>{if(b&&b.t&&b.t.indexOf('_')>=0)b.t=b.t.replace(/_+/g,' ').replace(/\s+/g,' ').trim()});
@@ -1105,7 +1105,7 @@ async function edLoad(){const n=dayN();if(ED&&ED.k===n&&(ED.day||ED.x))return ed
  runJob({src:'ia',q:'الأدب العربي',o:{ar:true,ts:true}},1).then(l=>{ED.top=reg(l.filter(b=>b.lang==='ar'&&b.t.length<90).slice(0,8))}).catch(()=>{}).then(edPaint);return a}
 function edPaint(){const a=$('#edday'),b=$('#edtop');if(a)a.innerHTML=edDayHTML();if(b)b.innerHTML=edTopHTML()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-edq]');if(!t)return;q=t.dataset.edq;curTitle='';curSec=null;tab='explore';render();searchAll(q)});
-/* نسخة المعاينة تفتح على الشكل الجديد أول مرة */if(!S.set.edPrev){S.set.edPrev=1;setTimeout(()=>toast('نسخة معاينة. تطبيقك الأصلي ما تغيّر'),1500);S.set.ui='e';S.set.af='plex';save();try{applyAF('plex')}catch(e){}}
+/* الهوية الجديدة تتفعل مرة وحدة، والشكل السابق وخطه ينحفظون للرجوع */if(!S.set.edV){S.set.edV=1;if(Object.keys(S.lib).length||S.set.ui)setTimeout(()=>toast('شكل مداد الجديد. الشكل السابق بإعدادات حسابي'),1500);S.set.afOld=S.set.af||'ekalem';S.set.ui='e';S.set.af='plex';save();try{applyAF('plex')}catch(e){}}
 const uiM=()=>S.set.ui==='m';
 function applyUI(){document.body.classList.toggle('ui-m',uiM());document.body.classList.toggle('ui-e',uiE())}
 /* ---------- الرئيسية العصرية: رأس شخصي، بحث، كبسولات، شبكة مربعات (بنتو)، متابعة القراءة، رفوف ---------- */
@@ -1134,7 +1134,7 @@ function homeM(){
  ${homeSecs().map(sec=>`<section data-shelf-k="${sec.k}"><h2><span><i class="ph-duotone ph-${sec.ic}" style="color:${sec.c}"></i> ${sec.sug?'<small class="sugt">مقترح لك</small> ':''}${sec.t}</span><button data-sec="${sec.k}">عرض الكل<i class="ph-bold ph-caret-left"></i></button></h2><div class="rail" id="sh-${sec.k}">${'<div class="skel"></div>'.repeat(4)}</div></section>`).join('')}
  <p class="mut" style="text-align:center;font-size:12px;margin-top:24px">كل الكتب من مصادر مرخّصة أو ملكية عامة</p>`}
 function streakN(){let n=0;const d=new Date();for(let i=0;i<400;i++){const k=new Date(d.getTime()-i*864e5).toISOString().slice(0,10);if((S.days[k]||0)>0)n++;else if(i>0)break}return n}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-ui]');if(!b)return;S.set.ui=b.dataset.ui;save();applyUI();document.querySelectorAll('.uio').forEach(x=>x.classList.toggle('on',x.dataset.ui===S.set.ui));toast(S.set.ui==='m'?'تفعّلت الواجهة العصرية':'رجعت الواجهة الأصلية');delete tabStore.home});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ui]');if(!b)return;const was=S.set.ui;S.set.ui=b.dataset.ui;if((was==='e')!==(S.set.ui==='e')){if(was==='e'){S.set.af=S.set.afOld||'ekalem'}else{S.set.afOld=S.set.af||'ekalem';S.set.af='plex'}try{applyAF(S.set.af)}catch(e){}document.querySelectorAll('.afo').forEach(x=>x.classList.toggle('on',x.dataset.af===S.set.af))}save();applyUI();document.querySelectorAll('.uio').forEach(x=>x.classList.toggle('on',x.dataset.ui===S.set.ui));toast(S.set.ui==='e'?'تفعّل الشكل التحريري':S.set.ui==='m'?'تفعّلت الواجهة العصرية':'رجعت الواجهة الأصلية');delete tabStore.home});
 
 /* ===================== دفتري بأسلوب Notein: دفاتر بأغلفة، صفحات متعددة، أقلام احترافية، تحديد بالحبل، أشكال، نصوص ===================== */
 const NB_COVERS=[['#3b2157','#6a3fa0'],['#0f5132','#2d9466'],['#14214a','#2f4fa0'],['#7a2340','#c2416b'],['#7c4a03','#c79a2e'],['#1f2937','#4b5563'],['#0e7490','#22a3c4'],['#9a3412','#ea7a3c']];
@@ -1939,14 +1939,83 @@ function profile(){
  <div class="set"><div><label for="goal">الهدف اليومي</label><div class="mut" id="gv">${ar(S.set.goal)} دقيقة</div></div><input type="range" id="goal" min="5" max="120" step="5" value="${S.set.goal}"></div>
  <div class="set rmdset"><div><label for="rmdt">تذكير القراءة اليومي</label><div class="mut" id="rmdv">${(S.set.rmd||{}).on?'إشعار كل يوم بالوقت اللي تختاره، وما يوصلك إذا خلّصت هدفك':'إشعار يذكّرك تقرأ إذا ما وصلت هدف اليوم'}</div></div><div class="rmdc"><input type="time" id="rmdt" value="${String((S.set.rmd||{}).h??21).padStart(2,'0')}:${String((S.set.rmd||{}).m??0).padStart(2,'0')}" ${(S.set.rmd||{}).on?'':'disabled'} aria-label="وقت التذكير"><button class="sw ${(S.set.rmd||{}).on?'on':''}" data-act="rmd" role="switch" aria-checked="${!!(S.set.rmd||{}).on}" aria-label="تذكير القراءة اليومي"></button></div></div>
  <div class="set"><div><label for="yg">هدف السنة</label><div class="mut" id="ygv">${ar(S.set.yearGoal)} كتاباً</div></div><input type="range" id="yg" min="4" max="100" step="2" value="${S.set.yearGoal}"></div>
- <div class="set uiset"><div><label>شكل الواجهة</label><div class="mut">الأصلية أو العصرية بمربعات وكبسولات وأيقونات جديدة، وتگدر ترجع بأي وقت</div></div><div class="uiopts"><button class="uio ${uiM()?'':'on'}" data-ui="c"><span class="uipv c"><i></i><i></i><i></i></span>الأصلية</button><button class="uio ${uiM()?'on':''}" data-ui="m"><span class="uipv m"><i></i><i></i><i></i></span>العصرية</button></div></div>
+ <div class="set uiset"><div><label>شكل الواجهة</label><div class="mut">التحريرية الجديدة، أو الأصلية، أو العصرية بكبسولات. تبدّل بينهن بأي وقت</div></div><div class="uiopts ui3"><button class="uio ${uiE()?'on':''}" data-ui="e"><span class="uipv e"><i></i><i></i><i></i></span>التحريرية</button><button class="uio ${uiM()||uiE()?'':'on'}" data-ui="c"><span class="uipv c"><i></i><i></i><i></i></span>الأصلية</button><button class="uio ${uiM()?'on':''}" data-ui="m"><span class="uipv m"><i></i><i></i><i></i></span>العصرية</button></div></div>
  <div class="set afset"><div><label>خط التطبيق</label><div class="mut">يتغيّر بكل التطبيق مباشرة، وتگدر ترجع للأصلي بأي وقت</div></div><div class="afopts">${Object.entries(window.AF_LIST||{}).map(([k,v])=>`<button class="afo ${(S.set.af||'ekalem')===k?'on':''}" data-af="${k}" style="--aff:url(${v[1][0][0]})"><b class="afp" data-afp="${k}">مداد</b><small>${v[0]}</small></button>`).join('')}</div></div>
  <div class="set"><div><label>مظهر القارئ</label><div class="mut">فاتح، سيبيا، أو ليلي</div></div><div class="thm">${thm()}</div></div>
+ <div class="set"><div><label>نسخة احتياطية</label><div class="mut">${bkAgo()}</div></div><button class="btn alt" data-bk="open">فتح</button></div>
  <div class="set" style="border:0"><div><label>مسح بياناتي</label><div class="mut">يمسح المكتبة والتقدم من هذا الجهاز</div></div><button class="btn alt" data-act="reset">مسح</button></div><div class="set" style="border:0"><div><label>سجل الصوت</label><div class="mut">إذا وقفت التلاوة وحدها، انسخه وابعثه حتى نعرف السبب</div></div><button class="btn alt" data-act="alog">نسخ</button></div><details class="credits"><summary>مصادر النصوص</summary><p>نهج البلاغة: OpenITI (CC BY-NC-SA 4.0) · مفاتيح الجنان: WWGTX/mafatih · منهاج الصالحين: sistani.org</p></details>`;
 }
 const TH={light:'#fff',sepia:'#f4ecd8',night:'#0f0c13'},THN={light:'فاتح',sepia:'سيبيا',night:'ليلي'};
 const thm=()=>Object.keys(TH).map(k=>`<button class="${S.set.theme===k?'on':''}" style="background:${TH[k]}" data-th="${k}" aria-label="${THN[k]}"></button>`).join('');
 const FONTS=[['eKalem','كالم'],['Amiri','أميري'],['Noto Naskh Arabic','نسخ'],['IBM Plex Sans Arabic','حديث']];
+
+/* ===== النسخة الاحتياطية: ملف واحد ينحفظ عند المستخدم، والاسترجاع دمج ما يمسح شي ===== */
+const BK_MAGIC='MIDADBK1',BK_KEY=/^(nb|nbi|pdf|mfa):/,BK_BAD=k=>k==='__proto__'||k==='constructor'||k==='prototype';
+const bkObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const bkBlob=x=>typeof Blob!=='undefined'&&x instanceof Blob;
+const bkTA=(k,v)=>ArrayBuffer.isView(v)?{__ta:1,d:Array.from(v)}:v,bkRev=(k,v)=>v&&v.__ta?v.d:v;
+const bkUps=()=>Object.values(S.books).filter(b=>b&&b.kind==='upload'&&S.dl[b.id]);
+let BK={big:true,run:0};
+async function bkBuild(big){const kv={},files=[],blobs=[];const add=(k,bl,w)=>{files.push({k,size:bl.size,type:bl.type||'',w:w||null});blobs.push(bl)};
+ for(const n of S.nbs||[]){const d=await IDB.get('nb:'+n.id);if(!d)continue;kv['nb:'+n.id]=d;
+  for(const p of d.pages||[])for(const k of [p.im,...(p.o||[]).map(o=>o.k)])if(k&&!files.some(f=>f.k===k)){const b=await IDB.get(k);if(bkBlob(b))add(k,b)}}
+ if(big){for(const b of bkUps()){const f=await IDB.get('pdf:'+b.id);if(bkBlob(f))add('pdf:'+b.id,f)}
+  for(const k of await IDB.keys())if(typeof k==='string'&&k.startsWith('mfa:')){const r=await IDB.get(k);if(r&&bkBlob(r.blob))add(k,r.blob,{n:r.n,at:r.at})}}
+ const head=new TextEncoder().encode(JSON.stringify({app:'midad',v:1,at:Date.now(),S,kv,files},bkTA)),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
+ return new Blob([BK_MAGIC,len,head,...blobs],{type:'application/octet-stream'})}
+async function bkParse(f){const h=await f.slice(0,12).arrayBuffer();if(h.byteLength<12||new TextDecoder().decode(h.slice(0,8))!==BK_MAGIC)throw new Error('هذا الملف مو نسخة مداد');
+ const n=new DataView(h).getUint32(8,true);if(12+n>f.size)throw new Error('الملف ناقص، يمكن انقطع وقت النقل');
+ let m;try{m=JSON.parse(await f.slice(12,12+n).text(),bkRev)}catch(e){throw new Error('الملف تالف')}
+ if(m.app!=='midad'||!bkObj(m.S)||!bkObj(m.S.lib)||!bkObj(m.S.books))throw new Error('الملف تالف');if(m.v>1)throw new Error('النسخة من إصدار أحدث، حدّث التطبيق أول');
+ let o=12+n;m.files=(Array.isArray(m.files)?m.files:[]).map(x=>{const r={...x,o};o+=+x.size||0;return r});if(o!==f.size)throw new Error('الملف ناقص، يمكن انقطع وقت النقل');
+ m.kv=bkObj(m.kv)?m.kv:{};return m}
+/* الدمج: الموجود بالجهاز يبقى، والناقص ينضاف */
+function bkMix(a,b){if(a===undefined||a===null)return b;if(Array.isArray(a)&&Array.isArray(b)){const id=x=>bkObj(x)&&x.id!=null?'i'+x.id:JSON.stringify(x),L=new Map(a.map(x=>[id(x),x]));b.forEach(x=>{const k=id(x);L.set(k,L.has(k)?bkMix(L.get(k),x):x)});return [...L.values()]}
+ if(bkObj(a)&&bkObj(b)){const r={...a};Object.keys(b).forEach(k=>{if(!BK_BAD(k))r[k]=bkMix(a[k],b[k])});return r}return a}
+function bkMerge(cur,bk){const fresh=!Object.keys(cur.lib||{}).length&&!(cur.nbs||[]).length,skip=new Set(['dl','askIdx','lib','days','ann','nbs','stat','set','quran','recent','lastOpen','cust']),out={...cur};
+ Object.keys(bk).forEach(k=>{if(!skip.has(k)&&!BK_BAD(k))out[k]=bkMix(cur[k],bk[k])});
+ out.lib={...cur.lib};Object.entries(bk.lib).forEach(([id,e])=>{const c=out.lib[id];if(BK_BAD(id)||!bkObj(e))return;const old=c&&(c.last||0)>=(e.last||0);out.lib[id]=c?{...(old?e:c),...(old?c:e),marks:bkMix(c.marks||[],e.marks||[])}:e});
+ out.days={...cur.days};Object.entries(bk.days||{}).forEach(([d,m])=>{out.days[d]=Math.max(+m||0,+out.days[d]||0)});
+ out.ann={...cur.ann};Object.entries(bk.ann||{}).forEach(([id,A])=>{if(BK_BAD(id))return;const c={...(out.ann[id]||{})};Object.entries(A||{}).forEach(([k,x])=>{if(!c[k]||((x&&x.at)||0)>(c[k].at||0))c[k]=x});out.ann[id]=c});
+ out.stat={...(bk.stat||{}),...(cur.stat||{}),pages:Math.max((cur.stat||{}).pages||0,(bk.stat||{}).pages||0)};
+ const N=new Map((cur.nbs||[]).map(n=>[n.id,n]));out._nb=[];(bk.nbs||[]).forEach(n=>{if(!n||!/^[\w-]+$/.test(n.id||''))return;const c=N.get(n.id);if(!c||(n.u||0)>(c.u||0)){N.set(n.id,n);out._nb.push(n.id)}});if(N.size||cur.nbs)out.nbs=[...N.values()];
+ if(fresh){out.set={...cur.set,...(bk.set||{}),rmd:cur.set.rmd};out.recent=bk.recent||[];if(bk.lastOpen)out.lastOpen=bk.lastOpen}
+ out.quran=cur.quran&&cur.quran.pos?cur.quran:bkObj(bk.quran)?{...bk.quran,dl:(cur.quran||{}).dl||{}}:cur.quran;if(!out.quran)delete out.quran;
+ out.cust={...(bk.cust||{}),...(cur.cust||{})};return out}
+async function bkApply(m,f){const before=Object.keys(S.lib).length,out=bkMerge(S,m.S),nb=new Set(out._nb);delete out._nb;
+ const prev={S:JSON.parse(JSON.stringify(S)),at:Date.now(),kv:{}};for(const id of nb){const o=await IDB.get('nb:'+id);if(o)prev.kv['nb:'+id]=o}await IDB.set('bk:prev',prev);
+ for(const [k,v] of Object.entries(m.kv))if(k.startsWith('nb:')&&nb.has(k.slice(3)))await IDB.set(k,v);
+ out.dl={...S.dl};for(const x of m.files){if(!BK_KEY.test(x.k)||x.k.startsWith('nb:'))continue;const pdf=x.k.startsWith('pdf:')&&x.k.slice(4),b=pdf&&out.books[pdf];if(pdf&&(!b||b.kind!=='upload'))continue;
+  if(!await IDB.get(x.k)){const bl=new Blob([await f.slice(x.o,x.o+x.size).arrayBuffer()],{type:x.type});await IDB.set(x.k,x.w?{blob:bl,n:x.w.n,at:x.w.at}:bl)}if(pdf)out.dl[pdf]=out.dl[pdf]||{kind:'pdf',at:Date.now(),size:x.size}}
+ S=out;saveNow();applyUI();try{applyAF(S.set.af||'ekalem')}catch(e){}Object.keys(tabStore).forEach(k=>delete tabStore[k]);
+ return {add:Object.keys(S.lib).length-before,miss:Object.values(S.books).filter(b=>b&&b.kind==='upload'&&!S.dl[b.id]).length}}
+async function bkUndo(){const p=await IDB.get('bk:prev');if(!p)return;for(const [k,v] of Object.entries(p.kv||{}))await IDB.set(k,v);S=p.S;saveNow();await IDB.del('bk:prev');applyUI();try{applyAF(S.set.af||'ekalem')}catch(e){}Object.keys(tabStore).forEach(k=>delete tabStore[k])}
+const bkAgo=()=>{const t=S.set.bkAt;if(!t)return 'ما عندك نسخة بعد. إذا انحذف التطبيق تضيع مكتبتك';const d=Math.floor((Date.now()-t)/864e5);return 'آخر نسخة: '+(d<1?'اليوم':d===1?'البارحة':'قبل '+ar(d)+' يوم')};
+function bkSheet(){BK.big=true;const sh=$('#sheet'),nA=Object.values(ANN()).reduce((n,m)=>n+Object.keys(m).length,0),cnt=[[Object.keys(S.lib).length,'كتب بالمكتبة'],[nA,'تظليل وملاحظة'],[(S.nbs||[]).length,'دفاتر'],[Object.keys(S.days).length,'أيام قراءة']];
+ sh.innerHTML=`<div class="grab"></div><h3 class="bkh">نسخة احتياطية</h3><p class="mut bkp">ملف واحد بيه مكتبتك وتقدمك وملاحظاتك ودفاترك. احفظه بالملفات أو iCloud، وما ينرفع لأي سيرفر.</p><div class="bkc">${cnt.map(c=>`<div><b>${ar(c[0])}</b><span>${c[1]}</span></div>`).join('')}</div><div id="bkbig"></div><button class="btn full" data-bk="save" id="bksave" disabled>جارٍ تجهيز الملف…</button><button class="btn alt full" data-bk="load">استرجاع من ملف</button><div id="bkun"></div><p class="mut bkp">الاسترجاع يضيف الناقص وما يمسح الموجود بجهازك. الكتب والتلاوات المنزّلة من المصادر ما تدخل بالملف، تنزّلها من جديد.</p>`;
+ sh.classList.add('on');$('#scrim').classList.add('on');bkPrep();
+ IDB.get('bk:prev').then(p=>{const u=$('#bkun');if(p&&u)u.innerHTML='<button class="btn alt full" data-bk="undo">تراجع عن آخر استرجاع</button>'}).catch(()=>{});
+ (async()=>{let s=0;for(const b of bkUps())s+=(S.dl[b.id]||{}).size||0;for(const k of await IDB.keys())if(typeof k==='string'&&k.startsWith('mfa:')){const r=await IDB.get(k);if(r&&r.blob)s+=r.blob.size}const el=$('#bkbig');if(s&&el)el.innerHTML=`<div class="set" style="border:0"><div><label>ضمّ ملفاتي</label><div class="mut">الكتب اللي رفعتها وتسجيلات الأدعية، ${fmtSize(s)}</div></div><button class="sw on" data-bk="big" role="switch" aria-checked="true" aria-label="ضمّ ملفاتي"></button></div>`})().catch(()=>{})}
+/* الملف يتجهز قبل الضغطة لأن الآيفون ما يفتح نافذة الحفظ إلا مباشرة بعد اللمس */
+async function bkPrep(){const run=++BK.run,b=$('#bksave');BK.file=null;if(b){b.disabled=true;b.textContent='جارٍ تجهيز الملف…'}
+ try{const bl=await bkBuild(BK.big);if(run!==BK.run)return;BK.file=new File([bl],`midad-backup-${today()}.midad`,{type:'application/octet-stream'});const c=$('#bksave');if(c){c.disabled=false;c.textContent='احفظ النسخة، '+fmtSize(bl.size)}}
+ catch(e){if(run===BK.run&&$('#bksave'))$('#bksave').textContent='تعذّر تجهيز الملف'}}
+async function bkSave(){const f=BK.file;if(!f)return;let ok=false;
+ if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[f]});ok=true}catch(e){if(e&&e.name==='AbortError')return}}
+ if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000)}
+ S.set.bkAt=Date.now();save();toast('طلعت النسخة. تأكد إنها انحفظت بملفاتك');if(tab==='profile')render()}
+function bkLoad(){const i=document.createElement('input');i.type='file';i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;let m;try{m=await bkParse(f)}catch(e){toast(e.message||'تعذّرت قراءة الملف');return}
+  let ds='';try{ds=new Intl.DateTimeFormat('ar-IQ',{dateStyle:'long'}).format(new Date(m.at))}catch(e){}
+  if(!confirm(`نسخة بتاريخ ${ds}\nبيها ${ar(Object.keys(m.S.lib).length)} كتاب و${ar((m.S.nbs||[]).length)} دفتر.\n\nتسترجعها؟ الموجود بجهازك يبقى.`))return;
+  try{const r=await bkApply(m,f);closeSheet();render();toast(`رجعت النسخة، انضاف ${ar(r.add)} كتاب${r.miss?`، و${ar(r.miss)} كتاب مرفوع بدون ملفه`:''}`)}catch(e){toast('ما اكتمل الاسترجاع: يمكن مساحة الجهاز ما تكفي')}};i.click()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-bk]');if(!t)return;const k=t.dataset.bk;
+ if(k==='open')bkSheet();else if(k==='save')bkSave();else if(k==='load')bkLoad();else if(k==='big'){BK.big=!BK.big;t.classList.toggle('on',BK.big);t.setAttribute('aria-checked',BK.big);bkPrep()}
+ else if(k==='undo'&&confirm('ترجع مكتبتك مثل ما كانت قبل الاسترجاع؟'))bkUndo().then(()=>{closeSheet();render();toast('رجعت مثل قبل')}).catch(()=>toast('تعذّر التراجع'))});
+/* نسخة داخلية تلقائية: إذا تلف التخزين السريع ترجع المكتبة وحدها */
+let bkAutoT=0;const bkAuto=()=>{if(Date.now()-bkAutoT<6e5||!(Object.keys(S.lib).length||(S.nbs||[]).length))return;bkAutoT=Date.now();IDB.set('bk:auto',{at:Date.now(),S:JSON.parse(JSON.stringify(S))}).catch(()=>{})};
+setTimeout(()=>{if(BOOT_LOST)IDB.get('bk:auto').then(p=>{if(!p||!p.S||!p.S.lib||Object.keys(S.lib).length)return;S={...S,...p.S};saveNow();applyUI();render();toast('رجعت مكتبتك من النسخة الداخلية')}).catch(()=>{});
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}},0);
+setTimeout(bkAuto,20000);document.addEventListener('visibilitychange',()=>{if(document.hidden)bkAuto()});
 
 let deferred=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -2153,7 +2222,7 @@ const wikiParseNet=async t0=>{const wb=t0.startsWith('wb:'),t=wb?t0.slice(3):t0;
 /* ---------- تخزين محلي كبير (IndexedDB): نص الكتب وملفات PDF ---------- */
 const IDB=(()=>{let p;const db=()=>p||(p=new Promise((res,rej)=>{try{const r=indexedDB.open('midad',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
  const tx=(m,f)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('kv',m);const q=f(t.objectStore('kv'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
- return{get:k=>tx('readonly',s=>s.get(k)),set:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
+ return{get:k=>tx('readonly',s=>s.get(k)),set:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k)),keys:()=>tx('readonly',s=>s.getAllKeys())}})();
 const loadScript=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)){res();return}const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s)});
 const ANN=()=>S.ann||(S.ann={});
 if(S.hl&&S.hl.length&&!S.annMig){S.hl.forEach(h=>{const a=ANN();(a[h.id]=a[h.id]||{})[`${h.part}:${h.p}:${h.i}`]={c:'y',s:h.txt,at:Date.now()}});S.annMig=1}
@@ -3862,7 +3931,7 @@ document.addEventListener('click',async ev=>{
  else if(a==='lh+'||a==='lh-'){S.set.lh=Math.min(2.6,Math.max(1.5,+(S.set.lh+(a==='lh+'?.2:-.2)).toFixed(1)));save();applyR()}
  else if(a==='arFirst'){S.set.arFirst=!S.set.arFirst;save();render();toast(S.set.arFirst?'العربية أولاً: مفعّل':'العربية أولاً: متوقف')}
  else if(a==='alog'){const x='v'+((document.querySelector('script[src*="app.js"]')||{}).src||'').split('v=').pop()+' '+navigator.userAgent.slice(0,120)+'\n'+ALOG.join('\n');(navigator.clipboard?navigator.clipboard.writeText(x):Promise.reject()).then(()=>toast('انتسخ السجل ✓'),()=>toast('ما انتسخ السجل'))}
- else if(a==='reset'){const c=S.cust,src=S.src;S=seed();S.src=src;S.cust=c;save();render();toast('تم المسح')}
+ else if(a==='reset'){if(!confirm('يمسح مكتبتك وتقدمك وملاحظاتك من هذا الجهاز نهائياً.\nإذا تريد ترجعها بعدين، احفظ نسخة احتياطية أول.\n\nتمسح؟'))return;['bk:auto','bk:prev'].forEach(k=>IDB.del(k).catch(()=>{}));const c=S.cust,src=S.src;S=seed();S.src=src;S.cust=c;save();render();toast('تم المسح')}
 });
 $('#scrim').onclick=closeSheet;
 {let syT=0;$('#page').addEventListener('scroll',()=>{clearTimeout(syT);syT=setTimeout(()=>{if(!R||!R.pages||R.restore)return;const e=S.lib[R.id];if(!e)return;const pg=$('#page');e.sy=pg.scrollHeight>pg.clientHeight?pg.scrollTop/pg.scrollHeight:0;e.syp=`${e.part||0}:${e.p}`;save()},250)},{passive:true})}

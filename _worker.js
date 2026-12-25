@@ -5,6 +5,44 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-header
 let RAW = false;
 const err = (msg, status) => RAW ? new Response(`ERR ${status} ${msg}`, { status: 200, headers: { ...CORS, 'content-type': 'text/plain' } }) : new Response(JSON.stringify({ error: msg }), { status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8' } });
 
+/* ===== الحماية ===== */
+/* طلب جاي من موقع ثاني؟ نرفض بس إذا المتصفح صرّح بيه، لأن مشغّل الصوت بالآيفون ممكن ما يرسل هذي الرؤوس */
+const hostOf = u => { try { return new URL(u).host } catch { return '' } };
+function foreign(request, url) {
+  const o = request.headers.get('origin'), f = request.headers.get('referer');
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return true;
+  if (o) return hostOf(o) !== url.host;
+  return !!f && hostOf(f) !== url.host;
+}
+/* عدّاد بذاكرة الخادم: تقريبي (كل نسخة خادم لها عدّادها) بس يوقف السحب المكثف */
+const HITS = new Map();
+function over(key, max, ms) {
+  const now = Date.now(); let h = HITS.get(key);
+  if (!h || now > h.t) { if (HITS.size > 5000) for (const [k, v] of HITS) if (now > v.t) HITS.delete(k); if (HITS.size > 20000) HITS.clear(); h = { n: 0, t: now + ms }; HITS.set(key, h); }
+  return ++h.n > max;
+}
+const ipOf = r => r.headers.get('cf-connecting-ip') || 'x';
+/* حد يومي للذكاء يبقى بين نسخ الخادم بنفس المنطقة عن طريق الكاش */
+async function overDay(name, max) {
+  const k = new Request(`https://midad.cache/lim/${new Date().toISOString().slice(0, 10)}/${encodeURIComponent(name)}`);
+  try { const h = await caches.default.match(k), n = (h ? +(await h.text()) || 0 : 0) + 1; if (n > max) return true; await caches.default.put(k, new Response(String(n), { headers: { 'cache-control': 'public, max-age=86400' } })); } catch { }
+  return false;
+}
+const slow = msg => new Response(JSON.stringify({ error: 'limit', message: msg }), { status: 429, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } });
+/* عناوين داخلية أو أرقام IP أو نفس الخادم: ممنوعة بالجلب */
+const badHost = (h, self) => { h = h.toLowerCase().replace(/\.$/, ''); return !h.includes('.') || h.startsWith('[') || /^[\d.]+$/.test(h) || /\.(local|localhost|internal|lan|home|arpa)$/.test(h) || h === self; };
+const PUSH_HOST = /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/i;
+const CSP = "default-src 'self' https: http: data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+function secure(r) {
+  const x = new Response(r.body, r), h = x.headers;
+  h.set('x-content-type-options', 'nosniff'); h.set('referrer-policy', 'strict-origin-when-cross-origin'); h.set('strict-transport-security', 'max-age=31536000');
+  h.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  if (/text\/html/i.test(h.get('content-type') || '')) h.set('content-security-policy', CSP);
+  return x;
+}
+/* صفحة أو صورة SVG مجلوبة من موقع ثاني ما تشتغل كأنها من مداد */
+const BOX = { 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'x-content-type-options': 'nosniff' };
+
 async function onRequestGet({ request }) {
   RAW = new URL(request.url).searchParams.get('raw') === '1';
   const sp = new URL(request.url).searchParams;
@@ -14,6 +52,7 @@ async function onRequestGet({ request }) {
   let target;
   try { target = new URL(raw); } catch { return err('bad url', 400); }
   if (!/^https?:$/.test(target.protocol)) return err('only http(s)', 400);
+  if (badHost(target.hostname, new URL(request.url).hostname)) return err('blocked host', 403);
   const low = target.href.toLowerCase();
   if (BLOCK.some(b => low.includes(b))) return err('blocked source', 403);
 
@@ -35,12 +74,13 @@ async function onRequestGet({ request }) {
   } catch (e) { return err('fetch failed: ' + (e && e.message), 502); }
 
   if (BLOCK.some(b => r.url.toLowerCase().includes(b))) return err('blocked source', 403);
+  if (r.url && badHost(new URL(r.url).hostname, new URL(request.url).hostname)) return err('blocked host', 403);
   const ct = r.headers.get('content-type') || 'application/octet-stream';
   // ملفات الكتب (PDF / EPUB): تمرير مباشر بدون تخزين بالذاكرة
   if (!RAW && /pdf|epub|octet-stream|^image\/|^audio\//i.test(ct)) {
     if (!r.ok) return err('upstream ' + r.status, 502);
     // يُمرَّر الملف كتدفّق بدون تحميله بالذاكرة، فلا حاجة لحدّ حجم (قارئ PDF يطلب أوّل طلب بدون Range ثم يقطعه)
-    const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400, no-transform', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
+    const h = { ...CORS, ...(/svg/i.test(ct) ? BOX : {}), 'content-type': ct, 'cache-control': 'public, max-age=86400, no-transform', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
     if (/bytes/i.test(r.headers.get('accept-ranges') || '') || r.status === 206) h['accept-ranges'] = 'bytes';
     if (r.headers.get('content-length')) h['content-length'] = r.headers.get('content-length');
     if (r.status === 206 && r.headers.get('content-range')) h['content-range'] = r.headers.get('content-range');
@@ -65,7 +105,7 @@ async function onRequestGet({ request }) {
   }
   return new Response(body, {
     status: r.status,
-    headers: { ...CORS, 'content-type': new URL(request.url).searchParams.get('raw') === '1' ? 'text/plain; charset=utf-8' : ct, 'cache-control': 'public, max-age=3600', 'x-final-url': r.url }
+    headers: { ...CORS, ...BOX, 'content-type': new URL(request.url).searchParams.get('raw') === '1' ? 'text/plain; charset=utf-8' : ct, 'cache-control': 'public, max-age=3600', 'x-final-url': r.url }
   });
 }
 
@@ -170,7 +210,8 @@ function zEnsure(d, env) {
 async function horoscopeApi(url, env, ctx) {
   const H = { ...CORS, 'content-type': 'application/json; charset=utf-8' };
   const q = url.searchParams.get('d') || '';
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : zDay();
+  const near = /^\d{4}-\d{2}-\d{2}$/.test(q) && Math.abs(Date.parse(q + 'T12:00:00Z') - Date.now()) < 2.5 * 864e5;
+  const d = near ? q : zDay(); /* بس الأيام القريبة، حتى ما ينطلب توليد تواريخ عشوائية */
   /* نجهّز توقعات باچر مسبقاً بالخلفية، فأول من يفتح الأبراج باچر يلقاها جاهزة فوراً */
   const tmr = new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
   if (ctx && ctx.waitUntil) ctx.waitUntil(zEnsure(tmr, env).catch(() => { }));
@@ -186,6 +227,7 @@ async function aiHandler(request, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   if (request.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' } });
   if (request.method === 'GET' && new URL(request.url).searchParams.get('ping') && env.GEMINI_API_KEY) {
+    if (over('ping:' + ipOf(request), 3, 6e4)) return slow('انتظر دقيقة وجرّب.');
     /* فحص سريع للمفتاح: يرجّع نجاح أو رسالة الخطأ من Google بدون كشف المفتاح */
     const m0 = String(env.GEMINI_MODEL || '').trim(); const m = /^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(m0.replace(/^models\//, '')) ? m0.replace(/^models\//, '').toLowerCase() : 'gemini-flash-latest';
     try { const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة: تم' }] }], generationConfig: { maxOutputTokens: 400 } }) });
@@ -193,6 +235,10 @@ async function aiHandler(request, env) {
     } catch (e) { return J({ ok: false, error: String(e.message || e) }) } }
   if (request.method === 'GET') return J({ ok: true, provider: env.GEMINI_API_KEY ? 'gemini' : env.ANTHROPIC_API_KEY ? 'claude' : env.AI ? 'workers-ai' : null });
   if (request.method !== 'POST') return J({ error: 'method' }, 405);
+  /* الكتابة للمساعد من داخل مداد فقط، وبحد للدقيقة ولليوم */
+  if (+(request.headers.get('content-length') || 0) > 9e6) return J({ error: 'too_large', message: 'الطلب كبير جداً.' }, 413);
+  if (over('ai:' + ipOf(request), 15, 6e4)) return slow('أسئلة كثيرة بوقت قصير، انتظر دقيقة وجرّب.');
+  if (await overDay('ai:' + ipOf(request), 200)) return slow('وصلت حد أسئلة اليوم، يتجدد باچر.');
   let b; try { b = await request.json(); } catch { return J({ error: 'bad json' }, 400); }
   const task = AI_TASKS[b.task] ? b.task : 'ask';
   const ctxAll = (Array.isArray(b.ctx) ? b.ctx : []).filter(x => x && (x.text || x.img)).slice(0, 40);
@@ -651,7 +697,7 @@ async function pushApi(request, url, env) {
     if (request.method !== 'POST') return PJ({ ok: false }, 405);
     let j; try { j = await request.json() } catch (e) { return PJ({ ok: false, error: 'json' }, 400) }
     const sub = j && j.sub; const ep = sub && sub.endpoint;
-    if (!ep || !/^https:\/\//.test(ep) || ep.length > 900) return PJ({ ok: false, error: 'sub' }, 400);
+    if (!ep || !/^https:\/\//.test(ep) || ep.length > 900 || !PUSH_HOST.test(hostOf(ep))) return PJ({ ok: false, error: 'sub' }, 400);
     const id = 'sub:' + await subId(ep);
     if (op === 'unsub') { await kv.delete(id); return PJ({ ok: true }) }
     if (op === 'done') { const cur = await kv.getWithMetadata(id); if (cur && cur.metadata) { const m = cur.metadata; m.done = String(j.day || '').slice(0, 10); await kv.put(id, '1', { metadata: m }) } return PJ({ ok: true }) }
@@ -794,6 +840,12 @@ async function wbApi(url, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/') && url.pathname !== '/api/health' && url.pathname !== '/api/push/tick') {
+      if (foreign(request, url)) return err('forbidden', 403);
+      if (/^\/api\/ai\/?$/.test(url.pathname) && request.method === 'POST' && !request.headers.get('origin')) return err('forbidden', 403);
+      const dbg = url.pathname.startsWith('/api/r/') || url.searchParams.get('raw') === '1';
+      if (over((dbg ? 'r:' : 'a:') + ipOf(request), dbg ? 30 : 1200, 6e4)) return slow('طلبات كثيرة، انتظر دقيقة.');
+    }
     if (url.pathname.replace(/\/$/, '') === '/api/fetch') {
       if (request.method === 'OPTIONS') return onRequestOptions();
       if (request.method === 'GET') return onRequestGet({ request });
@@ -829,6 +881,6 @@ export default {
     }
     if (url.pathname.startsWith('/api/r/')) { const u = new URL(request.url); u.pathname = '/api/fetch'; u.search = '?raw=1&u64=' + url.pathname.slice(7) + (url.searchParams.get('grep') ? '&grep=' + encodeURIComponent(url.searchParams.get('grep')) : '') + (url.searchParams.get('head') ? '&head=1' : ''); return onRequestGet({ request: new Request(u.toString()) }); }
     if (url.pathname === '/api/health') return new Response(JSON.stringify({ ok: true, server: 'midad' }), { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
-    return env.ASSETS.fetch(request);
+    return secure(await env.ASSETS.fetch(request));
   }
 };

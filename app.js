@@ -677,11 +677,18 @@ function kaEl(){if(KA)return KA;const n=8000*30,b=new Uint8Array(44+n).fill(128)
  KA=document.createElement('audio');KA.id='kaudio';KA.loop=true;KA.preload='auto';KA.setAttribute('playsinline','');KA.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));document.body.appendChild(KA);
  /* نبضة تشتغل حتى والشاشة مقفولة: توقف المسار إذا ما إله داعي، وتكمّل للسورة الجاية إذا علگت */
  KA.addEventListener('timeupdate',()=>{if(!kaNeed()){if(!kaBad)kaBad=Date.now();else if(Date.now()-kaBad>2500)KA.pause();return}kaBad=0;const a=$('#qaudio');if(a&&MSA===a&&qWantPlay&&a.ended&&a._gn!==a.dataset.k)qGoNext(a)});
- KA.addEventListener('pause',()=>aLog('ka-pause'));return KA}
-const kaNeed=()=>{const a=MSA;if(!a||a._int||a._up||(ASN&&ASN.state==='interrupted'))return false;return a.id==='qaudio'?qWantPlay:!a.paused||(a.ended&&!!a._more)};
+ KA.addEventListener('pause',()=>{aLog('ka-pause');const a=MSA;setTimeout(()=>msKick(a),200);setTimeout(()=>msKick(a),1500)});return KA}
+/* المسار الساكت يشتغل بس باللحظات الحرجة: قبل نهاية السورة، وقت التبديل، ووقت ضعف النت.
+   إذا بقى دايم، الآيفون يحتار بين صوتين ويعرض المشغّل «متوقف» والتلاوة شغّالة */
+const kaNeed=()=>{const a=MSA;if(!a||a._int||a._up||(ASN&&ASN.state==='interrupted'))return false;const left=isFinite(a.duration)?a.duration-a.currentTime:1e9;
+ if(a.id==='qaudio')return qWantPlay&&(!isReal(a)||!!a._sw||!!qRW||a.ended||(!a.paused&&(a.readyState<3||(left<25&&S.quran.ch<114))));
+ return !!a._more&&(a.ended||(!a.paused&&(left<20||a.readyState<3)))};
+/* نأكد حالة المشغّل للآيفون: تبديل سريع يجبره يعيد رسم الزر والوقت */
+function msKick(a){if(!MS||!a||MSA!==a||a.paused||!isReal(a))return;try{MS.playbackState='paused';MS.playbackState='playing'}catch(e){}msPos(a)}
+document.addEventListener('visibilitychange',()=>{const a=MSA;if(!a||a.paused)return;[250,1500].forEach(t=>setTimeout(()=>msKick(a),t))});
 /* لازم تنّادى من ضغطة المستخدم أول مرة حتى الآيفون يسمح */
 function kaOn(){try{const k=kaEl();kaBad=0;if(k.paused)k.play().catch(e=>aLog('ka-no '+e.name))}catch(e){}}
-function kaSync(){if(kaNeed())kaOn();else if(KA&&!KA.paused&&!(MSA&&MSA.ended))KA.pause()}
+function kaSync(){if(kaNeed())kaOn();else if(KA&&!KA.paused&&MSA&&MSA.paused&&!MSA.ended)KA.pause()}
 /* سجل صغير لأحداث الصوت حتى نعرف وين توقف بالآيفون */
 const ALOG=(()=>{try{return JSON.parse(localStorage.getItem('aLog')||'[]')}catch(e){return[]}})();
 function aLog(t){const a=$('#qaudio');ALOG.push(new Date().toTimeString().slice(0,8)+(document.hidden?' H ':' V ')+t+(a?` ${a.dataset.k||'-'} ${a.currentTime.toFixed(1)}/${isFinite(a.duration)?a.duration.toFixed(1):'?'}${a.paused?' P':''}${a.error?' E'+a.error.code:''}`:'')+(ASN?' '+ASN.state:''));if(ALOG.length>120)ALOG.splice(0,ALOG.length-120);try{localStorage.setItem('aLog',JSON.stringify(ALOG))}catch(e){}}
@@ -2861,7 +2868,7 @@ async function qJump(d){const au=$('#qaudio');if(!au)return;if(d<0&&au.currentTi
  try{const n=await qSurahSrc(S.quran.rid,ch);if(n){qWantPlay=true;qSwap(au,n)}}catch(e){}}
 /* رقم الآية يمشي بشاشة القفل ويّا القارئ، والمكان ينحفظ حتى لو الآيفون سد التطبيق */
 let qSesA='';
-function qTrack(au){if(!isReal(au)||qSeekTo!=null)return;if(au.currentTime>0){au._pos=au.currentTime;au._posk=au.dataset.k;if(Math.abs(au.currentTime-(au._gp||0))>8){au._gp=au.currentTime;qRN=0;qSN=0}}
+function qTrack(au){if(!isReal(au))return;if(Date.now()-(au._ks||0)>1000){au._ks=Date.now();if(kaNeed())kaOn();if(MS&&MSA===au&&!au.paused&&MS.playbackState!=='playing')msState(au)}if(qSeekTo!=null)return;if(au.currentTime>0){au._pos=au.currentTime;au._posk=au.dataset.k;if(Math.abs(au.currentTime-(au._gp||0))>8){au._gp=au.currentTime;qRN=0;qSN=0}}
  const k=qMiniAyah();if(!k||k===qSesA)return;qSesA=k;const [ch,ay]=k.split(':').map(Number);
  if(MS&&MSA===au&&MS.metadata){try{MS.metadata.artist=(qNames().r||'القرآن الكريم')+' · الآية '+ar(ay)}catch(e){}}
  if(ch===S.quran.ch&&(document.hidden||!$('#qview'))){S.quran.ay=ay;qSetPos(ch,ay);save()}}
@@ -2939,15 +2946,16 @@ function qMini(){const au=$('#qaudio');let m=$('#qmini');
 /* تشغيل متواصل بالخلفية: نجهّز رابط السورة الجاية مسبقاً ونبدّله بنفس لحظة انتهاء السورة (آيفون يوقف الصفحة إذا انتظرنا تحميل)، ونعالج التقطّع والإيقاف غير المقصود */
 let QNEXT=null,qStallT=0;
 /* رابط أي سورة: من الجهاز، أو البديل، أو المصدر، وإذا القارئ ملفاته آية آية نلصقها ملف واحد */
-async function qSurahSrc(rid,ch){const k=ch+':'+rid;if(QNEXT&&QNEXT.k===k)return QNEXT;let url='';
+async function qSurahSrc(rid,ch){const k=ch+':'+rid;if(QNEXT&&QNEXT.k===k)return QNEXT;let url='',size=0,end=0;
  if(qDlHas(ch)){const b=await qDlBlob(rid,ch);if(b)url=URL.createObjectURL(b)}
  if(!url&&qAltGet(rid,ch))url=qAltGet(rid,ch);
- if(!url){if(isIQ(rid)){const R0=QIRAQ.find(x=>x.id===rid);if(R0)url=R0.u+String(ch).padStart(3,'0')+'.mp3'}else{const j=await qget(`/chapter_recitations/${rid}/${ch}?segments=true`,`q:cr2:${rid}:${ch}`);url=((j.audio_file||{}).audio_url||'').replace('http:','https:')}}
- if(url)return {k,ch,url};
- const L=await qVerseList(ch,rid);const x=await qJoinBuild(L,()=>S.quran.rid===rid);return x?{k,ch,url:x.url,ts:x.ts}:null}
+ if(!url){if(isIQ(rid)){const R0=QIRAQ.find(x=>x.id===rid);if(R0)url=R0.u+String(ch).padStart(3,'0')+'.mp3'}else{const j=await qget(`/chapter_recitations/${rid}/${ch}?segments=true`,`q:cr2:${rid}:${ch}`);const f=j.audio_file||{},T=f.timestamps||[];url=(f.audio_url||'').replace('http:','https:');size=+f.file_size||0;end=T.length?+T[T.length-1].timestamp_to/1000:0}}
+ if(url)return {k,ch,url,raw:url.startsWith('blob:')?'':url,size,end};
+ const L=await qVerseList(ch,rid);const x=await qJoinBuild(L,()=>S.quran.rid===rid);return x?{k,ch,url:x.url,ts:x.ts,end:x.ts[x.ts.length-1].t/1000}:null}
 /* السورة القصيرة ننزّلها كاملة قبل ما تخلص الحالية حتى الانتقال يصير بدون سكتة وبدون نت */
-async function qWarm(n){if(!n||!/^https:/.test(n.url)||n.w)return;n.w=1;const raw=n.url;
- for(const u of [raw,PROXY+enc(raw)]){const c=new AbortController();try{const r=await fetch(u,{signal:c.signal});const z=+r.headers.get('content-length')||0;if(!r.ok||z>25e6){c.abort();if(z>25e6)return;continue}const b=await r.blob();if(b.size<2e4||(z&&b.size<z))continue;if(QNEXT===n){n.raw=raw;n.url=URL.createObjectURL(new Blob([b],{type:'audio/mpeg'}))}return}catch(e){}}}
+async function qWarm(n){if(!n||!/^https:/.test(n.url)||n.w)return;n.w=1;const c=new AbortController();try{const r=await fetch(n.url,{signal:c.signal});const z=+r.headers.get('content-length')||0;
+  /* نستعملها بس إذا تأكدنا إنها كاملة: نسخة ناقصة تخلي السورة تخلص بعد ثواني */
+  if(r.status!==200||!z||z>25e6||(n.size&&z<n.size*.98)){c.abort();return}const b=await r.blob();if(b.size===z&&QNEXT===n)n.url=URL.createObjectURL(new Blob([b],{type:'audio/mpeg'}))}catch(e){}}
 let qNP=null;
 function qNextPrep(){const ch=S.quran.ch+1,rid=S.quran.rid,k=ch+':'+rid;if(ch>114)return Promise.resolve(null);if(QNEXT&&QNEXT.k===k)return Promise.resolve(QNEXT);if(qNP&&qNP.k===k)return qNP;
  const p=qSurahSrc(rid,ch).then(n=>{if(n&&S.quran.rid===rid&&S.quran.ch+1===ch){QNEXT=n;qWarm(n);new Image().src=`/icons/art/${ch}.jpg`}return n}).catch(()=>null).finally(()=>{if(qNP===p)qNP=null});p.k=k;return qNP=p}
@@ -2958,25 +2966,30 @@ function qHold(au,n){clearTimeout(qHoldT);let i=0;const go=()=>{if(!qWantPlay||a
    if(au.paused||au.error)au.play().catch(()=>{})}
   qHoldT=setTimeout(go,i<6?350:1000)};qHoldT=setTimeout(go,350)}
 /* وصل آخر السورة فعلاً؟ بعض الملفات مدتها مكتوبة أطول من الصوت، فما يوصل إشعار الانتهاء */
-function qAtEnd(au){if(au.ended)return true;const t=au.currentTime;if(!(t>1)||QMODE!=='ch'||au.dataset.k!==S.quran.ch+':'+S.quran.rid)return false;if(isFinite(au.duration)&&au.duration-t<1.2)return true;const l=!QAPPROX&&QTS&&QTS.length?QTS[QTS.length-1].t/1000:0;return l>1&&l<9e5&&t>=l-.25&&isFinite(au.duration)&&au.duration-t<20}
-async function qGoNext(au){if(!qWantPlay)return;if(S.quran.ch>=114){qWantPlay=false;if(MS&&MSA===au)try{MS.playbackState='paused'}catch(e){}qMini();return}
+/* نهاية السورة المتوقعة من توقيت الآيات؛ إذا الملف سكت قبلها بهواي فهو ناقص، ومو معناه السورة خلصت */
+function qEndOf(au){const ch=(au.dataset.k||'').split(':')[0];if(!QAPPROX&&QTS&&QTS.length&&QTS[0].k.split(':')[0]===ch){const e=QTS[QTS.length-1].t/1000;if(e>1&&e<9e5)return e}return au._ek===au.dataset.k?au._end||0:0}
+function qShort(au){const ch=+(au.dataset.k||'').split(':')[0];if(!ch||QMODE!=='ch')return false;const e=qEndOf(au);return Math.max(au.currentTime,isFinite(au.duration)?au.duration:0)<(e?e-Math.max(4,e*.02):AYN[ch-1]*.9)}
+function qAtEnd(au){if(au.ended)return true;if(qShort(au))return false;const t=au.currentTime;if(!(t>1)||QMODE!=='ch'||au.dataset.k!==S.quran.ch+':'+S.quran.rid)return false;if(isFinite(au.duration)&&au.duration-t<1.2)return true;const l=!QAPPROX&&QTS&&QTS.length?QTS[QTS.length-1].t/1000:0;return l>1&&l<9e5&&t>=l-.25&&isFinite(au.duration)&&au.duration-t<20}
+async function qGoNext(au){if(!qWantPlay)return;
+ if(qShort(au)){if(au._shk!==au.dataset.k){au._shk=au.dataset.k;au._shn=0}if(au._shn++<3){const u=au._rk===au.dataset.k&&au._raw||au.dataset.url;aLog('short>'+au._shn);au.dataset.url=u;au._pos=Math.max(0,au.currentTime-.3);au._posk=au.dataset.k;qSeekTo=null;qReload(au);return}}
+ if(S.quran.ch>=114){qWantPlay=false;if(MS&&MSA===au)try{MS.playbackState='paused'}catch(e){}qMini();return}
  const k0=au.dataset.k;if(au._gn===k0)return;au._gn=k0;try{for(let i=0;i<6;i++){if(!qWantPlay||au.dataset.k!==k0)return;if(qNextGo(au))return;const n=await qNextPrep();if(!qWantPlay||au.dataset.k!==k0)return;if(n){qSwap(au,n);return}await new Promise(r=>setTimeout(r,1200))}
   if(!document.hidden){qWantPlay=false;msState(au);qMini();toast('ما انفتحت السورة الجاية. تأكد من النت')}}finally{if(au._gn===k0)au._gn=''}}
 function qSwap(au,n){const ch=n.ch,old=au._blob;clearTimeout(qStallT);clearTimeout(qRT);qRW=0;qRN=0;QMODE='ch';QV=null;QTS=n.ts||null;QNEXT=null;qLastK='';qSeekTo=null;au._pos=0;au._gp=0;
- au.dataset.k=n.k;au.dataset.url=n.url;au._blob=n.url.startsWith('blob:')?n.url:'';clearTimeout(qEndT);qEndT=0;au._sw=Date.now();au._up=0;au._int=0;aLog('swap>'+n.k+(n.url.startsWith('blob:')?' blob':' net'));kaOn();au.src=n.url;au.play().catch(e=>aLog('play-no '+e.name));qHold(au,n);
+ au.dataset.k=n.k;au.dataset.url=n.url;au._blob=n.url.startsWith('blob:')?n.url:'';clearTimeout(qEndT);qEndT=0;au._sw=Date.now();au._up=0;au._int=0;au._raw=n.raw||'';au._rk=n.k;au._end=n.end||0;au._ek=n.k;aLog('swap>'+n.k+(n.url.startsWith('blob:')?' blob':' net'));kaOn();au.src=n.url;au.play().catch(e=>aLog('play-no '+e.name));qHold(au,n);
  if(old&&old!==n.url)setTimeout(()=>{if(au.dataset.url!==old)URL.revokeObjectURL(old)},8000);
  if(n.ts){QAPPROX=false;S.quran.cur=n.k;const p=Promise.resolve();p.key=n.k;p.done=1;qPrepP=p}
  if($('#qview'))quranSurah(ch).then(()=>qPrep()).catch(()=>{});else{S.quran.ch=ch;S.quran.ay=0;save();qPrep(ch).catch(()=>{})}
  qSession(au);setTimeout(()=>{if(au.dataset.k===n.k){qSession(au);qMini()}},400)}
 function qNextGo(au){const k=(S.quran.ch+1)+':'+S.quran.rid;if(!QNEXT||QNEXT.k!==k)return false;qSwap(au,QNEXT);return true}
 /* نبدّل للسورة الجاية والصوت بعده شغّال بآخر عُشر ثانية، لأن الآيفون يجمّد التطبيق إذا سكت الصوت وهو بالخلفية */
-function qNear(au){if(qEndT||!qWantPlay||QMODE!=='ch'||qSeekTo!=null||au.paused||S.quran.ch>=114||!isFinite(au.duration))return;const left=au.duration-au.currentTime;if(left>1.6||left<=0)return;
+function qNear(au){if(qEndT||!qWantPlay||QMODE!=='ch'||qSeekTo!=null||au.paused||S.quran.ch>=114||!isFinite(au.duration))return;const left=au.duration-au.currentTime;if(left>1.6||left<=0||qShort(au))return;
  const l=!QAPPROX&&QTS&&QTS.length?QTS[QTS.length-1].t/1000:0;if(l&&l<9e5&&au.duration<l-1)return;const k=au.dataset.k;
- qEndT=setTimeout(()=>{qEndT=0;if(qWantPlay&&!au.paused&&au.dataset.k===k&&au.duration-au.currentTime<.6)qNextGo(au)},Math.max(0,(left-.12)*1000/(au.playbackRate||1)))}
+ qEndT=setTimeout(()=>{qEndT=0;if(qWantPlay&&!qShort(au)&&!au.paused&&au.dataset.k===k&&au.duration-au.currentTime<.6)qNextGo(au)},Math.max(0,(left-.12)*1000/(au.playbackRate||1)))}
 function qGuard(au){
  au.addEventListener('timeupdate',()=>{qTrack(au);if(qWantPlay&&QMODE==='ch'&&isFinite(au.duration)&&au.duration-au.currentTime<150)qNextPrep();qNear(au)});
  /* ينتظر البيانات هواي: نعيد فتح الاتصال من نفس الثانية، وكل مرة نصبر أكثر */
- au.addEventListener('waiting',()=>{clearTimeout(qStallT);if(!qWantPlay||!isReal(au)||QMODE!=='ch')return;qStallT=setTimeout(()=>{if(!qWantPlay||au.readyState>=3||au.paused)return;if(qAtEnd(au)){qGoNext(au);return}qSN++;if(!navigator.onLine){qRW=1;return}qReload(au)},qAtEnd(au)?1500:[9000,18000,35000,60000][Math.min(3,qSN)])});
+ au.addEventListener('waiting',()=>{if(isReal(au)&&qWantPlay)kaSync();clearTimeout(qStallT);if(!qWantPlay||!isReal(au)||QMODE!=='ch')return;qStallT=setTimeout(()=>{if(!qWantPlay||au.readyState>=3||au.paused)return;if(qAtEnd(au)){qGoNext(au);return}qSN++;if(!navigator.onLine){qRW=1;return}qReload(au)},qAtEnd(au)?1500:[9000,18000,35000,60000][Math.min(3,qSN)])});
  au.addEventListener('seeking',()=>{if(isReal(au)&&qSeekTo==null&&au.currentTime>0&&!au.error){au._pos=au.currentTime;au._posk=au.dataset.k}});
  au.addEventListener('playing',()=>{clearTimeout(qStallT);if(isReal(au)){au._ok=au.dataset.k;qRW=0;aLog('playing')}});
  au.addEventListener('play',()=>{if(isReal(au))qWantPlay=true});['ended','error','stalled'].forEach(v=>au.addEventListener(v,()=>{if(isReal(au))aLog(v)}));
@@ -3195,7 +3208,7 @@ async function openAudio(b){
  au.onerror=()=>{if(!e.aud||MSA!==au||au._up||rn>5)return;clearTimeout(rt);rt=setTimeout(()=>{if(au.isConnected&&navigator.onLine)play(e.aud.i,e.aud.t,true)},[800,3000,8000,15000,30000,30000][rn++])};
  const play=(i,t,go)=>{const sec=b.secs[i];if(!sec)return;au.src=sec.u.replace('http:','https:');e.aud={i,t:t||0};save();$('#audnow').textContent='الفصل '+ar(i+1)+' من '+ar(b.secs.length);document.querySelectorAll('.audlist button').forEach((x,k)=>x.classList.toggle('cur',k===i));
   au.onloadedmetadata=()=>{if(t)au.currentTime=t};au._more=i+1<b.secs.length;sess();if(go){kaOn();au.play().catch(()=>{})}};
- au.ontimeupdate=()=>{if(Date.now()-last>4000){last=Date.now();e.aud={i:e.aud.i,t:au.currentTime};e.pct=(e.aud.i+(au.duration?au.currentTime/au.duration:0))/b.secs.length*100;save()}};
+ au.ontimeupdate=()=>{if(MSA===au&&kaNeed())kaOn();if(Date.now()-last>4000){last=Date.now();e.aud={i:e.aud.i,t:au.currentTime};e.pct=(e.aud.i+(au.duration?au.currentTime/au.duration:0))/b.secs.length*100;save()}};
  au.onended=()=>{if(e.aud.i+1<b.secs.length)play(e.aud.i+1,0,true);else{e.s='done';save();toast('انتهى الكتاب الصوتي 🎉')}};
  play(st.i,st.t,false);R.audio=au;R.audplay=play;
 }

@@ -2151,6 +2151,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,[contenteditable
 .tfr{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:6px 4px;text-align:start;border-bottom:1px solid var(--l)}.tfr em{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50% 50% 12px 12px;background:#2a4a3a;color:#f1d58c;font-style:normal;font-size:14.5px}.tfr span{flex:1;min-width:0}.tfr b{display:block;font:700 19px/1.6 Amiri,serif}.tfr small{display:block;font-size:12.5px;line-height:1.5;color:light-dark(#6e6a5c,#a9a797)}
 @media (min-width:700px){.tfl{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.sxwm{width:240px}}
 @media (prefers-reduced-motion:reduce){#tfv{transition:none}}
+/* وضع التمرير: ورقة المصحف تكمل لأسفل الشاشة بكل الأنماط، وأزرار السورة السابقة والتالية بآخرها */
+#qview:not(.qpm):not(.qlx):has(>.qtext){display:flex;flex-direction:column;padding-bottom:0!important}
+#qview:not(.qpm):not(.qlx):has(>.qtext)>*{flex:none}
+#qview:not(.qpm):not(.qlx)>.qtext{flex:1 0 auto!important;display:flex;flex-direction:column;box-sizing:border-box;width:100%;padding-bottom:calc(18px + env(safe-area-inset-bottom))!important}
+#qview:not(.qpm):not(.qlx)>.qtext>*{flex:none;min-width:0}
+#qview:not(.qpm):not(.qlx)>.qtext>.qnav{margin-top:auto;padding-top:22px}
+#qview.sc-rug:not(.qpm)>.qtext{max-width:none!important;padding-inline:max(12px,calc((100% - 820px)/2))!important}
+#qview.sc-rug .qnb small{color:rgb(20 35 79/.72)}#qview.sc-rug .qnb i{color:#1f3f86}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

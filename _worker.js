@@ -742,6 +742,26 @@ async function commonsApi(url, ctx) {
 /* ===== أكاديمية حسوب: كتب برمجة وعمل حر وريادة أعمال برخصة CC BY-NC-SA ===== */
 const HS_C = { 2: 'ريادة الأعمال', 3: 'العمل الحر', 4: 'التسويق والمبيعات', 5: 'البرمجة', 6: 'التصميم', 7: 'DevOps' };
 const HS_P = { 2: 'c2-entrepreneurship', 3: 'c3-freelance', 4: 'c4-marketing', 5: 'c5-programming', 6: 'c6-design', 7: 'c7-devops' };
+/* التاريخ الهجري لليوم مثل ما تعرضه شبكة الكفيل (العتبة العباسية، ناشرة حقيبة المؤمن) */
+const HJ_M = ['محرم', 'صفر', 'ربيع الاول', 'ربيع (?:الاخر|الثاني)', 'جماد[ىي] الاول[ىي]', 'جماد[ىي] (?:الاخر[ةهىي]|الثاني[ةه])', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذ[وي] القعد[ةه]', 'ذ[وي] الحج[ةه]'];
+async function hijriApi() {
+  const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': age ? 'public, max-age=' + age : 'no-store' } });
+  try {
+    const now = new Date(Date.now() + 108e5), h = now.getUTCHours(), g = [now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate()];
+    const r = await fetch('https://home.alkafeel.net/?lang=ar', { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'ar' }, cf: { cacheTtl: 600 }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const t = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\s+/g, ' ');
+    for (let m = 0; m < 12; m++) {
+      const x = t.match(new RegExp('(\\d{1,2})\\s*[/،-]?\\s*(?:شهر )?(?:ال)?' + HJ_M[m] + '(?: الحرام| المبارك| الاصب| المعظم| الخير| المكرم)?\\s*[/،-]?\\s*(14[4-9]\\d)'));
+      if (x && +x[1] >= 1 && +x[1] <= 30) {
+        /* التاريخ الميلادي المكتوب جنبه لازم يطابق يوم بغداد، حتى ما ناخذ صفحة قديمة */
+if (!new RegExp('(?:^|\\D)0?' + g[2] + '[ /،-]+(?:[^\\d ]+ )?(?:[^\\d ]+ )?' + g[0]).test(t)) return J({ ok: false, e: 'stale', saw: [+x[1], m + 1, +x[2]], g });
+        return J({ ok: true, d: +x[1], m: m + 1, y: +x[2], g, h, src: 'alkafeel.net' }, 900);
+      }
+    }
+    return J({ ok: false, e: 'parse' });
+  } catch (e) { return J({ ok: false, e: String(e.message || e) }); }
+}
 async function hsoubApi(url) {
   const only = (url.searchParams.get('c') || '').split(',').filter(x => HS_C[x]), cs = only.length ? only : Object.keys(HS_C);
   const tx = x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -813,6 +833,7 @@ export default {
     if (url.pathname === '/api/wikibooks') return wbApi(url, ctx);
     if (url.pathname === '/api/dspace') return dspaceApi(url);
     if (url.pathname === '/api/commons') return commonsApi(url, ctx);
+    if (url.pathname === '/api/hijri') return hijriApi();
     if (url.pathname === '/api/hsoub') return hsoubApi(url);
     if (url.pathname.startsWith('/api/push/')) return pushApi(request, url, env);
     if (url.pathname.replace(/\/$/, '') === '/api/horoscope') return horoscopeApi(url, env, ctx);

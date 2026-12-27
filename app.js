@@ -604,51 +604,122 @@ async function mfIndex(){if(MFI)return MFI;let d=await IDB.get('mf:v1:i').catch(
 async function mfPartData(pid){if(MFP[pid])return MFP[pid];let d=await IDB.get('mf:v1:p'+pid).catch(()=>null);
  if(!d){const r=await fetch(`/mf/p${pid}.json`);if(!r.ok)throw new Error('net');d=await r.json();IDB.set('mf:v1:p'+pid,d).catch(()=>{})}return MFP[pid]=d}
 async function mfLoadAll(cb){const I=await mfIndex();let n=0;for(const p of I.parts){await mfPartData(p.id);cb&&cb(++n,I.parts.length)}}
-function openMf(pid){tab='mafatih';mfPart=pid||0;$('#view').scrollTop=0;render()}
+function openMf(pid){tab='mafatih';mfPart=pid||0;mfSec=pid?'book':'';$('#view').scrollTop=0;render()}
 const mfMins=n=>Math.max(1,Math.round(n/900));
 const mfRow=x=>{const k=MFK[x.k]||MFK.txt;return `<button class="mfrow" data-mfopen="${x.i}"><em class="mfk-${x.k}"><i class="ph-duotone ph-${k[1]}"></i></em><span><b>${esc(mfClean(x.t))}</b><small>${k[0]} · ${ar(mfMins(x.n))} د قراءة</small></span>${mfS().fav.some(f=>f.i===x.i)?'<i class="ph-fill ph-bookmark-simple mfbm"></i>':''}<i class="ph-bold ph-caret-left"></i></button>`};
 function mfHijri(){try{return new Intl.DateTimeFormat('ar-IQ-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date())}catch(e){return ''}}
+/* ===== مفاتيح الجنان: الأبواب والتقويم والبرنامج اليومي. النصوص من الكتاب نفسه، وmf/guide.json يحدد وين يبدي ووين يخلص كل دعاء =====
+   المادة: [عنوان، نوع، من بند، من فقرة، إلى بند، إلى فقرة، طول، متى] */
+let MFG=null,mfSec='',mfSub=-1,mfDay=-1,mfMo=0,mfMd=0,mfDone0='';const MGE={},MGN={};
+const mgK=e=>e[2]+'.'+e[3]+'.'+e[4]+'.'+e[5];
+async function mfGuide(){if(MFG)return MFG;let d=await IDB.get('mf:g2').catch(()=>null);if(!d){const r=await fetch('/mf/guide.json');if(!r.ok)throw new Error('net');d=await r.json();IDB.set('mf:g2',d).catch(()=>{})}
+ const reg=(L,c)=>{L.forEach((e,i)=>{const k=mgK(e);if(!MGE[k]){MGE[k]=e;MGN[k]={p:L[i-1]&&mgK(L[i-1]),n:L[i+1]&&mgK(L[i+1]),c}}})};
+ d.secs.forEach(s=>s.s.forEach(u=>reg(u.i,s.t+(u.t?'، '+u.t:''))));d.wk.forEach((L,i)=>reg(L,'يوم '+MF_DAYS[i]));d.cal.forEach(x=>{const k=mgK(x.e);x.e[0]=x.t=x.t.replace(/\d+/,n=>ar(+n));if(!MGE[k]){MGE[k]=x.e;MGN[k]={c:'أعمال '+HM[x.m-1]}}});Object.keys(d.gen).forEach(m=>reg(d.gen[m],'أعمال '+HM[m-1]));reg(d.first,'عامة الشهور');return MFG=d}
+const HM=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
+/* التاريخ الهجري: حساب أم القرى مع تعديل يومين زيادة أو نقصان حسب رؤية الهلال عند المستخدم */
+function hij(add){const d=new Date(Date.now()+((add||0)+(mfS().off||0))*864e5);try{const p={};new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(d).forEach(x=>p[x.type]=parseInt(x.value));return p.month>0?{d:p.day,m:p.month,y:p.year}:null}catch(e){return null}}
+const calOf=(m,d,n)=>MFG.cal.filter(x=>x.m===m&&x.d.includes(d)&&(!n||x.n===n)).sort((a,b)=>(b.b||0)-(a.b||0));
+/* المناسبات اليوم؛ والليلة الهجرية تبدي من الغروب فأعمال ليلة باچر تطلع من العصر */
+function mfNow(){const h=hij(0),o=[];if(!h||!MFG)return o;calOf(h.m,h.d,'y').forEach(x=>o.push([x,'اليوم']));if(new Date().getHours()>=16){const t=hij(1);if(t)calOf(t.m,t.d,'l').forEach(x=>o.push([x,'الليلة']))}return o}
+const mfPl=()=>{const M=mfS();if(!Array.isArray(M.plan))M.plan=[];return M.plan.filter(k=>MGE[k])};
+const mfDn=()=>{const M=mfS(),t=today();if(!M.dn||M.dn.d!==t)M.dn={d:t,k:[]};return M.dn.k};
+function mfMark(k,on){const M=mfS(),D=mfDn(),i=D.indexOf(k);if(on===undefined)on=i<0;if(on&&i<0)D.push(k);if(!on&&i>=0)D.splice(i,1);const P=mfPl();if(P.length&&P.every(x=>D.includes(x))){M.full=M.full||{};if(!M.full[today()]){M.full[today()]=1;toast('أتممت برنامج اليوم، تقبّل الله')}}save();return on}
+/* كم يوم متتالي اكتمل البرنامج */
+function mfRun(){const F=mfS().full||{},d=new Date();let n=0;const k=x=>x.toISOString().slice(0,10);if(!F[today()])d.setDate(d.getDate()-1);while(F[k(d)]){n++;d.setDate(d.getDate()-1)}return n}
+const mgRow=(e,x)=>{const k=mgK(e),q=MFK[e[1]]||MFK.txt,P=mfPl().includes(k),dn=mfDn().includes(k);return `<div class="mgr ${dn?'dn':''}"><button class="mgo" data-mge="${k}"><i class="ph-duotone ph-${q[1]}"></i><span><b>${esc(e[0])}</b><small>${e[7]?`<em>${esc(e[7])}</em>`:''}${mfMins(e[6])<2?'دقيقة':ar(mfMins(e[6]))+' د'}${dn?'، قرأته اليوم':''}</small></span></button><button class="mgp ${P?'on':''}" data-mgp="${k}" aria-label="${P?'شيله من برنامجي':'أضفه لبرنامجي'}" aria-pressed="${P}"><i class="ph-bold ph-${P?'check':'plus'}"></i></button></div>`};
+/* ---------- المشهد: قبة وسماء تتغير حسب الوقت، والقمر بشكله الحقيقي لهذي الليلة ---------- */
+const mfSky=()=>{const h=new Date().getHours();return h<4||h>=20?'night':h<7?'dawn':h<16?'day':h<18?'noon':'dusk'};
+function moonP(d){/* إضاءة القمر من يوم الشهر الهجري */const p=((d-1+.5)%29.53)/29.53,a=Math.cos(2*Math.PI*p),R=22,w=Math.abs(a)*R,big=a<0;const wax=p<.5;/* الجزء المضيء يمين القرص بأول الشهر */return `M0 ${-R}A${R} ${R} 0 0 ${wax?1:0} 0 ${R}A${w.toFixed(1)} ${R} 0 0 ${big===wax?1:0} 0 ${-R}Z`}
+function mfScene(h){const s=mfSky(),nt=s==='night'||s==='dusk'||s==='dawn';const st=[[30,40],[70,22],[118,58],[150,28],[205,18],[250,50],[96,92],[186,70],[270,88],[44,118],[-40,60],[-96,30],[-150,84],[446,44],[500,90],[548,28]];
+ return `<svg class="mgsky" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${nt?st.map(([x,y],i)=>`<path d="M${x} ${y-3}l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff" opacity="${.35+(i%4)*.17}"/>`).join(''):''}
+ <g transform="translate(92 74)">${s==='day'||s==='noon'?'<circle r="21" fill="#fff3cf"/><circle r="34" fill="#fff3cf" opacity=".22"/>':`<circle r="22" fill="#fff" opacity=".1"/><path d="${moonP(h?h.d:10)}" fill="#fdf1cf"/>`}</g>
+ <g class="far"><path d="M-500 214q60 26 150 10t170 14 180-6q40-16 84-10t92-8 88 6 136-12q90-20 190 6t310-8v104H-500z"/></g>
+ <g class="shr"><path d="M200 78c0 0 2-9 0-14 6 2 9 6 9 10s-4 8-9 8"/><path d="M199 82h2v14h-2z"/><path d="M200 94c30 17 54 38 54 72 0 14-5 24-9 32h-90c-4-8-9-18-9-32 0-34 24-55 54-72z"/><path d="M148 196h104v12H148z"/><path d="M96 208h208v92H96z"/><path d="M58 112h16v188H58zM54 126h24v8H54zM54 168h24v7H54zM66 88c7 8 10 14 10 24H56c0-10 3-16 10-24zM65 78h2v12h-2z"/><path d="M326 112h16v188h-16zM322 126h24v8h-24zM322 168h24v7h-24zM334 88c7 8 10 14 10 24h-20c0-10 3-16 10-24zM333 78h2v12h-2z"/><path d="M-500 256H96v44H-500zM304 256h596v44H304z"/></g>
+ <g class="lit"><path d="M200 226c14 8 22 18 22 34v40h-44v-40c0-16 8-26 22-34z"/><path d="M128 238c8 5 13 11 13 21v41h-26v-41c0-10 5-16 13-21zM272 238c8 5 13 11 13 21v41h-26v-41c0-10 5-16 13-21z"/><path d="M22 270c5 3 8 7 8 13v17H14v-17c0-6 3-10 8-13zM56 270c5 3 8 7 8 13v17H48v-17c0-6 3-10 8-13zM344 270c5 3 8 7 8 13v17h-16v-17c0-6 3-10 8-13zM378 270c5 3 8 7 8 13v17h-16v-17c0-6 3-10 8-13z"/></g>
+ <g class="dl" fill="none"><path d="M200 94c-14 20-20 44-20 72 0 12 2 22 4 32M200 94c14 20 20 44 20 72 0 12-2 22-4 32M200 94v104M148 178q52 14 104 0"/></g></svg>`}
+/* ---------- الأبواب ---------- */
+const mgDoor=s=>{const n=s.k==='month'?MFG.cal.length:s.k==='week'?7:s.k==='book'?MFI.parts.length:s.s.reduce((a,u)=>a+u.i.length,0);return `<button class="mgd" data-mgs="${s.k}" style="--dc:${s.c}"><span class="mga"><span class="mgl"></span><span class="mgl r"></span><em><i class="ph-duotone ph-${s.ic}"></i></em></span><b>${s.t}</b><small>${s.k==='week'?'سبعة أيام':s.k==='book'?ar(n)+' باباً':s.k==='month'?ar(n)+' موعداً':ar(n)+' مادة'}</small></button>`};
+const mgWeek=dw=>`<div class="mgw" role="tablist" aria-label="أيام الأسبوع">${MF_DAYS.map((d,i)=>`<button role="tab" aria-selected="${dw===i}" class="${dw===i?'on':''} ${i===new Date().getDay()?'td':''}" data-mgw="${i}">${d}</button>`).join('')}</div><div id="mgwb">${MFG.wk[dw].map(e=>mgRow(e)).join('')}</div>`;
+function mgPlan(){const P=mfPl(),D=mfDn(),n=P.filter(k=>D.includes(k)).length,run=mfRun();
+ if(!P.length)return `<div class="mgpl"><p>اختر أدعية تقرأها كل يوم، وتطلع هنا بقائمة تأشر عليها. اضغط <i class="ph-bold ph-plus"></i> يم أي دعاء، أو ابدأ بهذا:</p><button class="btn" data-mgpd="1">الصباح والعهد وعاشوراء</button></div>`;
+ return `<div class="mgpl"><div class="mgph"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="v" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="${n/P.length*100} 100"/></svg><span class="n">${ar(n)}/${ar(P.length)}</span><span><b>${n===P.length?'اكتمل برنامج اليوم':n?'باقي '+(P.length-n===1?'واحد':ar(P.length-n)):'ما بديت اليوم بعد'}</b><small>${run>1?ar(run)+' أيام متتالية':'يتجدد كل يوم'}</small></span></div>${P.map(k=>{const e=MGE[k],on=D.includes(k);return `<div class="mgc ${on?'on':''}"><button class="ck" data-mgck="${k}" role="checkbox" aria-checked="${on}" aria-label="${esc(e[0])}"><i class="ph-bold ph-check"></i></button><button class="tx" data-mge="${k}">${esc(e[0])}</button><button class="rm" data-mgp="${k}" aria-label="شيله من برنامجي"><i class="ph ph-x"></i></button></div>`}).join('')}</div>`}
+const mgTop=(t,a)=>`<div class="njtop"><button class="ib" ${a} aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><span>${t}</span></div>`;
+const mgSrch=()=>`<div class="mfsrch"><i class="ph-duotone ph-magnifying-glass"></i><input id="mfq" type="search" enterkeyhint="search" autocomplete="off" placeholder="دعاء، زيارة، أو عبارة من النص" value="${esc(mfQ)}"><button data-mfqx="1" aria-label="مسح" ${mfQ?'':'hidden'}><i class="ph-bold ph-x"></i></button></div><div id="mfres"></div>`;
+function mgHome(){const M=mfS(),h=hij(0),dw=mfDay<0?new Date().getDay():mfDay,N=mfNow(),last=M.last&&(M.last.k?MGE[M.last.k]:MFI.it[M.last.i])?M.last:null,lt=last&&(last.k?MGE[last.k][0]:mfLabel(MFI.it[last.i]));
+ return mgTop('المكتبة الإسلامية','data-act="nhome"')+`<section class="mgh ${mfSky()}">${mfScene(h)}<div class="mght"><h1>مفاتيح الجنان</h1><p>${h?`${MF_DAYS[new Date().getDay()]} ${ar(h.d)} ${HM[h.m-1]} ${ary(h.y)}`:'للمحدّث الشيخ عباس القمي'}</p></div></section>
+ ${last?`<button class="mgcn" data-${last.k?`mge="${last.k}"`:`mfopen="${last.i}"`} data-mfj="${last.j||0}"><i class="ph-fill ph-book-open-text"></i><span><small>تابع من حيث وقفت</small><b>${esc(lt)}</b></span><i class="ph-bold ph-caret-left"></i></button>`:''}
+ ${mgSrch()}<div id="mfbody" ${mfQ?'hidden':''}>
+ ${N.length?`<section class="mgev"><h2>${N.some(x=>x[1]==='اليوم')?'مناسبة اليوم':'أعمال الليلة'}</h2>${N.map(([x,w])=>`<button data-mge="${mgK(x.e)}"><small>${w}</small><b>${esc(x.t)}</b><i class="ph-bold ph-caret-left"></i></button>`).join('')}</section>`:''}
+ <section><h2>أعمال اليوم</h2>${mgWeek(dw)}</section>
+ <section><h2>برنامجي</h2><div id="mgpl">${mgPlan()}</div></section>
+ <section><h2>أبواب الكتاب</h2><div class="mgds">${MFG.secs.map(mgDoor).join('')}</div></section>
+ <section><h2>الأكثر قراءة</h2><div class="mgfm">${MFI.fam.map(f=>{const k=mgFam(f);return `<button ${k?`data-mge="${k}"`:`data-mfopen="${f.i}" data-mfj="${f.j}"`}>${esc(f.t)}</button>`}).join('')}</div></section>
+ ${M.fav.length?`<section><h2>محفوظاتي</h2><div class="mgls">${M.fav.map(f=>`<div class="mgr"><button class="mgo" data-${f.k&&MGE[f.k]?`mge="${f.k}"`:`mfopen="${f.i}"`} data-mfj="${f.j||0}"><i class="ph-fill ph-bookmark-simple"></i><span><b>${esc(f.t)}</b></span></button></div>`).join('')}</div></section>`:''}
+ <button class="mfdl" data-mfdl="1" ${M.dl?'disabled':''}><i class="ph-duotone ph-${M.dl?'check-circle':'cloud-arrow-down'}"></i><span><b>${M.dl?'الكتاب محفوظ بجهازك':'احفظ الكتاب كاملاً بالجهاز'}</b><small id="mfdls">${M.dl?'يشتغل بدون إنترنت، والبحث بكل النصوص فوري':'للقراءة والبحث بدون إنترنت (حوالي ٧٠٠ ك.ب)'}</small></span></button></div>`}
+const mgFam=f=>{const q=I=>MFI.seq.indexOf(I);let best='';for(const k in MGE){const e=MGE[k];if((e[2]===f.i?e[3]<=f.j:q(e[2])<q(f.i))&&(e[4]===f.i?e[5]>f.j:q(e[4])>q(f.i))&&(!best||e[6]<MGE[best][6]))best=k}return best};
+const mgHd=s=>`<header class="mgsh" style="--dc:${s.c}"><span class="mga op"><em><i class="ph-duotone ph-${s.ic}"></i></em></span><div><h1>${s.t}</h1><p>${s.d}</p></div></header>`;
+function mgSecP(){const s=MFG.secs.find(x=>x.k===mfSec),T=mgTop('مفاتيح الجنان','data-mfback="1"');if(!s){mfSec='';return mgHome()}
+ if(s.k==='week')return T+mgHd(s)+mgWeek(mfDay<0?new Date().getDay():mfDay);
+ if(s.k==='month')return T+mgHd(s)+`<div id="mgmo">${mgMonth()}</div>`;
+ if(s.k==='book')return T+mgHd(s)+mgBook();
+ return T+mgHd(s)+`<nav class="mgn" aria-label="أقسام ${s.t}"><button class="${mfSub<0?'on':''}" data-mgu="-1">الكل</button>${s.s.map((u,i)=>`<button class="${mfSub===i?'on':''}" data-mgu="${i}">${u.t}</button>`).join('')}</nav><div class="mgss">${s.s.map((u,i)=>mfSub>=0&&mfSub!==i?'':`<section class="mgu"><h2>${u.t}</h2>${u.d?`<p>${u.d}</p>`:''}${u.i.map(e=>mgRow(e)).join('')}</section>`).join('')}</div>`}
+/* ---------- تقويم الشهور ---------- */
+function mgMonth(){const h=hij(0);if(!mfMo){mfMo=h?h.m:1;mfMd=h?h.d:1}const A=new Map();MFG.cal.filter(x=>x.m===mfMo).forEach(x=>x.d.forEach(d=>A.set(d,Math.max(A.get(d)||0,x.b?2:1))));const G=MFG.gen[mfMo]||[],L=calOf(mfMo,mfMd),off=mfS().off||0,now=h&&h.m===mfMo;
+ const nx=[...A.keys()].sort((a,b)=>a-b).find(d=>d>mfMd&&(mfMo!==9||A.get(d)===2));
+ return `<div class="mgms" id="mgms">${HM.map((m,i)=>`<button class="${mfMo===i+1?'on':''} ${h&&h.m===i+1?'td':''}" data-mgm="${i+1}">${m}</button>`).join('')}</div>
+ <div class="mgcal" role="group" aria-label="أيام ${HM[mfMo-1]}">${Array.from({length:30},(_,i)=>i+1).map(d=>`<button class="${A.has(d)?'a'+A.get(d):''} ${now&&h.d===d?'td':''} ${mfMd===d?'on':''}" data-mgd="${d}" aria-pressed="${mfMd===d}" aria-label="${ar(d)} ${HM[mfMo-1]}${A.has(d)?'، بيه أعمال':''}">${ar(d)}</button>`).join('')}</div>
+ <p class="mgleg"><span class="a2"></span>مناسبة <span class="a1"></span>أعمال خاصة</p>
+ <section class="mgu"><h2>${ar(mfMd)} ${HM[mfMo-1]}${now&&h.d===mfMd?'، اليوم':''}</h2>${L.length?['l','y'].map(n=>{const Q=L.filter(x=>x.n===n);return Q.length?`<h3>${n==='l'?'الليلة':'النهار'}</h3>${Q.map(x=>mgRow(x.e)).join('')}`:''}).join(''):`<p>الكتاب ما يذكر أعمال خاصة بهذا اليوم.${G.length?' أعمال الشهر العامة بالأسفل.':''}</p>`}${nx?`<button class="mgnx" data-mgd="${nx}">الموعد الجاي: ${ar(nx)} ${HM[mfMo-1]}، ${esc(calOf(mfMo,nx)[0].t)}</button>`:''}</section>
+ ${G.length?`<section class="mgu"><h2>أعمال ${HM[mfMo-1]} العامة</h2>${G.map(e=>mgRow(e)).join('')}</section>`:''}
+ <section class="mgu"><h2>عامة الشهور</h2>${MFG.first.map(e=>mgRow(e)).join('')}</section>
+ <div class="mgof"><span><b>التاريخ يختلف عندك؟</b><small>قدّم أو أخّر حسب رؤية الهلال${off?`، معدّل ${off>0?'+':'−'}${ar(Math.abs(off))}`:''}</small></span><button data-mgoff="-1" aria-label="أخّر يوم" ${off<=-2?'disabled':''}>−</button><button data-mgoff="1" aria-label="قدّم يوم" ${off>=2?'disabled':''}>+</button></div>`}
+const mgBook=()=>['m','b'].map(g=>{const L=MFI.parts.filter(p=>(p.g==='الباقيات الصالحات')===(g==='b'));return `<section class="mgu"><h2>${g==='m'?'مفاتيح الجنان':'الباقيات الصالحات'}</h2>${L.map(p=>{const [lb,ds]=mfSplit(p.t);return `<div class="mgr"><button class="mgo" data-mfpart="${p.id}"><i class="ph-duotone ph-book-open"></i><span><b>${esc(ds)}</b><small>${lb?esc(lb)+'، ':''}${ar(p.ch.reduce((a,c)=>a+c.it.length,0))} عنواناً</small></span></button></div>`}).join('')}</section>`}).join('');
+/* ---------- المسبحة ---------- */
+let tsN=0,tsG=0;const TSG=[33,34,100,70,1000,0],TSZ=[['الله أكبر',34],['الحمد لله',33],['سبحان الله',33]];let tsZ=-1;
+function tsDraw(){const e=$('#mgts');if(!e)return;const z=tsZ>=0?TSZ[tsZ]:null,g=z?z[1]:TSG[tsG],f=g?Math.min(1,tsN/g):0;e.innerHTML=`<div class="tsh"><button data-ts="z" class="${z?'on':''}">تسبيح الزهراء (ع)</button>${z?'':`<button data-ts="g">الهدف ${g?ar(g):'مفتوح'}</button>`}<button data-ts="r">صفّر</button><button data-ts="x" aria-label="إغلاق المسبحة"><i class="ph-bold ph-x"></i></button></div><button class="tsb" data-ts="t" aria-label="سبّح"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="v" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="${f*100} 100"/></svg><b>${ar(tsN)}</b>${z?`<small>${z[0]}</small>`:g&&tsN>=g?'<small>اكتمل</small>':''}</button>`}
+function tsTap(){tsN++;const z=tsZ>=0?TSZ[tsZ]:null,g=z?z[1]:TSG[tsG];try{navigator.vibrate&&navigator.vibrate(g&&tsN===g?[40,40,60]:12)}catch(e){}if(z&&tsN>=z[1]){if(tsZ<2){tsZ++;tsN=0}else{tsZ=-1;tsN=0;toast('أتممت تسبيح الزهراء (ع)')}}tsDraw()}
+/* ---------- التمرير الهادئ ---------- */
+let asR=0,asV=0,asY=0;const ASV=[0,14,26,44];
+function asSet(v){asV=v;cancelAnimationFrame(asR);const b=$('[data-mgas]');if(b){b.classList.toggle('on',!!v);b.querySelector('span').textContent=v?'سرعة '+ar(v):'تمرير هادئ'}if(!v)return;const el=$('#mfv');if(!el){asV=0;return}asY=el.scrollTop;let t0=0;const f=t=>{if(!asV||!el.isConnected||!$('#reader').classList.contains('on')){asV=0;return}if(t0){const y=el.scrollTop;if(Math.abs(y-asY)>3)asY=y;asY+=Math.min(.1,(t-t0)/1000)*ASV[asV];el.scrollTop=asY;if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){asSet(0);return}}t0=t;asR=requestAnimationFrame(f)};asR=requestAnimationFrame(f)}
+/* هوامش الطبعة وعلامات التحويل ما تقطع القراءة: تنجمع بآخر الصفحة */
+const mfNote=t=>{t=t.trim();return t.length<170&&(/^\d+\s*-\s.*(خ( ل)?|نسخة|\d+)\s*[-.]*$/.test(t)||/^\d+\s*-\s.{0,80}(رحمه الله|مع زيادة.*|مع اضافات|أي .{2,40})\.?$/.test(t)||/^[^:]{1,70}[:-]\s*خ\s*[-.]*$/.test(t)||/^(رواه .{4,40}|انظر .{4,40}|الصحيفة .{4,20}|مصباح المتهجد|من لا يحضره الفقيه.{0,10})[: ].{0,40}\d+.{0,30}\.?$/.test(t))};
+const mfJunk=t=>/^[-\s]{5,}$/.test(t)||/حواست جمع/.test(t);
+const mfTidy=t=>t.replace(/\\\.\.\./g,'…').replace(/\s*\^\\\^/g,'').replace(/\\(\[|\])/g,'$1').replace(/\s*\\\s*$/,'').replace(/\s*\\\s*/g,'\n');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mge],[data-mgs],[data-mgw],[data-mgu],[data-mgm],[data-mgd],[data-mgoff],[data-mgp],[data-mgck],[data-mgpd],[data-ts],[data-mgts],[data-mgas],[data-mgfin]');if(!b||b.disabled)return;const D=b.dataset,V=$('#view');
+ const same=f=>{const y=V.scrollTop;f();V.scrollTop=y};
+ if(D.mge){buzz();mfRead(MGE[D.mge][2],+(D.mfj||0),'',D.mge);return}
+ if(D.mgs){buzz();const go=()=>{mfDone0='';mfSec=D.mgs;mfSub=-1;mfPart=0;mfHY=V.scrollTop;V.scrollTop=0;render();V.scrollTop=0};if(matchMedia('(prefers-reduced-motion:reduce)').matches){go();return}b.classList.add('op');setTimeout(go,330);return}
+ if(D.mgw){mfDay=+D.mgw;document.querySelectorAll('.mgw button').forEach((x,i)=>{x.classList.toggle('on',i===mfDay);x.setAttribute('aria-selected',i===mfDay)});const w=$('#mgwb');if(w)w.innerHTML=MFG.wk[mfDay].map(x=>mgRow(x)).join('');return}
+ if(D.mgu){mfSub=+D.mgu;render();const n=document.querySelector('.mgn');if(n){const o=n.querySelector('.on');if(o)o.scrollIntoView({inline:'center',block:'nearest'});V.scrollTop=Math.min(V.scrollTop,n.offsetTop-8)}return}
+ if(D.mgm){mfMo=+D.mgm;const h=hij(0);mfMd=h&&h.m===mfMo?h.d:Math.min(...MFG.cal.filter(x=>x.m===mfMo).flatMap(x=>x.d));same(mgMoD);return}
+ if(D.mgd){mfMd=+D.mgd;same(mgMoD);return}
+ if(D.mgoff){const M=mfS();M.off=Math.max(-2,Math.min(2,(M.off||0)+ +D.mgoff));save();const h=hij(0);if(h){mfMo=h.m;mfMd=h.d}same(mgMoD);return}
+ if(D.mgp){const M=mfS();mfPl();const i=M.plan.indexOf(D.mgp);if(i<0)M.plan.push(D.mgp);else M.plan.splice(i,1);save();toast(i<0?'انضاف لبرنامجك اليومي':'انشال من برنامجك');document.querySelectorAll(`.mgp[data-mgp="${D.mgp}"]`).forEach(x=>{x.classList.toggle('on',i<0);x.setAttribute('aria-pressed',i<0);x.innerHTML=`<i class="ph-bold ph-${i<0?'check':'plus'}"></i>`});const p=$('#mgpl');if(p)same(()=>{p.innerHTML=mgPlan()});return}
+ if(D.mgck){buzz();mfMark(D.mgck);const p=$('#mgpl');if(p)p.innerHTML=mgPlan();return}
+ if(D.mgpd){const f=t=>Object.keys(MGE).find(k=>MGE[k][0]===t);mfS().plan=['دعاء الصباح','دعاء العهد','زيارة عاشوراء'].map(f).filter(Boolean);save();$('#mgpl').innerHTML=mgPlan();return}
+ if(D.mgfin&&mfCur){const on=mfMark(mfCur.k||mfCur.i,undefined);b.classList.toggle('on',on);b.querySelector('span').textContent=on?'أتممتها اليوم':'أتممتها';return}
+ if(D.mgts){const t=$('#mgts');t.hidden=!t.hidden;b.classList.toggle('on',!t.hidden);if(!t.hidden)tsDraw();return}
+ if(D.mgas){asSet((asV+1)%4);return}
+ if(D.ts){if(D.ts==='t')tsTap();else if(D.ts==='r'){tsN=0;if(tsZ>0)tsZ=0;tsDraw()}else if(D.ts==='g'){tsG=(tsG+1)%TSG.length;tsN=0;tsDraw()}else if(D.ts==='z'){tsZ=tsZ<0?0:-1;tsN=0;tsDraw()}else{$('#mgts').hidden=true;const x=$('[data-mgts]');if(x)x.classList.remove('on')}}});
+let mfHY=0;const mgMoD=()=>{const e=$('#mgmo');if(!e)return;const x=($('#mgms')||{}).scrollLeft;e.innerHTML=mgMonth();const m=$('#mgms');if(m){if(x!=null)m.scrollLeft=x;const o=m.querySelector('.on');if(o)o.scrollIntoView({inline:'center',block:'nearest'})}};
 function mafatih(){
- const top=`<div class="njtop"><button class="ib" ${mfPart?'data-mfback="1"':'data-act="nhome"'} aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><span>${mfPart?'مفاتيح الجنان':'المكتبة الإسلامية'}</span></div>`;
- if(!MFI){mfIndex().then(()=>{if(tab==='mafatih')render()}).catch(()=>{const v=$('#mfload');if(v)v.innerHTML='<b>تعذّر فتح مفاتيح الجنان</b><span>تأكد من الإنترنت للمرة الأولى، بعدها يشتغل بدون نت.</span><button class="btn" data-mfhome="1">إعادة المحاولة</button>'});
-  return top+`<section class="mfhero"><div class="mforn"></div><h1>مفاتيح الجنان</h1></section><div class="lstate" id="mfload"><span class="spin">◌</span><b>جارٍ تجهيز الفهرس…</b></div>`}
- const M=mfS();
+ if(!MFI||!MFG){Promise.all([mfIndex(),mfGuide()]).then(()=>{if(tab==='mafatih')render()}).catch(()=>{const v=$('#mfload');if(v)v.innerHTML='<b>تعذّر فتح مفاتيح الجنان</b><span>تأكد من الإنترنت للمرة الأولى، بعدها يشتغل بدون نت.</span><button class="btn" data-mfhome="1">إعادة المحاولة</button>'});
+  return mgTop('المكتبة الإسلامية','data-act="nhome"')+`<section class="mgh ${mfSky()}">${mfScene(null)}<div class="mght"><h1>مفاتيح الجنان</h1></div></section><div class="lstate" id="mfload"><span class="spin">◌</span><b>جارٍ تجهيز الأبواب…</b></div>`}
+ const M=mfS(),top=mgTop('الكتاب بترتيبه','data-mfback="1"');
  if(mfPart){const p=MFI.parts.find(x=>x.id===mfPart);if(!p){mfPart=0;return mafatih()}const [lb,ds]=mfSplit(p.t);const nIt=p.ch.reduce((a,c)=>a+c.it.length,0);
-  return top+`<section class="mfphd"><div class="mforn"></div><small>${esc(p.g)}${lb?' · '+esc(lb):''}</small><h1>${esc(ds)}</h1><div class="mfpst"><span><i class="ph-duotone ph-list-numbers"></i>${ar(p.ch.length)} فصول</span><span><i class="ph-duotone ph-article"></i>${ar(nIt)} عنواناً</span></div></section>
+  return top+`<section class="mfphd"><div class="mforn"></div><small>${esc(p.g)}${lb&&lb!==ds?'، '+esc(lb):''}</small><h1>${esc(ds)}</h1><div class="mfpst"><span><i class="ph-duotone ph-list-numbers"></i>${ar(p.ch.length)} فصول</span><span><i class="ph-duotone ph-article"></i>${ar(nIt)} عنواناً</span></div></section>
   <nav class="chips mfjump">${p.ch.map((c,ci)=>{const [l,d]=mfSplit(c.t);return `<button class="chip" data-mfch="${ci}">${esc(l||d.slice(0,22))}</button>`}).join('')}</nav>
   ${p.ch.map((c,ci)=>{const [l,d]=mfSplit(c.t);return `<section class="mfch" id="mfch${ci}"><header>${l?`<span class="mfcl">${esc(l)}</span>`:''}<h3>${esc(d)}</h3></header><div class="mfitems">${c.it.map(mfRow).join('')}</div></section>`}).join('')}`}
- const cnt=k=>Object.values(MFI.it).filter(x=>k.includes(x.k)).length;
- const last=M.last&&MFI.it[M.last.i]?M.last:null;const dw=new Date().getDay(),D=MFI.days,dua=MFI.it[D.dua[dw]],ziy=D.ziy[dw].map(i=>MFI.it[i]).filter(Boolean);
- const famBy=t=>MFI.fam.find(f=>f.t===t);const spec=dw===4?[famBy('دعاء كميل'),'يُقرأ ليلة الجمعة']:dw===5?[famBy('دعاء الندبة'),'يُقرأ يوم الجمعة']:dw===2?[famBy('دعاء التوسل'),'يُقرأ ليلة الأربعاء']:dw===3?[famBy('دعاء العهد'),'يُقرأ كل صباح']:[famBy('دعاء الصباح'),'يُقرأ كل صباح'];
- const groups={m:MFI.parts.filter(p=>p.g!=='الباقيات الصالحات'),b:MFI.parts.filter(p=>p.g==='الباقيات الصالحات')};
- const fam=MFI.fam.slice(0,mfFamAll?99:8);
- return top+`<section class="mfhero"><div class="mforn"></div><span class="mfkey"><i class="ph-fill ph-key"></i></span><small>للمحدّث الشيخ عباس القمي (رحمه الله)</small><h1>مفاتيح الجنان</h1><p>الأدعية والزيارات والأعمال المأثورة عن النبي وأهل بيته (ع)، ومعه «الباقيات الصالحات».</p>
- <div class="njstats mfstats"><button data-mfk="dua"><b data-count="${cnt(['dua','mun','taq'])}">٠</b><span>دعاءً ومناجاة</span></button><button data-mfk="ziy"><b data-count="${cnt(['ziy'])}">٠</b><span>زيارة</span></button><button data-mfk="sal"><b data-count="${cnt(['sal','amal'])}">٠</b><span>صلاة وعمل</span></button></div>
- <div class="njacts">${last?`<button class="btn" data-mfopen="${last.i}" data-mfj="${last.j||0}"><i class="ph-fill ph-book-open-text"></i><span class="mfct">تابع: ${esc(mfLabel(MFI.it[last.i]))}</span></button>`:`<button class="btn" data-mfopen="${spec[0].i}" data-mfj="${spec[0].j}"><i class="ph-fill ph-book-open-text"></i>${esc(spec[0].t)}</button>`}<button class="btn alt" data-mfidx="1"><i class="ph-bold ph-list-bullets"></i> الفهرس</button></div></section>
- <div class="mfsrch"><i class="ph-duotone ph-magnifying-glass"></i><input id="mfq" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث عن دعاء، زيارة، أو أي عبارة…" value="${esc(mfQ)}"><button data-mfqx="1" aria-label="مسح" ${mfQ?'':'hidden'}><i class="ph-bold ph-x"></i></button></div>
- <div id="mfres"></div>
- <div id="mfbody" ${mfQ?'hidden':''}>
- <section class="mftoday"><header><span><i class="ph-duotone ph-sun-horizon"></i>يوم ${MF_DAYS[dw]}</span><small>${esc(mfHijri())}</small></header>
-  <div class="mftiles">${dua?`<button data-mfopen="${dua.i}"><em class="mfk-dua"><i class="ph-duotone ph-hands-praying"></i></em><span><small>دعاء اليوم</small><b>دعاء يوم ${MF_DAYS[dw]}</b></span></button>`:''}
-  ${ziy[0]?`<button data-mfopen="${ziy[0].i}"><em class="mfk-ziy"><i class="ph-duotone ph-mosque"></i></em><span><small>زيارة اليوم</small><b>${MF_ZIY[dw]}</b></span></button>`:''}
-  ${spec[0]?`<button class="wide" data-mfopen="${spec[0].i}" data-mfj="${spec[0].j}"><em class="mfk-mun"><i class="ph-duotone ph-moon-stars"></i></em><span><small>${spec[1]}</small><b>${esc(spec[0].t)}</b></span><i class="ph-bold ph-caret-left"></i></button>`:''}</div></section>
- ${M.fav.length?`<section><h2><span><i class="ph-duotone ph-bookmark-simple" style="color:var(--gold)"></i> محفوظاتي <small class="mut" style="font-weight:500;font-size:13px">${ar(M.fav.length)}</small></span></h2><div class="chips mffavs">${M.fav.map(f=>`<button class="chip" data-mfopen="${f.i}" data-mfj="${f.j||0}"><i class="ph-fill ph-bookmark-simple"></i>${esc(f.t)}</button>`).join('')}</div></section>`:''}
- <section><h2><span><i class="ph-duotone ph-star-four" style="color:var(--gold)"></i> الأكثر قراءة</span>${MFI.fam.length>8?`<button data-mffam="1">${mfFamAll?'أقل':'عرض الكل'}<i class="ph-bold ph-caret-${mfFamAll?'up':'left'}"></i></button>`:''}</h2>
- <div class="mffam">${fam.map((f,n)=>`<button class="mfk-${f.k}" style="--d:${n*35}ms" data-mfopen="${f.i}" data-mfj="${f.j}"><em><i class="ph-duotone ph-${(MFK[f.k]||MFK.txt)[1]}"></i></em><b>${esc(f.t)}</b><small>${(MFK[f.k]||MFK.txt)[0]}</small></button>`).join('')}</div></section>
- <section id="mfidx"><h2><span><i class="ph-duotone ph-books" style="color:var(--gold)"></i> أبواب الكتاب</span></h2>
- <div class="stseg mfseg"><button class="chip ${mfG==='m'?'on':''}" data-mfg="m"><i class="ph-duotone ph-key"></i>مفاتيح الجنان</button><button class="chip ${mfG==='b'?'on':''}" data-mfg="b"><i class="ph-duotone ph-flower-lotus"></i>الباقيات الصالحات</button></div>
- <div class="mfparts">${groups[mfG].map((p,n)=>{const [lb,ds]=mfSplit(p.t);const nIt=p.ch.reduce((a,c)=>a+c.it.length,0);return `<button class="mfpc" style="--d:${n*40}ms" data-mfpart="${p.id}"><span class="mfnum"><em>${ar(n+1)}</em></span><span><small>${esc(lb||(p.g===ds?'تمهيد الكتاب':p.g))}</small><b>${esc(ds)}</b><i>${ar(p.ch.length)} فصول · ${ar(nIt)} عنواناً</i></span><i class="ph-bold ph-caret-left"></i></button>`}).join('')}</div></section>
- <button class="mfdl" data-mfdl="1" ${M.dl?'disabled':''}><i class="ph-duotone ph-${M.dl?'check-circle':'cloud-arrow-down'}"></i><span><b>${M.dl?'الكتاب محفوظ بجهازك':'احفظ الكتاب كاملاً بالجهاز'}</b><small id="mfdls">${M.dl?'يشتغل بدون إنترنت، والبحث بكل النصوص فوري':'للقراءة والبحث بدون إنترنت (حوالي ٧٠٠ ك.ب)'}</small></span></button>
- </div>`}
-function mfHook(){if(tab!=='mafatih'||mfPart||!MFI)return;const qi=$('#mfq');if(!qi)return;
+ return mfSec?mgSecP():mgHome()}
+function mfHook(){if(tab!=='mafatih'||!MFI)return;const mo=$('#mgms');if(mo){const o=mo.querySelector('.on');if(o)mo.scrollLeft+=o.getBoundingClientRect().left-mo.getBoundingClientRect().left-(mo.clientWidth-o.offsetWidth)/2}if(mfPart||mfSec)return;const qi=$('#mfq');if(!qi)return;
  qi.oninput=()=>{mfQ=qi.value;const x=document.querySelector('[data-mfqx]');if(x)x.hidden=!mfQ;clearTimeout(mfQT);mfQT=setTimeout(()=>mfSearch(mfQ),280)};
  qi.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(mfQT);mfSearch(mfQ);qi.blur()}};if(mfQ)mfSearch(mfQ)}
 const mfRe=q=>{const D='[\\u064B-\\u0652\\u0670\\u0640\\u200c\\u200f]*';const map={'ا':'[اأإآٱ]','ه':'[هة]','ي':'[يىئ]','و':'[وؤ]',' ':'\\s+'};
  const n=mfN(q).trim();if(!n)return null;return new RegExp([...n].map(c=>(map[c]||c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))+(c===' '?'':D)).join(''),'g')};
 async function mfSearch(q){const box=$('#mfres'),body=$('#mfbody');if(!box)return;const my=++mfSeq;const n=mfN(q).trim();
  if(!n){box.innerHTML='';if(body)body.hidden=false;return}if(body)body.hidden=true;
- const I=await mfIndex();const re=mfRe(q);const tHits=Object.values(I.it).filter(x=>mfN(x.t).includes(n)).slice(0,30);const fHits=I.fam.filter(f=>mfN(f.t).includes(n));
- const head=`${fHits.length||tHits.length?`<h3 class="mfrh">العناوين</h3><div class="mfitems">${fHits.map(f=>mfRow({...I.it[f.i],t:f.t,k:f.k}).replace(`data-mfopen="${f.i}"`,`data-mfopen="${f.i}" data-mfj="${f.j}"`)).join('')}${tHits.map(mfRow).join('')}</div>`:''}`;
+ const I=await mfIndex();const re=mfRe(q);const tHits=Object.values(I.it).filter(x=>mfN(x.t).includes(n)).slice(0,30);await mfGuide().catch(()=>null);const gk=MFG?Object.keys(MGE).filter(k=>mfN(MGE[k][0]).includes(n)):[],gs=new Set(),gH=gk.filter(k=>{const t=MGE[k][0];if(gs.has(t))return false;gs.add(t);return true}).slice(0,20);if(my!==mfSeq)return;const fHits=I.fam.filter(f=>mfN(f.t).includes(n)&&!(MFG&&mgFam(f)));
+ const head=`${gH.length?`<h3 class="mfrh">الأدعية والأعمال</h3><div class="mgls">${gH.map(k=>mgRow(MGE[k])).join('')}</div>`:''}${fHits.length||tHits.length?`<h3 class="mfrh">فصول الكتاب</h3><div class="mfitems">${fHits.map(f=>mfRow({...I.it[f.i],t:f.t,k:f.k}).replace(`data-mfopen="${f.i}"`,`data-mfopen="${f.i}" data-mfj="${f.j}"`)).join('')}${tHits.map(mfRow).join('')}</div>`:''}`;
  if(n.length<3){box.innerHTML=head||'<div class="mfempty">اكتب كلمتين أو أكثر للبحث داخل النصوص</div>';return}
  box.innerHTML=head+`<h3 class="mfrh">في النصوص</h3><div class="mfempty" id="mfsp"><span class="spin">◌</span> جارٍ البحث في الكتاب…</div>`;
  try{await mfLoadAll((a,b)=>{const s=$('#mfsp');if(s&&my===mfSeq)s.innerHTML=`<span class="spin">◌</span> جارٍ البحث في الكتاب… ${ar(Math.round(a/b*100))}٪`})}catch(e){const s=$('#mfsp');if(s)s.textContent='تعذّر تحميل النصوص، تأكد من الإنترنت.';return}
@@ -754,51 +825,51 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-mfaud],[da
  if(t.dataset.mfaup){mfAudPick();return}
  if(t.dataset.mfabulk){mfAudBulk();return}
  if(t.dataset.mfadel){if(!confirm('تحذف التسجيل من جهازك؟'))return;IDB.del('mfa:'+mfCur.i).then(mfAudPaint);return}});
-async function mfRead(i,j,hl){const I=await mfIndex().catch(()=>null);if(!I||!I.it[i]){toast('تعذّر الفتح');return}const x=I.it[i];
+async function mfRead(i,j,hl,gk){const I=await mfIndex().catch(()=>null);await mfGuide().catch(()=>null);const G=gk&&MGE[gk]||null;asSet(0);if(!I||!I.it[i]){toast('تعذّر الفتح');return}const x=G?{...I.it[i],t:G[0],k:G[1],g:1}:I.it[i];
  try{closeSheet()}catch(e){}
  R={id:'mf',mf:true,b:{t:'مفاتيح الجنان',a:'',kind:'mf'},parts:[],pages:null};const rd=$('#reader');rd.classList.add('fr','on');applyR();rStart=Date.now();
- $('#rtitle').textContent=mfLabel(x);$('#rext').href='https://ar.wikishia.net/view/'+encodeURIComponent('مفاتيح_الجنان');
+ $('#rtitle').textContent=G?G[0]:mfLabel(x);$('#rext').href='https://ar.wikishia.net/view/'+encodeURIComponent('مفاتيح_الجنان');
  $('#frame').innerHTML='<div class="mfv" id="mfv"><div class="lstate"><span class="spin">◌</span><b>جارٍ الفتح…</b></div></div>';
  let d;try{d=await mfPartData(x.p)}catch(e){$('#mfv').innerHTML=`<div class="lstate"><b>تعذّر الفتح</b><span>تأكد من الإنترنت للمرة الأولى، أو احفظ الكتاب بالجهاز.</span><button class="btn" data-mfopen="${i}">إعادة المحاولة</button></div>`;return}
- if(!R||!R.mf)return;mfCur={i,x};const ps=d[i]||[];const M=mfS();const p=I.parts.find(q=>q.id===x.p),ch=p.ch[x.ci];const k=MFK[x.k]||MFK.txt;
+ if(!R||!R.mf)return;mfCur={i,x,k:G?gk:null};let ps;if(G){ps=[];const a=I.seq.indexOf(G[2]),z=I.seq.indexOf(G[4]);for(let q=a;q<=z;q++){const id=I.seq[q],L=((await mfPartData(I.it[id].p))[id]||[]).slice(q===a?G[3]:0,q===z?G[5]:undefined);if(q>a)ps.push(['h',mfClean(I.it[id].t)]);ps.push(...L)}if(!R||!R.mf||mfCur.k!==gk)return}else ps=d[i]||[];const FN=[];const M=mfS();const p=I.parts.find(q=>q.id===x.p),ch=p.ch[x.ci];const k=MFK[x.k]||MFK.txt;
  const re=hl?mfRe(hl):null;const fmt=t=>{let h=esc(t);if(re)h=h.replace(re,m=>`<mark>${m}</mark>`);return h};
  let body='',grp=false;
- ps.forEach(([ty,t],n)=>{if(ty==='d'){if(!grp){body+='<div class="mfdua">';grp=true}body+=`<p data-j="${n}">${fmt(t)}</p>`;return}
+ ps.forEach(([ty,t0],n)=>{if(mfJunk(t0))return;if(ty==='n'&&!re&&mfNote(t0)){FN.push(t0);return}const t=mfTidy(t0);if(ty==='h'){if(grp){body+='</div>';grp=false}body+=`<h2 class="mfh2" data-j="${n}">${fmt(t)}</h2>`;return}if(ty==='d'){if(!grp){body+='<div class="mfdua">';grp=true}body+=`<p data-j="${n}">${fmt(t)}</p>`;return}
   if(grp){body+='</div>';grp=false}
   if(ty==='s')body+=`<p class="mfsu" data-j="${n}">${fmt(t).replace(/\((\d{1,3})\)/g,(m,a)=>`<span class="mfa">${ar(+a)}</span>`)}</p>`;
   else body+=`<p class="mfn" data-j="${n}">${fmt(t)}</p>`});
  if(grp)body+='</div>';
- const si=I.seq.indexOf(i),prev=I.it[I.seq[si-1]],next=I.it[I.seq[si+1]];const fav=M.fav.some(f=>f.i===i);
+ const si=I.seq.indexOf(i),prev=I.it[I.seq[si-1]],next=I.it[I.seq[si+1]];const fav=M.fav.some(f=>G?f.k===gk:f.i===i&&!f.k);const gn=G?MGN[gk]:null,nv=(k,l,c)=>k?`<button data-mge="${k}"><small>${l}</small><b>${esc(MGE[k][0])}</b><i class="ph-bold ph-caret-${c}"></i></button>`:'<span></span>';
  const [pl]=mfSplit(p.t),[cl,cd]=mfSplit(ch.t);
  $('#mfv').innerHTML=`<div class="mfbar"><span class="mimm"><button data-act="rclose" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><button data-act="fs" aria-label="خروج من ملء الشاشة"><i class="ph-bold ph-arrows-in"></i></button></span><button data-mffs="-1" aria-label="تصغير الخط"><i class="ph-bold ph-text-aa"></i><small>−</small></button><button data-mffs="1" aria-label="تكبير الخط"><i class="ph-bold ph-text-aa"></i><small>+</small></button><button data-mffont="1" aria-label="نوع الخط"><i class="ph-duotone ph-text-t"></i><span id="mffn">${M.font==='Amiri'?'أميري':M.font==='Noto Naskh Arabic'?'نسخ':'كالم'}</span></button><span class="sp"></span><button data-mfaud="1" aria-label="استمع للدعاء"><i class="ph-duotone ph-headphones"></i></button><button data-mffind="1" aria-label="بحث بالصفحة"><i class="ph-bold ph-magnifying-glass"></i></button><button data-mffav="1" class="${fav?'on':''}" aria-label="حفظ"><i class="ph-${fav?'fill':'duotone'} ph-bookmark-simple"></i></button><button data-mfcopy="1" aria-label="نسخ"><i class="ph-duotone ph-copy"></i></button></div>
  <div class="mffind" id="mffind" hidden><i class="ph-duotone ph-magnifying-glass"></i><input id="mffq" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث بهذه الصفحة…"><span id="mffc"></span><button data-mffn="1" aria-label="السابق"><i class="ph-bold ph-caret-up"></i></button><button data-mffn="-1" aria-label="التالي"><i class="ph-bold ph-caret-down"></i></button><button data-mffx="1" aria-label="إغلاق"><i class="ph-bold ph-x"></i></button></div><div class="mfaud" id="mfaud" hidden></div><div class="mfprog"><b id="mfpb"></b></div>
  <div class="mfwrap" style="--mfs:${M.fs}px;--mff:'${M.font}'">
- <header class="mfhead"><span class="mfchip mfk-${x.k}"><i class="ph-duotone ph-${k[1]}"></i>${k[0]}</span><h1>${esc(mfClean(x.t))}</h1><p>${esc(pl||p.g)} · ${esc(cl||cd.slice(0,40))}</p><div class="mfsep"><i></i><i class="ph-fill ph-star-four"></i><i></i></div></header>
- <article class="mfart">${body||'<p class="mfn">لا يوجد نص.</p>'}</article>
+ <header class="mfhead"><span class="mfchip mfk-${x.k}"><i class="ph-duotone ph-${k[1]}"></i>${k[0]}</span><h1>${esc(mfClean(x.t))}</h1><p>${G?esc(gn.c)+(G[7]?'<br>'+esc(G[7]):''):`${esc(pl||p.g)} · ${esc(cl||cd.slice(0,40))}`}</p><div class="mfsep"><i></i><i class="ph-fill ph-star-four"></i><i></i></div></header>
+ <article class="mfart">${body||'<p class="mfn">لا يوجد نص.</p>'}</article>${FN.length?`<details class="mffn"><summary>هوامش الطبعة، ${ar(FN.length)}</summary>${FN.map(t=>`<p>${esc(mfTidy(t))}</p>`).join('')}</details>`:''}${G?`<button class="mgfull" data-mfopen="${i}">اقرأ الفصل كاملاً بالكتاب</button>`:''}
  <div class="mfsep end"><i></i><i class="ph-fill ph-star-four"></i><i></i></div>
- <nav class="mfnav">${next?`<button data-mfopen="${next.i}"><small>التالي</small><b>${esc(mfLabel(next))}</b><i class="ph-bold ph-caret-left"></i></button>`:'<span></span>'}${prev?`<button data-mfopen="${prev.i}"><i class="ph-bold ph-caret-right"></i><small>السابق</small><b>${esc(mfLabel(prev))}</b></button>`:'<span></span>'}</nav></div>`;
+ <nav class="mfnav">${G?nv(gn.n,'التالي','left')+nv(gn.p,'السابق','right'):next?`<button data-mfopen="${next.i}"><small>التالي</small><b>${esc(mfLabel(next))}</b><i class="ph-bold ph-caret-left"></i></button>`:'<span></span>'}${G?'':prev?`<button data-mfopen="${prev.i}"><i class="ph-bold ph-caret-right"></i><small>السابق</small><b>${esc(mfLabel(prev))}</b></button>`:'<span></span>'}</nav></div><div class="mgts" id="mgts" hidden></div><div class="mgdk"><button data-mgts="1"><i class="ph-duotone ph-hands-praying"></i><span>مسبحة</span></button><button data-mgas="1"><i class="ph-bold ph-caret-down"></i><span>تمرير هادئ</span></button><button data-mgfin="1" class="${mfDn().includes(G?gk:i)?'on':''}"><i class="ph-duotone ph-check-circle"></i><span>${mfDn().includes(G?gk:i)?'أتممتها اليوم':'أتممتها'}</span></button></div>`;
  const v=$('#mfv');v.scrollTop=0;
  if(j>0||hl){const el=v.querySelector(`[data-j="${j||0}"]`);if(el){requestAnimationFrame(()=>{v.scrollTop+=el.getBoundingClientRect().top-v.getBoundingClientRect().top-v.querySelector('.mfbar').offsetHeight-14;el.classList.add('mfhit');setTimeout(()=>el.classList.remove('mfhit'),2200)})}}
- v.onscroll=()=>{const pb=$('#mfpb');if(pb)pb.style.transform=`scaleX(${Math.min(1,v.scrollTop/Math.max(1,v.scrollHeight-v.clientHeight))})`;clearTimeout(mfST);mfST=setTimeout(mfSavePos,350)};
- M.last={i,j:j||0};save()}
+ let dy=v.scrollTop;v.onscroll=()=>{const dk=v.querySelector('.mgdk'),y=v.scrollTop;if(dk&&Math.abs(y-dy)>10){dk.classList.toggle('hid',y>dy&&!asV&&$('#mgts').hidden&&y+v.clientHeight<v.scrollHeight-120);dy=y}const pb=$('#mfpb');if(pb)pb.style.transform=`scaleX(${Math.min(1,v.scrollTop/Math.max(1,v.scrollHeight-v.clientHeight))})`;clearTimeout(mfST);mfST=setTimeout(mfSavePos,350)};
+ M.last={i,j:j||0,...(G?{k:gk}:{})};save()}
 function mfSavePos(){const v=$('#mfv');if(!v||!mfCur)return;const y=v.getBoundingClientRect().top+v.querySelector('.mfbar').offsetHeight+20;let jj=0;for(const el of v.querySelectorAll('[data-j]')){if(el.getBoundingClientRect().top>y)break;jj=+el.dataset.j}
- const M=mfS();M.last={i:mfCur.i,j:jj};M.pos[mfCur.i]=jj;save()}
+ const M=mfS();M.last={i:mfCur.i,j:jj,...(mfCur.k?{k:mfCur.k}:{})};M.pos[mfCur.k||mfCur.i]=jj;save()}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-mfopen],[data-mfpart],[data-mfback],[data-mfg],[data-mffam],[data-mfidx],[data-mfk],[data-mfdl],[data-mffs],[data-mffont],[data-mffav],[data-mfcopy],[data-mfqx],[data-mfhome],[data-mfch]');if(!b)return;const D=b.dataset;
  if(D.mfhome){openMf(0);return}
  if(D.mfopen){e.preventDefault();buzz();mfRead(D.mfopen,+(D.mfj||0),D.mfhl||'');return}
  if(D.mfpart){mfPart=+D.mfpart;$('#view').scrollTop=0;render();return}
- if(D.mfback){mfPart=0;render();const t=$('#mfidx');if(t)t.scrollIntoView();return}
+ if(D.mfback){if(mfPart){mfPart=0;mfSec='book';$('#view').scrollTop=0;render();return}mfSec='';mfSub=-1;render();$('#view').scrollTop=mfHY;return}
  if(D.mfch){const t=$('#mfch'+D.mfch);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(D.mfg){mfG=D.mfg;const y=$('#view').scrollTop;render();$('#view').scrollTop=y;return}
  if(D.mffam){mfFamAll=!mfFamAll;const y=$('#view').scrollTop;render();$('#view').scrollTop=y;return}
- if(D.mfidx){const t=$('#mfidx');if(t)t.scrollIntoView({behavior:'smooth'});return}
+ 
  if(D.mfk){mfG='m';const pid={dua:2,ziy:4,sal:3}[D.mfk];if(pid){mfPart=pid;$('#view').scrollTop=0;render()}return}
  if(D.mfqx){mfQ='';const qi=$('#mfq');if(qi){qi.value='';qi.focus()}b.hidden=true;mfSearch('');return}
  if(D.mfdl){if(mfDl)return;mfDl=1;b.classList.add('busy');try{await mfLoadAll((a,n)=>{const s=$('#mfdls');if(s)s.textContent=`جارٍ الحفظ… ${ar(Math.round(a/n*100))}٪`});mfS().dl=1;save();toast('صار مفاتيح الجنان محفوظ بجهازك');if(tab==='mafatih')render()}catch(err){toast('تعذّر الحفظ، تأكد من الإنترنت');const s=$('#mfdls');if(s)s.textContent='حاول مرة ثانية'}mfDl=0;b.classList.remove('busy');return}
  const M=mfS(),w=document.querySelector('.mfwrap');
  if(D.mffs){M.fs=Math.max(16,Math.min(40,M.fs+2*(+D.mffs)));save();if(w){const v=$('#mfv'),r=v.scrollTop/Math.max(1,v.scrollHeight);w.style.setProperty('--mfs',M.fs+'px');v.scrollTop=r*v.scrollHeight}return}
  if(D.mffont){const F=['Amiri','Noto Naskh Arabic','eKalem'],L=['أميري','نسخ','كالم'];const n=(F.indexOf(M.font)+1)%F.length;M.font=F[n];save();if(w)w.style.setProperty('--mff',`'${F[n]}'`);$('#mffn').textContent=L[n];return}
- if(D.mffav&&mfCur){const k=M.fav.findIndex(f=>f.i===mfCur.i);if(k>=0){M.fav.splice(k,1);toast('انشال من المحفوظات')}else{mfSavePos();M.fav.unshift({i:mfCur.i,j:M.pos[mfCur.i]||0,t:mfLabel(mfCur.x)});toast('انحفظ بمحفوظاتي')}save();const on=k<0;b.classList.toggle('on',on);b.firstElementChild.className=`ph-${on?'fill':'duotone'} ph-bookmark-simple`;return}
+ if(D.mffav&&mfCur){const k=M.fav.findIndex(f=>mfCur.k?f.k===mfCur.k:f.i===mfCur.i&&!f.k);if(k>=0){M.fav.splice(k,1);toast('انشال من المحفوظات')}else{mfSavePos();M.fav.unshift({i:mfCur.i,j:M.pos[mfCur.k||mfCur.i]||0,t:mfCur.k?mfCur.x.t:mfLabel(mfCur.x),...(mfCur.k?{k:mfCur.k}:{})});toast('انحفظ بمحفوظاتي')}save();const on=k<0;b.classList.toggle('on',on);b.firstElementChild.className=`ph-${on?'fill':'duotone'} ph-bookmark-simple`;return}
  if(D.mfcopy){const t=[...document.querySelectorAll('.mfart p')].map(p=>p.textContent).join('\n\n');try{await navigator.clipboard.writeText((mfCur?mfClean(mfCur.x.t)+'\n\n':'')+t);toast('انسخ النص')}catch(err){toast('تعذّر النسخ')}return}
 });
 
@@ -1930,7 +2001,7 @@ $('#nav').addEventListener('transitionend',movePill);
 /* إبقاء الرئيسية حيّة: عند مغادرتها تُحفظ عناصرها كما هي، وعند الرجوع تُعاد فوراً بدل إعادة بنائها، ما لم تتغير بياناتها */
 const tabStore={};
 const homeKey=()=>{try{return JSON.stringify([S.set.ui||'',(S.nbs||[]).length,S.lib,S.days[today()]||0,S.set.goal,S.set.theme,new Date().getHours(),Object.keys(S.books).length,Object.keys(S.fav||{}).length,(S.lists||[]).length,Object.keys(S.empty||{}).length,(S.src||[]).map(x=>x.on?1:0).join('')])}catch(e){return String(Math.random())}};
-const KEEP={explore:()=>[q,curTitle,curSec&&curSec.k,results.length,JSON.stringify(rstat),fLang,fSrc,fSort,fOpen,resN,Object.keys(S.empty||{}).length].join('|'),home:()=>homeKey(),nahj:()=>Object.keys(S.empty||{}).length+'|'+S.set.theme,minhaj:()=>mhB+'|'+mhG+'|'+!!MHT[mhB]+'|'+JSON.stringify(S.mh||{}),mafatih:()=>mfPart+'|'+mfG+'|'+mfFamAll+'|'+JSON.stringify(S.mf||{})+'|'+new Date().getDay()};
+const KEEP={explore:()=>[q,curTitle,curSec&&curSec.k,results.length,JSON.stringify(rstat),fLang,fSrc,fSort,fOpen,resN,Object.keys(S.empty||{}).length].join('|'),home:()=>homeKey(),nahj:()=>Object.keys(S.empty||{}).length+'|'+S.set.theme,minhaj:()=>mhB+'|'+mhG+'|'+!!MHT[mhB]+'|'+JSON.stringify(S.mh||{}),mafatih:()=>mfPart+'|'+mfSec+'|'+mfSub+'|'+mfDay+'|'+mfMo+'.'+mfMd+'|'+JSON.stringify(S.mf||{})+'|'+today()+mfSky()};
 function render(){
  const v0=$('#view');let restored=false;
  if(KEEP[lastTab]&&tab!==lastTab&&v0.firstChild){const f=document.createDocumentFragment();while(v0.firstChild)f.appendChild(v0.firstChild);tabStore[lastTab]={f,key:KEEP[lastTab]()}}
@@ -3377,7 +3448,7 @@ function closeReader(){S.lastOpen=null;setTimeout(askBackNow,30);document.queryS
  const mins=Math.max(1,Math.round((Date.now()-rStart)/60000));
  S.days[today()]=(S.days[today()]||0)+mins;save();if(S.days[today()]>=S.set.goal)rmdDone();
  hlMode=false;closeAnn();$('#rmodal').classList.remove('on');$('#reader').classList.remove('hlm','imm','idle','pdfai');$('#raip').classList.remove('on');$('#hlb').classList.remove('on');if(pdfIO){pdfIO.disconnect();pdfIO=null}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
- $('#reader').classList.remove('on');$('#frame').innerHTML='';document.querySelectorAll('.pnl').forEach(x=>x.classList.remove('on'));R=null;
+ $('#reader').classList.remove('on');$('#frame').innerHTML='';document.querySelectorAll('.pnl').forEach(x=>x.classList.remove('on'));if(R&&R.mf&&tab==='mafatih'&&!mfQ){const V=$('#view'),y=V.scrollTop,n=document.querySelector('.mgn'),x=n&&n.scrollLeft;asSet(0);render();V.scrollTop=y;const m=document.querySelector('.mgn');if(m&&x)m.scrollLeft=x}R=null;
  /* نرجع لنفس مكان الكتاب: صفحة الاستكشاف/القسم تبقى كما هي بدون إعادة رسم، والبقية تُعاد مع حفظ موضع التمرير */
  {const v=$('#view'),y=v.scrollTop;if(tab==='explore'&&v.firstChild){}else{render();v.scrollTop=y;requestAnimationFrame(()=>{v.scrollTop=y})}}
 }

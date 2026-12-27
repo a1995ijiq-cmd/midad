@@ -1977,8 +1977,9 @@ const sbN=n=>n===0?'بدون مصادر':n===1?'مصدر واحد':n===2?'مصد
 const sbBk=n=>n===1?'كتاب واحد':n===2?'كتابين':n<11?ar(n)+' كتب':ar(n)+' كتاب';
 function sbNew(t){const n={id:'s'+Date.now().toString(36),t:t||'',u:Date.now(),src:[],off:{},out:[]};sbAll().push(n);save();return n}
 function sbAdd(n,ids){let c=0;ids.forEach(i=>{const b=getB(i);if(!b||n.src.includes(i)||n.src.length>=20)return;remember(b);n.src.push(i);c++});if(!n.t&&n.src.length)n.t=n.src.length===1?S.books[n.src[0]].t.slice(0,50):'دفتر '+S.books[n.src[0]].t.slice(0,34);n.u=Date.now();save();return c}
-const sbData=async()=>{if(sbD&&sbD.id===sbId)return sbD;const d=await IDB.get('sb:'+sbId).catch(()=>null);return sbD={id:sbId,o:(d&&d.o)||{},chat:(d&&d.chat)||[]}};
-const sbSave=()=>sbD&&IDB.set('sb:'+sbD.id,{o:sbD.o,chat:sbD.chat.slice(-30)}).catch(()=>{});
+let sbDP=null;/* نسخة وحدة بالذاكرة لكل دفتر: القراءات المتزامنة تشترك بنفس الطلب حتى ما تضيع نتيجة */
+const sbData=()=>{const id=sbId;if(sbD&&sbD.id===id)return Promise.resolve(sbD);if(sbDP&&sbDP.id===id)return sbDP.p;const p=IDB.get('sb:'+id).catch(()=>null).then(d=>{const D={id,o:(d&&d.o)||{},chat:(d&&d.chat)||[]};if(sbId===id)sbD=D;if(sbDP&&sbDP.p===p)sbDP=null;return D});sbDP={id,p};return p};
+const sbSave=(D=sbD)=>D&&IDB.set('sb:'+D.id,{o:D.o,chat:D.chat.slice(-30)}).catch(()=>{});
 /* ---------- اختيار الكتب من أي مكان بالتطبيق: الضغط على الكتاب يحدده بدل ما يفتحه ---------- */
 function sbPickOn(to){sbPick={to:to||''};sbSel.clear();document.body.classList.add('sbpk');sbBar();closeSheet();if(!['library','explore','home'].includes(tab)||tab==='srcbook')go(Object.keys(S.books||{}).length>2?'library':'explore')}
 function sbPickOff(){sbPick=null;sbSel.clear();document.body.classList.remove('sbpk');const b=$('#sbbar');if(b)b.remove();const st=$('#sbpks');if(st)st.textContent=''}
@@ -2025,7 +2026,7 @@ async function sbJump(i,p){const c=await IDB.get('askbk:'+i).catch(()=>null),x=c
 const sbCov=c=>c<96?`<p class="sbcov"><i class="ph-duotone ph-info"></i> الكتب طويلة، فقرأ ${ar(c)}٪ من نصها، موزعة من أولها لآخرها.</p>`:'';
 async function sbMake(k){const n=sbCur();if(!n||sbRun)return;await gnbCfg();if(gNeed(n.id,k))return;if(!sbOn(n).length){toast('شغّل مصدر واحد على الأقل');return}const D=await sbData(),id='o'+Date.now().toString(36);sbRun={id,k,nb:n.id,st:'يقرأ المصادر'};sbOut=id;sbCard=0;render();$('#view').scrollTop=0;
  try{const c=await sbCtx(n,k,'');if(!c)throw new Error('ولا كتاب من المختارة بيه نص ينقرا. ضيف كتاب نصي، أو أرسلها لنوت بوك.');sbRun&&(sbRun.st='يكتب '+SBK[k][0]);sbLive();const r=await sbCall({kind:k,ctx:c.ctx,books:c.books},t=>{if(!sbRun)return;sbRun.t=t;sbLive()});
-  const o={k,cov:c.cov,src:[...n.src],...(r.items?{items:r.items.slice(0,20)}:{t:r.text})};D.o[id]=o;if(sbD!==D)IDB.set('sb:'+D.id,{o:D.o,chat:D.chat}).catch(()=>{});else sbSave();n.out.push({id,k,t:SBK[k][0],at:Date.now()});n.u=Date.now();save();sbRun=null}
+  const o={k,cov:c.cov,src:[...n.src],...(r.items?{items:r.items.slice(0,20)}:{t:r.text})};D.o[id]=o;await sbSave(D);n.out.push({id,k,t:SBK[k][0],at:Date.now()});n.u=Date.now();save();sbRun=null}
  catch(e){sbRun=null;if(sbOut===id&&tab==='srcbook'){sbOut='';render();sbErr(e)}return}
  if(tab==='srcbook'&&sbOut===id)render();else toast(SBK[k][0]+' جاهز بالدفتر')}
 const sbErr=e=>{const c=$('#sbchat');if(c){c.insertAdjacentHTML('afterbegin',`<div class="sberr" role="alert"><i class="ph-duotone ph-warning"></i><span>${esc(e.message)}</span>${e.code==='login'||e.st===401?'<button data-gin="1">دخول</button>':''}</div>`);c.scrollIntoView({block:'center'})}else toast(e.message)};
@@ -2038,10 +2039,11 @@ const sbCards=(n,o)=>{const x=o.items[sbCard]||o.items[0];return `<div class="sb
 /* ---------- الحوار ---------- */
 function sbChat(){const e=$('#sbchat'),n=sbCur();if(!e||!n||!sbD||sbD.id!==n.id)return;const er=e.querySelector('.sberr');e.innerHTML=(er?er.outerHTML:'')+[...sbD.chat].reverse().slice(0,8).map((m,i)=>`<details class="sbqa" ${i===0?'open':''}><summary>${esc(m.q)}</summary>${m.a?`<article class="sbart">${sbFmt({...n,src:m.src||n.src},m.a)}</article>`:''}${m.st?`<p class="sbwait"><span class="spin">◌</span> ${esc(m.st)}</p>`:m.cov!=null?sbCov(m.cov):''}</details>`).join('')}
 async function sbAsk(q){const n=sbCur();q=q.trim();if(!n||!q||sbRun)return;await gnbCfg();if(gNeed(n.id,'q:'+q)){$('#sbq').value=q;return}if(!sbOn(n).length){toast('شغّل مصدر واحد على الأقل');return}const D=await sbData(),m={q,a:'',st:'يدوّر بالمصادر',src:[...n.src]};sbRun={ask:1};const hist=D.chat.filter(x=>x.a).slice(-3).map(x=>({q:x.q,a:x.a}));D.chat.push(m);sbChat();let T=0;
- try{const c=await sbCtx(n,'ask',q);if(!c)throw new Error('ولا كتاب من المختارة بيه نص ينقرا.');const r=await sbCall({kind:'ask',q,hist,ctx:c.ctx,books:c.books},t=>{m.a=t;m.st='يكتب';if(!T)T=setTimeout(()=>{T=0;if(m.st)sbChat()},160)});m.a=r.text;m.cov=c.cov;delete m.st;n.u=Date.now();save();sbRun=null;IDB.set('sb:'+D.id,{o:D.o,chat:D.chat.slice(-30)}).catch(()=>{});sbChat()}
+ try{const c=await sbCtx(n,'ask',q);if(!c)throw new Error('ولا كتاب من المختارة بيه نص ينقرا.');const r=await sbCall({kind:'ask',q,hist,ctx:c.ctx,books:c.books},t=>{m.a=t;m.st='يكتب';if(!T)T=setTimeout(()=>{T=0;if(m.st)sbChat()},160)});m.a=r.text;m.cov=c.cov;delete m.st;n.u=Date.now();save();sbRun=null;sbSave(D);sbChat()}
  catch(e){sbRun=null;D.chat.splice(D.chat.indexOf(m),1);sbChat();sbErr(e);const i=$('#sbq');if(i&&!i.value)i.value=q}}
 /* ---------- نوت بوك: كل مستخدم بحسابه. رمز الدخول بذاكرة الجلسة فقط ---------- */
-let GC,GU=null;const gnbCfg=async()=>{if(GC!==undefined)return GC;try{const j=await getJSON('/api/gnb/config',8000);GC=j.client||null;GU=j.user||null}catch(e){return null}return GC};
+let GC,GU=null,gCP=null;/* طلب واحد مشترك، حتى قراءة قديمة ما تمسح دخول جديد */
+const gnbCfg=()=>GC!==undefined?Promise.resolve(GC):(gCP=gCP||getJSON('/api/gnb/config',8000).then(j=>{GC=j.client||null;GU=j.user||null;return GC}).catch(()=>null).finally(()=>{gCP=null}));
 const gFirst=()=>GU?(GU.n||GU.e||'').split(/[\s@]/)[0]:'';
 const G_LOGO='<i class="ph-bold ph-google-logo"></i>';let gBusy='';
 function sbGP(n){const ids=n.src.filter(i=>S.books[i]),g=n.g,sent=g?ids.filter(i=>g.m[i]&&g.m[i].st!=='FAILED').length:0,left=ids.length-sent;

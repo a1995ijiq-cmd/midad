@@ -270,7 +270,7 @@ async function aiHandler(request, env) {
 }
 
 /* ===== دفتر المصادر: ملخص ودليل دراسة وأسئلة وبطاقات ومقارنة من عدة كتب سوية =====
-   التعليمات تبقى بالخادم. المفتاح: مفتاح المستخدم إذا أرسله (يمر ولا ينحفظ)، وإلا مفتاح التطبيق بحد نص أصغر */
+   التعليمات تبقى بالخادم، والمستخدم يدخل بحساب Google */
 const SB_RULE = `أنت باحث دقيق داخل تطبيق «مداد». أمامك مقاطع من عدة كتب عربية، وكل مقطع يبدأ بوسم مثل [2.14]: الرقم الأول رقم الكتاب، والثاني رقم الصفحة أو المقطع فيه.
 قواعد ثابتة:
 - اعتمد على المقاطع وحدها. لا تضف معلومة أو رواية أو تاريخاً أو اقتباساً غير موجود فيها.
@@ -289,13 +289,11 @@ const SB_KIND = {
 async function sbHandler(request, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   if (request.method !== 'POST') return J({ error: 'method' }, 405);
-  const own = (request.headers.get('x-gemini-key') || '').trim();
-  if (own && !/^[A-Za-z0-9_.\-]{20,120}$/.test(own)) return J({ error: 'key', message: 'شكل المفتاح مو صحيح.' }, 400);
-  const key = own || env.GEMINI_API_KEY; if (!key) return J({ error: 'not_configured', message: 'المساعد غير مفعّل هنا. ضيف مفتاح Gemini المجاني مالتك.' }, 503);
+  const key = env.GEMINI_API_KEY; if (!key) return J({ error: 'not_configured', message: 'المساعد بعده ما مفعّل على هذا الرابط.' }, 503);
+  if (gReady(env)) { if (request.headers.get('origin') !== new URL(request.url).origin) return J({ error: 'origin' }, 403); if (!await gSess(request, env)) return J({ error: 'login', message: 'سجّل بحساب Google أول.' }, 401); }
   let b; try { b = await request.json() } catch { return J({ error: 'bad json' }, 400) }
-  if (b.test) { const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key } }); return r.ok ? J({ ok: true }) : J({ error: 'key', message: r.status === 429 ? 'المفتاح صحيح بس وصل حده، جرّبه بعد شوية.' : 'Google ما قبلت المفتاح. انسخه كامل من AI Studio.' }, 400); }
   const kind = Object.prototype.hasOwnProperty.call(SB_KIND, b.kind) ? b.kind : null; if (!kind) return J({ error: 'kind' }, 400);
-  const MAXC = own ? 420000 : 130000; let text = '', used = 0;
+  const MAXC = 200000; let text = '', used = 0;
   const books = (Array.isArray(b.books) ? b.books : []).slice(0, 20).map((x, i) => `[${i + 1}] ${String(x).slice(0, 180)}`).join('\n');
   for (const c of (Array.isArray(b.ctx) ? b.ctx : []).slice(0, 900)) { if (!c || !/^\d{1,2}\.\d{1,5}$/.test(String(c.r)) || !c.t) continue; const t = String(c.t).slice(0, 4000); if (used + t.length > MAXC) break; text += `\n[${c.r}]\n${t}\n`; used += t.length }
   if (used < 80) return J({ error: 'no_text', message: 'ماكو نص كافي بالمصادر المختارة.' }, 422);
@@ -313,27 +311,52 @@ async function sbHandler(request, env) {
     const dec = new TextDecoder(), en = new TextEncoder(); let buf = '';
     return new Response(r.body.pipeThrough(new TransformStream({ transform(ch, ctl) { buf += dec.decode(ch, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:')) continue; try { const j = JSON.parse(l.slice(5)); const t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join(''); if (t) ctl.enqueue(en.encode(t)) } catch (e) { } } } })), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   }
-  return J({ error: 'provider', message: quota ? (own ? 'وصل مفتاحك حده المجاني. انتظر دقيقة، أو جرّب باچر إذا خلص حد اليوم.' : 'خلص الحد المجاني المشترك لليوم. ضيف مفتاحك المجاني وكمّل على حصتك.') : busy ? 'خوادم Gemini مضغوطة، جرّب بعد دقيقة.' : 'ما كدر Gemini يجاوب: ' + last.slice(0, 160) }, 502);
+  return J({ error: 'provider', message: quota ? 'المساعد وصل حده المجاني. انتظر دقيقة، أو جرّب باچر إذا خلص حد اليوم.' : busy ? 'خوادم Gemini مضغوطة، جرّب بعد دقيقة.' : 'ما كدر Gemini يجاوب: ' + last.slice(0, 160) }, 502);
 }
 /* ===== الربط بنوت بوك (Gemini Notebook API) بحساب كل مستخدم =====
    تسجيل رسمي من Google (رمز + PKCE). المفتاح السري بإعدادات الخادم فقط، ورمز المستخدم يمر ولا ينحفظ عندنا */
 const GNB = 'https://notebook.googleapis.com';
+/* جلسة المستخدم: كوكي HttpOnly مشفّر (AES-GCM) بمتصفحه هو، بيه رمز التجديد والاسم. ماكو قاعدة بيانات ولا نسخة عندنا */
+const gEnv = env => ({ id: String(env.GOOGLE_CLIENT_ID || '').trim(), sec: String(env.GOOGLE_CLIENT_SECRET || '').trim() });
+const gReady = env => { const g = gEnv(env); return !!(g.id && g.sec) };
+const gKey = async env => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('midad-session:' + gEnv(env).sec)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+const g64 = b => { let t = ''; for (const x of new Uint8Array(b)) t += String.fromCharCode(x); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '') };
+const gUn = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const gCookie = (v, age) => `__Host-mds=${v}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
+async function gSeal(o, env) { const iv = crypto.getRandomValues(new Uint8Array(12)); return g64(iv) + '.' + g64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await gKey(env), new TextEncoder().encode(JSON.stringify(o)))) }
+async function gSess(request, env) {
+  const m = (request.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-mds=([\w-]+)\.([\w-]+)/); if (!m || !gReady(env)) return null;
+  try { const o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: gUn(m[1]) }, await gKey(env), gUn(m[2])))); return o.x > Date.now() ? o : null } catch (e) { return null }
+}
+const gTk = new Map();
+async function gAccess(o, env) {
+  const c = gTk.get(o.sub); if (c && c.r === o.r && c.x > Date.now() + 6e4) return c.t;
+  const g = gEnv(env), r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: g.id, client_secret: g.sec, refresh_token: o.r, grant_type: 'refresh_token' }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) return null;
+  if (gTk.size > 200) gTk.clear(); gTk.set(o.sub, { t: j.access_token, r: o.r, x: Date.now() + (+j.expires_in || 3600) * 1000 }); return j.access_token;
+}
 async function gnbApi(request, url, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-  const p = url.pathname.slice('/api/gnb/'.length), id = String(env.GOOGLE_CLIENT_ID || '').trim(), sec = String(env.GOOGLE_CLIENT_SECRET || '').trim();
-  if (p === 'config') return J({ ok: true, client: id && sec ? id : null });
-  if (request.method !== 'GET' && request.headers.get('origin') && request.headers.get('origin') !== url.origin) return J({ error: 'origin' }, 403);
+  const p = url.pathname.slice('/api/gnb/'.length), { id, sec } = gEnv(env);
+  if (p === 'config') { const o = await gSess(request, env); return J({ ok: true, client: gReady(env) ? id : null, user: o ? { n: o.n, e: o.e, nb: !!o.nb } : null }) }
+  if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return J({ error: 'origin' }, 403);
   const pass = async r => new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   try {
     if (p === 'token' && request.method === 'POST') {
-      if (!id || !sec) return J({ error: 'not_configured' }, 503);
+      if (!gReady(env)) return J({ error: 'not_configured' }, 503);
       const b = await request.json(); if (!/^[\w\-.~]{43,128}$/.test(b.verifier || '')) return J({ error: 'verifier' }, 400);
       const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(b.code || ''), client_id: id, client_secret: sec, redirect_uri: url.origin + '/', grant_type: 'authorization_code', code_verifier: b.verifier }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) return J({ error: j.error || 'token' }, 400);
-      return J({ ok: true, token: j.access_token, exp: +j.expires_in || 3600, scope: j.scope || '' });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token || !j.id_token) return J({ error: j.error || 'token' }, 400);
+      /* id_token وصل من Google مباشرة عبر TLS، فقراءته تكفي */
+      const u = JSON.parse(new TextDecoder().decode(gUn(j.id_token.split('.')[1]))); if (u.aud !== id) return J({ error: 'aud' }, 400);
+      const nb = /auth\/notebook(\s|$)/.test(j.scope || ''), days = 180, o = { sub: u.sub, n: String(u.name || '').slice(0, 80), e: String(u.email || '').slice(0, 120), r: j.refresh_token || '', nb, x: Date.now() + days * 864e5 };
+      gTk.set(o.sub, { t: j.access_token, r: o.r, x: Date.now() + (+j.expires_in || 3600) * 1000 });
+      const res = J({ ok: true, user: { n: o.n, e: o.e, nb } }); res.headers.append('set-cookie', gCookie(await gSeal(o, env), days * 86400)); return res;
     }
-    const auth = request.headers.get('authorization') || ''; if (!/^Bearer [\w\-.~+/=]{20,4096}$/.test(auth)) return J({ error: 'auth' }, 401);
-    if (p === 'revoke' && request.method === 'POST') { await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: auth.slice(7) }) }); return J({ ok: true }) }
+    const me = await gSess(request, env);
+    if (p === 'logout' && request.method === 'POST') { if (me && me.r) await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: me.r }) }).catch(() => { }); if (me) gTk.delete(me.sub); const res = J({ ok: true }); res.headers.append('set-cookie', gCookie('', 0)); return res }
+    const tok = me && await gAccess(me, env); if (!tok) { const res = J({ error: 'auth' }, 401); if (me) res.headers.append('set-cookie', gCookie('', 0)); return res }
+    const auth = 'Bearer ' + tok;
     const ID = '[A-Za-z0-9_\\-]{6,80}';
     if (request.method === 'GET' && new RegExp(`^v1/notebooks(/${ID}(/sources(/${ID})?)?)?$`).test(p)) return pass(await fetch(`${GNB}/${p}${/(notebooks|sources)$/.test(p) ? '?pageSize=100' : ''}`, { headers: { authorization: auth } }));
     if (request.method === 'POST' && p === 'v1/notebooks') { const b = await request.json(); return pass(await fetch(`${GNB}/v1/notebooks`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: String(b.name || 'مداد').slice(0, 200) }) })) }

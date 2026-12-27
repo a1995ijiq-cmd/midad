@@ -10,7 +10,9 @@ const norm=s=>String(s).toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]
 const isAr=s=>/[؀-ۿ]/.test(s||'');
 const strip=h=>{try{return new DOMParser().parseFromString(String(h||''),'text/html').body.textContent.trim()}catch(e){return ''}};
 const first=v=>Array.isArray(v)?v[0]:v;
-const dayKey=o=>{const d=new Date();d.setDate(d.getDate()-o);return d.toISOString().slice(0,10)};
+/* مفتاح اليوم بتوقيت جهاز المستخدم: اليوم الجديد يبدي ١٢ بالليل عنده مو بتوقيت غرينتش */
+const lDay=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dayKey=o=>{const d=new Date();d.setDate(d.getDate()-o);return lDay(d)};
 const today=()=>dayKey(0);
 const ago=t=>{if(!t)return 'لم تتم المزامنة';const m=Math.round((Date.now()-t)/6e4);return m<1?'الآن':m<60?`منذ ${ar(m)} د`:m<1440?`منذ ${ar(Math.round(m/60))} س`:`منذ ${ar(Math.round(m/1440))} يوم`};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2000)};
@@ -610,9 +612,9 @@ const mfRow=x=>{const k=MFK[x.k]||MFK.txt;return `<button class="mfrow" data-mfo
 function mfHijri(){try{return new Intl.DateTimeFormat('ar-IQ-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date())}catch(e){return ''}}
 /* ===== مفاتيح الجنان: الأبواب والتقويم والبرنامج اليومي. النصوص من الكتاب نفسه، وmf/guide.json يحدد وين يبدي ووين يخلص كل دعاء =====
    المادة: [عنوان، نوع، من بند، من فقرة، إلى بند، إلى فقرة، طول، متى] */
-let MFG=null,mfSec='',mfSub=-1,mfDay=-1,mfMo=0,mfMd=0,mfDone0='';const MGE={},MGN={};
+let MFG=null,mfSec='',mfSub=-1,mfDay=-1,mfMo=0,mfMd=0;const MGE={},MGN={};
 const mgK=e=>e[2]+'.'+e[3]+'.'+e[4]+'.'+e[5];
-async function mfGuide(){if(MFG)return MFG;let d=await IDB.get('mf:g2').catch(()=>null);if(!d){const r=await fetch('/mf/guide.json');if(!r.ok)throw new Error('net');d=await r.json();IDB.set('mf:g2',d).catch(()=>{})}
+async function mfGuide(){if(MFG)return MFG;let d=await IDB.get('mf:g3').catch(()=>null);if(!d){const r=await fetch('/mf/guide.json');if(!r.ok)throw new Error('net');d=await r.json();IDB.set('mf:g3',d).catch(()=>{})}
  const reg=(L,c)=>{L.forEach((e,i)=>{const k=mgK(e);if(!MGE[k]){MGE[k]=e;MGN[k]={p:L[i-1]&&mgK(L[i-1]),n:L[i+1]&&mgK(L[i+1]),c}}})};
  d.secs.forEach(s=>s.s.forEach(u=>reg(u.i,s.t+(u.t?'، '+u.t:''))));d.wk.forEach((L,i)=>reg(L,'يوم '+MF_DAYS[i]));d.cal.forEach(x=>{const k=mgK(x.e);x.e[0]=x.t=x.t.replace(/\d+/,n=>ar(+n));if(!MGE[k]){MGE[k]=x.e;MGN[k]={c:'أعمال '+HM[x.m-1]}}});Object.keys(d.gen).forEach(m=>reg(d.gen[m],'أعمال '+HM[m-1]));reg(d.first,'عامة الشهور');return MFG=d}
 const HM=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
@@ -620,12 +622,24 @@ const HM=['محرم','صفر','ربيع الأول','ربيع الآخر','جم�
 function hij(add){const d=new Date(Date.now()+((add||0)+(mfS().off||0))*864e5);try{const p={};new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(d).forEach(x=>p[x.type]=parseInt(x.value));return p.month>0?{d:p.day,m:p.month,y:p.year}:null}catch(e){return null}}
 const calOf=(m,d,n)=>MFG.cal.filter(x=>x.m===m&&x.d.includes(d)&&(!n||x.n===n)).sort((a,b)=>(b.b||0)-(a.b||0));
 /* المناسبات اليوم؛ والليلة الهجرية تبدي من الغروب فأعمال ليلة باچر تطلع من العصر */
-function mfNow(){const h=hij(0),o=[];if(!h||!MFG)return o;calOf(h.m,h.d,'y').forEach(x=>o.push([x,'اليوم']));if(new Date().getHours()>=16){const t=hij(1);if(t)calOf(t.m,t.d,'l').forEach(x=>o.push([x,'الليلة']))}return o}
+const zyOf=(m,d,n)=>(MFG.zy||[]).filter(x=>x.m===m&&x.d.includes(d)&&(!n||x.n===n)).map(x=>MGE[mgK(x.e)]||x.e);
+const mfEve=()=>new Date().getHours()>=16;
+function mfNow(){const h=hij(0),o=[];if(!h||!MFG)return o;const add=(m,d,n,w)=>{calOf(m,d,n).forEach(x=>o.push([x.e,w]));zyOf(m,d,n).forEach(e=>o.push([e,w]))};add(h.m,h.d,'y','اليوم');if(mfEve()){const t=hij(1);if(t)add(t.m,t.d,'l','الليلة')}return o}
+/* السنة الجاية كلها: كل يوم هجري وشنو يقابله بالميلادي. تنحسب مرة باليوم */
+let mfYr=null,mfYrK='';const GMON=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+function mfYear(){const k=today()+'|'+(mfS().off||0);if(mfYr&&mfYrK===k)return mfYr;mfYrK=k;mfYr=new Map();for(let i=0;i<356;i++){const h=hij(i);if(!h)break;const q=h.m+'.'+h.d;if(!mfYr.has(q))mfYr.set(q,i)}return mfYr}
+const mfGr=n=>{const d=new Date();d.setDate(d.getDate()+n);return MF_DAYS[d.getDay()]+' '+ar(d.getDate())+' '+GMON[d.getMonth()]};
+const mfIn=n=>n===0?'اليوم':n===1?'باچر':n===2?'بعد يومين':n<11?'بعد '+ar(n)+' أيام':'بعد '+ar(n)+' يوم';
+function mfNext(){const o=[];for(const [q,n] of mfYear()){if(!n)continue;const [m,d]=q.split('.').map(Number),B=calOf(m,d).filter(x=>x.b),x=B.find(x=>x.n==='y')||B[0];if(x&&!(d===30&&x.d.includes(29)))o.push({m,d,n,x});if(o.length===3)break}return o}
+/* يتحدث وحده: يوم جديد، دخول الليل، أو رجوع للتطبيق بعد فترة */
+const mfStamp=()=>today()+mfSky()+mfEve();let mfSt='';
+function mfTick(){if(document.hidden)return;const k=mfStamp();if(!mfSt||mfSt===k){mfSt=k;return}const nd=mfSt.slice(0,10)!==k.slice(0,10);if(tab!=='mafatih'){mfSt=k;if(nd){mfDay=-1;mfMo=0}return}if(R||mfQ||mfPart)return;mfSt=k;if(nd){mfDay=-1;mfMo=0}const V=$('#view'),y=V.scrollTop;render();V.scrollTop=y}
+setInterval(mfTick,30000);['visibilitychange','pageshow','focus'].forEach(e=>(e==='visibilitychange'?document:window).addEventListener(e,()=>setTimeout(mfTick,60)));
 const mfPl=()=>{const M=mfS();if(!Array.isArray(M.plan))M.plan=[];return M.plan.filter(k=>MGE[k])};
 const mfDn=()=>{const M=mfS(),t=today();if(!M.dn||M.dn.d!==t)M.dn={d:t,k:[]};return M.dn.k};
 function mfMark(k,on){const M=mfS(),D=mfDn(),i=D.indexOf(k);if(on===undefined)on=i<0;if(on&&i<0)D.push(k);if(!on&&i>=0)D.splice(i,1);const P=mfPl();if(P.length&&P.every(x=>D.includes(x))){M.full=M.full||{};if(!M.full[today()]){M.full[today()]=1;toast('أتممت برنامج اليوم، تقبّل الله')}}save();return on}
 /* كم يوم متتالي اكتمل البرنامج */
-function mfRun(){const F=mfS().full||{},d=new Date();let n=0;const k=x=>x.toISOString().slice(0,10);if(!F[today()])d.setDate(d.getDate()-1);while(F[k(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function mfRun(){const F=mfS().full||{},d=new Date();let n=0;const k=lDay;if(!F[today()])d.setDate(d.getDate()-1);while(F[k(d)]){n++;d.setDate(d.getDate()-1)}return n}
 const mgRow=(e,x)=>{const k=mgK(e),q=MFK[e[1]]||MFK.txt,P=mfPl().includes(k),dn=mfDn().includes(k);return `<div class="mgr ${dn?'dn':''}"><button class="mgo" data-mge="${k}"><i class="ph-duotone ph-${q[1]}"></i><span><b>${esc(e[0])}</b><small>${e[7]?`<em>${esc(e[7])}</em>`:''}${mfMins(e[6])<2?'دقيقة':ar(mfMins(e[6]))+' د'}${dn?'، قرأته اليوم':''}</small></span></button><button class="mgp ${P?'on':''}" data-mgp="${k}" aria-label="${P?'شيله من برنامجي':'أضفه لبرنامجي'}" aria-pressed="${P}"><i class="ph-bold ph-${P?'check':'plus'}"></i></button></div>`};
 /* ---------- المشهد: قبة وسماء تتغير حسب الوقت، والقمر بشكله الحقيقي لهذي الليلة ---------- */
 const mfSky=()=>{const h=new Date().getHours();return h<4||h>=20?'night':h<7?'dawn':h<16?'day':h<18?'noon':'dusk'};
@@ -649,7 +663,8 @@ function mgHome(){const M=mfS(),h=hij(0),dw=mfDay<0?new Date().getDay():mfDay,N=
  return mgTop('المكتبة الإسلامية','data-act="nhome"')+`<section class="mgh ${mfSky()}">${mfScene(h)}<div class="mght"><h1>مفاتيح الجنان</h1><p>${h?`${MF_DAYS[new Date().getDay()]} ${ar(h.d)} ${HM[h.m-1]} ${ary(h.y)}`:'للمحدّث الشيخ عباس القمي'}</p></div></section>
  ${last?`<button class="mgcn" data-${last.k?`mge="${last.k}"`:`mfopen="${last.i}"`} data-mfj="${last.j||0}"><i class="ph-fill ph-book-open-text"></i><span><small>تابع من حيث وقفت</small><b>${esc(lt)}</b></span><i class="ph-bold ph-caret-left"></i></button>`:''}
  ${mgSrch()}<div id="mfbody" ${mfQ?'hidden':''}>
- ${N.length?`<section class="mgev"><h2>${N.some(x=>x[1]==='اليوم')?'مناسبة اليوم':'أعمال الليلة'}</h2>${N.map(([x,w])=>`<button data-mge="${mgK(x.e)}"><small>${w}</small><b>${esc(x.t)}</b><i class="ph-bold ph-caret-left"></i></button>`).join('')}</section>`:''}
+ ${N.length?`<section class="mgev"><h2>${N.some(x=>x[1]==='اليوم')?'مناسبة اليوم':'أعمال الليلة'}</h2>${N.map(([e,w])=>`<button data-mge="${mgK(e)}"><small>${w}</small><b>${esc(e[0])}</b><i class="ph-bold ph-caret-left"></i></button>`).join('')}</section>`:''}
+ ${(U=>U.length?`<section class="mgup"><h2>المناسبات الجاية</h2>${U.map(u=>`<button data-mgto="${u.m}.${u.d}"><span><b>${esc(u.x.t)}</b><small>${ar(u.d)} ${HM[u.m-1]}، ${u.x.n==='l'?'مساء '+mfGr(u.n-1):mfGr(u.n)}</small></span><em>${u.x.n==='l'?(u.n===1?'الليلة':mfIn(u.n-1)):mfIn(u.n)}</em></button>`).join('')}</section>`:'')(mfNext())}
  <section><h2>أعمال اليوم</h2>${mgWeek(dw)}</section>
  <section><h2>برنامجي</h2><div id="mgpl">${mgPlan()}</div></section>
  <section><h2>أبواب الكتاب</h2><div class="mgds">${MFG.secs.map(mgDoor).join('')}</div></section>
@@ -665,11 +680,11 @@ function mgSecP(){const s=MFG.secs.find(x=>x.k===mfSec),T=mgTop('مفاتيح ا
  return T+mgHd(s)+`<nav class="mgn" aria-label="أقسام ${s.t}"><button class="${mfSub<0?'on':''}" data-mgu="-1">الكل</button>${s.s.map((u,i)=>`<button class="${mfSub===i?'on':''}" data-mgu="${i}">${u.t}</button>`).join('')}</nav><div class="mgss">${s.s.map((u,i)=>mfSub>=0&&mfSub!==i?'':`<section class="mgu"><h2>${u.t}</h2>${u.d?`<p>${u.d}</p>`:''}${u.i.map(e=>mgRow(e)).join('')}</section>`).join('')}</div>`}
 /* ---------- تقويم الشهور ---------- */
 function mgMonth(){const h=hij(0);if(!mfMo){mfMo=h?h.m:1;mfMd=h?h.d:1}const A=new Map();MFG.cal.filter(x=>x.m===mfMo).forEach(x=>x.d.forEach(d=>A.set(d,Math.max(A.get(d)||0,x.b?2:1))));const G=MFG.gen[mfMo]||[],L=calOf(mfMo,mfMd),off=mfS().off||0,now=h&&h.m===mfMo;
- const nx=[...A.keys()].sort((a,b)=>a-b).find(d=>d>mfMd&&(mfMo!==9||A.get(d)===2));
+ const gn=mfYear().get(mfMo+'.'+mfMd),nx=[...A.keys()].sort((a,b)=>a-b).find(d=>d>mfMd&&(mfMo!==9||A.get(d)===2));
  return `<div class="mgms" id="mgms">${HM.map((m,i)=>`<button class="${mfMo===i+1?'on':''} ${h&&h.m===i+1?'td':''}" data-mgm="${i+1}">${m}</button>`).join('')}</div>
  <div class="mgcal" role="group" aria-label="أيام ${HM[mfMo-1]}">${Array.from({length:30},(_,i)=>i+1).map(d=>`<button class="${A.has(d)?'a'+A.get(d):''} ${now&&h.d===d?'td':''} ${mfMd===d?'on':''}" data-mgd="${d}" aria-pressed="${mfMd===d}" aria-label="${ar(d)} ${HM[mfMo-1]}${A.has(d)?'، بيه أعمال':''}">${ar(d)}</button>`).join('')}</div>
  <p class="mgleg"><span class="a2"></span>مناسبة <span class="a1"></span>أعمال خاصة</p>
- <section class="mgu"><h2>${ar(mfMd)} ${HM[mfMo-1]}${now&&h.d===mfMd?'، اليوم':''}</h2>${L.length?['l','y'].map(n=>{const Q=L.filter(x=>x.n===n);return Q.length?`<h3>${n==='l'?'الليلة':'النهار'}</h3>${Q.map(x=>mgRow(x.e)).join('')}`:''}).join(''):`<p>الكتاب ما يذكر أعمال خاصة بهذا اليوم.${G.length?' أعمال الشهر العامة بالأسفل.':''}</p>`}${nx?`<button class="mgnx" data-mgd="${nx}">الموعد الجاي: ${ar(nx)} ${HM[mfMo-1]}، ${esc(calOf(mfMo,nx)[0].t)}</button>`:''}</section>
+ <section class="mgu"><h2>${ar(mfMd)} ${HM[mfMo-1]}</h2>${gn!=null?`<p>${mfGr(gn)}، ${mfIn(gn)}</p>`:''}${L.length?['l','y'].map(n=>{const Q=L.filter(x=>x.n===n);const z=zyOf(mfMo,mfMd,n);return Q.length||z.length?`<h3>${n==='l'?'الليلة':'النهار'}</h3>${Q.map(x=>mgRow(x.e)).join('')}${z.map(e=>mgRow(e)).join('')}`:''}).join(''):`<p>الكتاب ما يذكر أعمال خاصة بهذا اليوم.${G.length?' أعمال الشهر العامة بالأسفل.':''}</p>`}${nx?`<button class="mgnx" data-mgd="${nx}">الموعد الجاي: ${ar(nx)} ${HM[mfMo-1]}، ${esc(calOf(mfMo,nx)[0].t)}</button>`:''}</section>
  ${G.length?`<section class="mgu"><h2>أعمال ${HM[mfMo-1]} العامة</h2>${G.map(e=>mgRow(e)).join('')}</section>`:''}
  <section class="mgu"><h2>عامة الشهور</h2>${MFG.first.map(e=>mgRow(e)).join('')}</section>
  <div class="mgof"><span><b>التاريخ يختلف عندك؟</b><small>قدّم أو أخّر حسب رؤية الهلال${off?`، معدّل ${off>0?'+':'−'}${ar(Math.abs(off))}`:''}</small></span><button data-mgoff="-1" aria-label="أخّر يوم" ${off<=-2?'disabled':''}>−</button><button data-mgoff="1" aria-label="قدّم يوم" ${off>=2?'disabled':''}>+</button></div>`}
@@ -685,10 +700,11 @@ function asSet(v){asV=v;cancelAnimationFrame(asR);const b=$('[data-mgas]');if(b)
 const mfNote=t=>{t=t.trim();return t.length<170&&(/^\d+\s*-\s.*(خ( ل)?|نسخة|\d+)\s*[-.]*$/.test(t)||/^\d+\s*-\s.{0,80}(رحمه الله|مع زيادة.*|مع اضافات|أي .{2,40})\.?$/.test(t)||/^[^:]{1,70}[:-]\s*خ\s*[-.]*$/.test(t)||/^(رواه .{4,40}|انظر .{4,40}|الصحيفة .{4,20}|مصباح المتهجد|من لا يحضره الفقيه.{0,10})[: ].{0,40}\d+.{0,30}\.?$/.test(t))};
 const mfJunk=t=>/^[-\s]{5,}$/.test(t)||/حواست جمع/.test(t);
 const mfTidy=t=>t.replace(/\\\.\.\./g,'…').replace(/\s*\^\\\^/g,'').replace(/\\(\[|\])/g,'$1').replace(/\s*\\\s*$/,'').replace(/\s*\\\s*/g,'\n');
-document.addEventListener('click',e=>{const b=e.target.closest('[data-mge],[data-mgs],[data-mgw],[data-mgu],[data-mgm],[data-mgd],[data-mgoff],[data-mgp],[data-mgck],[data-mgpd],[data-ts],[data-mgts],[data-mgas],[data-mgfin]');if(!b||b.disabled)return;const D=b.dataset,V=$('#view');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mge],[data-mgs],[data-mgw],[data-mgu],[data-mgm],[data-mgd],[data-mgoff],[data-mgp],[data-mgck],[data-mgpd],[data-ts],[data-mgts],[data-mgas],[data-mgfin],[data-mgto]');if(!b||b.disabled)return;const D=b.dataset,V=$('#view');
  const same=f=>{const y=V.scrollTop;f();V.scrollTop=y};
  if(D.mge){buzz();mfRead(MGE[D.mge][2],+(D.mfj||0),'',D.mge);return}
- if(D.mgs){buzz();const go=()=>{mfDone0='';mfSec=D.mgs;mfSub=-1;mfPart=0;mfHY=V.scrollTop;V.scrollTop=0;render();V.scrollTop=0};if(matchMedia('(prefers-reduced-motion:reduce)').matches){go();return}b.classList.add('op');setTimeout(go,330);return}
+ if(D.mgs){buzz();const go=()=>{mfSec=D.mgs;if(D.mgs==='month')mfMo=0;mfSub=-1;mfPart=0;mfHY=V.scrollTop;V.scrollTop=0;render();V.scrollTop=0};if(matchMedia('(prefers-reduced-motion:reduce)').matches){go();return}b.classList.add('op');setTimeout(go,330);return}
+ if(D.mgto){buzz();[mfMo,mfMd]=D.mgto.split('.').map(Number);mfSec='month';mfSub=-1;mfPart=0;mfHY=V.scrollTop;render();V.scrollTop=0;return}
  if(D.mgw){mfDay=+D.mgw;document.querySelectorAll('.mgw button').forEach((x,i)=>{x.classList.toggle('on',i===mfDay);x.setAttribute('aria-selected',i===mfDay)});const w=$('#mgwb');if(w)w.innerHTML=MFG.wk[mfDay].map(x=>mgRow(x)).join('');return}
  if(D.mgu){mfSub=+D.mgu;render();const n=document.querySelector('.mgn');if(n){const o=n.querySelector('.on');if(o)o.scrollIntoView({inline:'center',block:'nearest'});V.scrollTop=Math.min(V.scrollTop,n.offsetTop-8)}return}
  if(D.mgm){mfMo=+D.mgm;const h=hij(0);mfMd=h&&h.m===mfMo?h.d:Math.min(...MFG.cal.filter(x=>x.m===mfMo).flatMap(x=>x.d));same(mgMoD);return}
@@ -2001,7 +2017,7 @@ $('#nav').addEventListener('transitionend',movePill);
 /* إبقاء الرئيسية حيّة: عند مغادرتها تُحفظ عناصرها كما هي، وعند الرجوع تُعاد فوراً بدل إعادة بنائها، ما لم تتغير بياناتها */
 const tabStore={};
 const homeKey=()=>{try{return JSON.stringify([S.set.ui||'',(S.nbs||[]).length,S.lib,S.days[today()]||0,S.set.goal,S.set.theme,new Date().getHours(),Object.keys(S.books).length,Object.keys(S.fav||{}).length,(S.lists||[]).length,Object.keys(S.empty||{}).length,(S.src||[]).map(x=>x.on?1:0).join('')])}catch(e){return String(Math.random())}};
-const KEEP={explore:()=>[q,curTitle,curSec&&curSec.k,results.length,JSON.stringify(rstat),fLang,fSrc,fSort,fOpen,resN,Object.keys(S.empty||{}).length].join('|'),home:()=>homeKey(),nahj:()=>Object.keys(S.empty||{}).length+'|'+S.set.theme,minhaj:()=>mhB+'|'+mhG+'|'+!!MHT[mhB]+'|'+JSON.stringify(S.mh||{}),mafatih:()=>mfPart+'|'+mfSec+'|'+mfSub+'|'+mfDay+'|'+mfMo+'.'+mfMd+'|'+JSON.stringify(S.mf||{})+'|'+today()+mfSky()};
+const KEEP={explore:()=>[q,curTitle,curSec&&curSec.k,results.length,JSON.stringify(rstat),fLang,fSrc,fSort,fOpen,resN,Object.keys(S.empty||{}).length].join('|'),home:()=>homeKey(),nahj:()=>Object.keys(S.empty||{}).length+'|'+S.set.theme,minhaj:()=>mhB+'|'+mhG+'|'+!!MHT[mhB]+'|'+JSON.stringify(S.mh||{}),mafatih:()=>mfPart+'|'+mfSec+'|'+mfSub+'|'+mfDay+'|'+mfMo+'.'+mfMd+'|'+JSON.stringify(S.mf||{})+'|'+mfStamp()};
 function render(){
  const v0=$('#view');let restored=false;
  if(KEEP[lastTab]&&tab!==lastTab&&v0.firstChild){const f=document.createDocumentFragment();while(v0.firstChild)f.appendChild(v0.firstChild);tabStore[lastTab]={f,key:KEEP[lastTab]()}}

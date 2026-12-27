@@ -475,7 +475,7 @@ function observeShelves(){
  els.forEach(e=>shelfIO.observe(e));
 }
 let secFrom=null,secScroll=0,fOpen=false;
-function openSection(k,force){if(k==='abraj'&&!force){openAbraj();return}const sec=SECTIONS.find(s=>s.k===k);if(!sec)return;if(tab!=='explore'){secFrom=tab;secScroll=$('#view').scrollTop}q='';fSrc='all';fOpen=false;tab='explore';curTitle=sec.t;curSec=sec;secTab='all';authFrom=null;results=[];rstat={};render();searchAll('',{jobs:secJobs(sec),title:sec.t,sec});$('#view').scrollTop=0}
+function openSection(k,force){if(k==='abraj'&&!force){openAbraj();return}const sec=SECTIONS.find(s=>s.k===k);if(!sec)return;if(tab!=='explore'||!curTitle){secFrom=tab;secScroll=$('#view').scrollTop}q='';fSrc='all';fOpen=false;tab='explore';curTitle=sec.t;curSec=sec;secTab='all';authFrom=null;results=[];rstat={};render();searchAll('',{jobs:secJobs(sec),title:sec.t,sec});$('#view').scrollTop=0}
 const pctOf=id=>Math.round((S.lib[id]||{}).pct||0);
 
 /* ---------- نهج البلاغة: دليل منسّق للمتن وشروحه ودراساته ---------- */
@@ -1056,11 +1056,14 @@ function authorsOf(r){const m=new Map();r.forEach(b=>{String(b.a||'').split(/[،
 const auIni=n=>{const w=n.replace(/^(ال|أبو|ابو|عبد)\s?/,'').split(' ').filter(Boolean);return (w[0]||n)[0]+((w[1]||'')[0]||'')};
 const authCard=a=>{const c=pal(a.n);return `<button class="auc" data-au="${esc(a.n)}" style="--c1:${c[0]};--c2:${c[1]}"><span class="auav">${esc(auIni(a.n))}</span><span class="aucv">${a.cv.map(u=>`<img src="${esc(u)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`).join('')}</span><b>${esc(a.n)}</b><small>${ar(a.c)} ${a.c>2&&a.c<11?'كتب':'كتاب'}</small></button>`};
 const auCard=(a,i)=>{const [n,d]=a,c=pal(n);return `<button class="auc cur" data-au="${esc(n)}" data-auq="${esc(a[2].join(';'))}" style="--c1:${c[0]};--c2:${c[1]};--d:${Math.min(i,14)*30}ms"><span class="auav">${esc(auIni(n))}</span><b>${esc(n)}</b><small>${esc(d)}</small><span class="augo">كتبه<i class="ph-bold ph-caret-left"></i></span></button>`};
-function openAuthor(name,qs){const base=curSec&&!curSec.au?curSec:null;authFrom={sec:curSec,title:curTitle,results,rstat,jobs:curJobs,tab:secTab,y:$('#view').scrollTop};
+function openAuthor(name,qs){const base=curSec&&!curSec.au?curSec:null;authFrom={q,from:tab,prev:curSec&&curSec.au?authFrom:null,sec:curSec,title:curTitle,results,rstat,jobs:curJobs,tab:secTab,y:$('#view').scrollTop};
  const c=pal(name);const sec={k:'au:'+AN(name),au:name,t:name,g:base?base.t:'المؤلفون',ic:'feather',c:c[1],d:`كتب ${name} المتوفرة بالعربية من كل المصادر المفتوحة`,arOnly:1,jobs:[]};const al=[...new Set([name,...(qs||[])])];sec.au=al[0];sec.aus=al;
  sec.jobs=auJobs(al);
  q='';fSrc='all';fOpen=false;tab='explore';curTitle=name;curSec=sec;secTab='all';results=[];rstat={};render();searchAll('',{jobs:sec.jobs,title:name,sec});$('#view').scrollTop=0}
-function authBack(){const f=authFrom;authFrom=null;curSec=f.sec;curTitle=f.title;results=f.results;rstat=f.rstat;curJobs=f.jobs;secTab=f.tab;stoken++;render();drawResultsNow();requestAnimationFrame(()=>{$('#view').scrollTop=f.y})}
+/* نرجّع استكشف لصفحة البحث. إذا طالعين لتبويب ثاني نفرّغ الشاشة حتى ما تنحفظ صفحة القسم على إنها صفحة استكشف */
+function exReset(leave){q='';curTitle='';curSec=null;curJobs=null;authFrom=null;secFrom=null;results=[];rstat={};stoken++;delete tabStore.explore;if(leave&&tab==='explore')$('#view').textContent=''}
+function authBack(){const f=authFrom;if(f.from!=='explore'){exReset(true);tab=f.from;render();requestAnimationFrame(()=>{$('#view').scrollTop=f.y});return}
+ authFrom=f.prev||null;q=f.q||'';curSec=f.sec;curTitle=f.title;results=f.results;rstat=f.rstat;curJobs=f.jobs;secTab=f.tab;stoken++;render();if(q||curTitle)drawResultsNow();requestAnimationFrame(()=>{$('#view').scrollTop=f.y})}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-stab],[data-au]');if(!t)return;
  if(t.dataset.au){openAuthor(t.dataset.au,t.dataset.auq?t.dataset.auq.split(';'):null);return}
  const k=t.dataset.stab;if(k===secTab)return;secTab=k;document.querySelectorAll('#stabs button').forEach(b=>{const on=b.dataset.stab===k;b.classList.toggle('on',on);const i=b.firstElementChild;i.className=i.className.replace(/ph-(fill|duotone) /,on?'ph-fill ':'ph-duotone ')});
@@ -3653,7 +3656,7 @@ function toc(){
 /* ---------- الأحداث ---------- */
 document.addEventListener('click',async ev=>{
  const t=ev.target.closest('button,[data-act],[data-qa]');if(!t)return;const d=t.dataset;
- if(d.tab){buzz();if(d.tab===tab&&t.closest('.nav')){$('#view').scrollTo({top:0,behavior:'smooth'});$('#nav').classList.remove('mini');return}if(d.lang)fLang=d.lang;go(d.tab,d.focus);return}
+ if(d.tab){buzz();if(d.tab==='explore'&&curTitle&&!q&&t.closest('.nav')){exReset();if(tab==='explore'){render();$('#view').scrollTop=0;$('#nav').classList.remove('mini');return}}if(d.tab===tab&&t.closest('.nav')){$('#view').scrollTo({top:0,behavior:'smooth'});$('#nav').classList.remove('mini');return}if(d.lang)fLang=d.lang;go(d.tab,d.focus);return}
  if(d.open){const sk=t.closest('[data-shelf-k]');if(sk){S.secHit[sk.dataset.shelfK]=(S.secHit[sk.dataset.shelfK]||0)+1}openBook(d.open);return}
  if(d.zm){const v=$('#pdfv');if(v&&v._zoom)v._zoom(d.zm);return}
  if(d.fmode){R.fmode=d.fmode;document.querySelectorAll('[data-fmode]').forEach(x=>x.classList.toggle('on',x===t));(($('#rfv')||{}).dataset||{}).q?qFind(($('#rfind')||{}).value||''):findIn(($('#rfind')||{}).value||'');return}
@@ -3777,9 +3780,9 @@ document.addEventListener('click',async ev=>{
  if(a==='close'){closeSheet()}
  else if(a==='more'){loadMore(stoken,true)}
  else if(a==='weak'){showWeak=true;resFKey='';const v=$('#view'),y=v.scrollTop;drawResultsNow();v.scrollTop=y}
- else if(a==='clrsec'){curTitle='';curSec=null;curJobs=null;results=[];rstat={};render()}
+ else if(a==='clrsec'){exReset();render()}
  else if(a==='secback'&&authFrom&&curSec&&curSec.au){authBack()}
- else if(a==='secback'){curTitle='';curSec=null;curJobs=null;results=[];rstat={};const to=secFrom||'home',y=secScroll;secFrom=null;tab=to;render();requestAnimationFrame(()=>{$('#view').scrollTop=y})}
+ else if(a==='secback'){const to=secFrom||'explore',y=secScroll;exReset(to!=='explore');tab=to;render();requestAnimationFrame(()=>{$('#view').scrollTop=y})}
  else if(a==='ftog'){fOpen=!fOpen;const fp=$('.fpanel');if(fp)fp.classList.toggle('on',fOpen);const fb=$('.fbtn');if(fb)fb.classList.toggle('on',fOpen)}
  else if(a==='addsrc'){add={step:'form'};addSheet()}
  else if(a==='scan'){add.u=$('#su').value.trim();add.n=$('#sn').value.trim();add.ok=$('#sok').checked;

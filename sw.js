@@ -1,6 +1,6 @@
 // مداد — يشتغل بدون إنترنت بعد أول فتح
-const CACHE = 'midad-v289';
-const AV = '289'; // نسخة app.js و app.css — لازم تطابق index.html
+const CACHE = 'midad-v290';
+const AV = '290'; // نسخة app.js و app.css — لازم تطابق index.html
 // كاش دائم ما ينمسح ويه التحديثات: الخطوط ومكتبات عرض PDF وإنشائه وملفات التطبيق الثابتة
 const KEEP = 'midad-keep-1';
 const CORE = ['./', './index.html', './app.css?v=' + AV, './app.js?v=' + AV, './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/ph.css', './daily.json', './fonts/ekalem.woff', './fonts/Phosphor.woff', './fonts/Phosphor-Bold.woff', './fonts/Phosphor-Fill.woff', './fonts/Phosphor-Duotone.woff'];
@@ -39,7 +39,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(fromKeep(e.request).then(r => r || fetch(e.request).then(res => putKeep(e.request, res))));
     return;
   }
-  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/') || /^\/(privacy|about)(\.html)?$/.test(url.pathname)) return;
   // الملفات الثابتة (خطوط، أيقونات، صور): من الكاش الدائم أولاً
   if (STATIC.test(url.pathname)) {
     e.respondWith(fromKeep(e.request).then(r => r || caches.match(e.request)).then(r => r || fetch(e.request).then(res => putKeep(e.request, res))));

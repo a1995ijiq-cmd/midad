@@ -344,13 +344,15 @@ const gTk = new Map();
 async function gAccess(o, env) {
   const c = gTk.get(o.sub); if (c && c.r === o.r && c.x > Date.now() + 6e4) return c.t;
   const g = gEnv(env), r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: g.id, client_secret: g.sec, refresh_token: o.r, grant_type: 'refresh_token' }) });
-  const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) return null;
+  const j = await r.json().catch(() => ({})); if (j.error === 'invalid_grant') return null; /* الإذن انسحب أو انتهى فعلاً */ if (!r.ok || !j.access_token) throw new Error('Google ما ردت هسة، جرّب بعد شوية.');
   if (gTk.size > 200) gTk.clear(); gTk.set(o.sub, { t: j.access_token, r: o.r, x: Date.now() + (+j.expires_in || 3600) * 1000 }); return j.access_token;
 }
 async function gnbApi(request, url, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   const p = url.pathname.slice('/api/gnb/'.length), { id, sec } = gEnv(env);
-  if (p === 'config') { const o = await gSess(request, env); return J({ ok: true, client: gReady(env) ? id : null, user: o ? { n: o.n, e: o.e, nb: !!o.nb } : null }) }
+  if (p === 'config') { const o = await gSess(request, env), res = J({ ok: true, client: gReady(env) ? id : null, user: o ? { n: o.n, e: o.e, nb: !!o.nb } : null });
+      /* الجلسة تتجدد وحدها مع الاستخدام، فما يطلع الي يفتح التطبيق */
+      if (o && o.x - Date.now() < 179 * 864e5) { o.x = Date.now() + 180 * 864e5; res.headers.append('set-cookie', gCookie(await gSeal(o, env), 180 * 86400)) } return res }
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return J({ error: 'origin' }, 403);
   const pass = async r => new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   try {

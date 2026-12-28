@@ -553,7 +553,7 @@ const NJ=[
   w:'رسالة تعريفية موجزة بالكتاب وجامعه وقيمته الأدبية والعلمية، والرد على من شكّك في نسبته.',
   c:['التعريف بالشريف الرضي','أدلة نسبة النصوص إلى الإمام','مكانة النهج عند الأدباء والعلماء']}];
 const NJ_HIKAM=[['قيمةُ كلِّ امرئٍ ما يُحسِنُه'],['النّاسُ أعداءُ ما جَهِلوا'],['إذا تمَّ العقلُ نقصَ الكلام'],['المرءُ مخبوءٌ تحتَ لسانه'],['لا غِنى كالعقلِ، ولا فقرَ كالجهل'],['الفرصةُ تمرُّ مرَّ السَّحاب، فانتهزوا فُرصَ الخير'],['مَن لانَ عُودُه كثُفَت أغصانُه'],['قلوبُ الرجالِ وحشيّة، فمَن تألّفها أقبلت عليه']];
-function openNahj(){tab='nahj';$('#view').scrollTop=0;render()}
+function openNahj(){tab='nahj';njA=false;$('#view').scrollTop=0;render()}
 const acoB=(id,t,a,y)=>mkB({src:'aco',key:id,t,a:a||'',year:y||'',lang:'ar',kind:'aco',ref:id,pdf:`http://mc.dlib.nyu.edu/files/books/${id}/${id}_lo.pdf`});
 /* نهج البلاغة: نص إلكتروني كامل مرتّب (نص الشريف الرضي من OpenITI) */
 const NJB=()=>mkB({src:'nahj',key:'radi',t:'نهج البلاغة',a:'الشريف الرضي — كلام أمير المؤمنين علي (ع)',lang:'ar',kind:'nahj',ref:'radi',d:'النص الكامل مرتّباً: المقدمة، الخطب، الكتب والرسائل، الحِكَم'});
@@ -581,13 +581,62 @@ function njMigrate(e,id,oldP,newP){try{const where=new Map();newP.forEach((pg,i)
  if(e.marks)e.marks=e.marks.map(m=>{const o=mkOf(m),k=o.k.split(':');const w=mapPI(+k[1],0);return w?{...o,k:`0:${w[0]}`}:o});
  const am=ANN()[id];if(am){const nm={};Object.keys(am).forEach(k=>{const q=k.split(':');const w=mapPI(+q[1],+q[2]);nm[w?`0:${w[0]}:${w[1]}`:k]=am[k]});ANN()[id]=nm}save()}catch(err){}}
 async function njGo(sec){njJump=sec||null;const b=NJB();remember(b);openReader(b.id)}
+/* ---------- نهج البلاغة بالصوت: كل خطبة ورسالة وحكمة بملفها، ومطابقة لترقيم النص عندنا ---------- */
+let NJX=null,NJU=null,njA=false,njS='khutab',njQ='',njTx=false,njC=null,njEr=0,njDrag=false;
+const NJ_AU={k:['https://nahjalbalaghah.com/dwn/kh/',3],n:['https://media.rasekhoon.net/001/na',0],h:['https://media.rasekhoon.net/001/Hekmat_',0],g:['https://media.rasekhoon.net/001/gh',0]},njUrl=f=>NJ_AU[f[0]][0]+f.slice(1).padStart(NJ_AU[f[0]][1],'0')+'.mp3';
+const NJ_SG={khutab:['الخطب','megaphone','الخطبة'],kutub:['الرسائل','envelope-simple-open','الرسالة'],hikam:['الحكم','sparkle','الحكمة']},NJ_RD={khutab:'موقع نهج البلاغة',kutub:'علي رضا جنتيان',hikam:'علي رضا جنتيان'};
+async function njX(){if(NJX)return NJX;const d=await nahjData();let j=await IDB.get('nja:v1').catch(()=>null);if(!j){const r=await fetch('/nahj-audio.json');if(!r.ok)throw new Error('net');j=await r.json();IDB.set('nja:v1',j).catch(()=>{})}const X={};
+ for(const k in NJ_SG){const it=d.secs.find(x=>x.k===k).items;X[k]=j[k].map(([n,f,s,c])=>{const a=it[n-1],st=a.b.filter(x=>typeof x==='string'),tt=(a.t||'').replace(/[()]/g,' ').replace(/^\s*و?من (خطبة|كلام|كتاب|وصية|عهد|دعاء|خطبه|حلف|كلمات)\s+(له|كتبها|كتبه|لأصحابه)?\s*(عليه السلام)?\s*:?/,'').replace(/^\s*قال عليه السلام\s*/,'').replace(/\s+/g,' ').trim();
+  return {k,n,f,s,c:c||[],t:k!=='hikam'&&tt.length>5?tt:st[0].replace(/\s+/g,' ').slice(0,k==='hikam'?90:60)+(st[0].length>60?'…':'')}})}
+ return NJX=X}
+const njItx=(k,n)=>NJX&&NJX[k].find(x=>x.n===n||x.c.includes(n)),njLb=x=>NJ_SG[x.k][2]+' '+ar(x.n),njSt=()=>S.nja||(S.nja={k:'khutab',n:1,p:0,t:0,r:1});
+function njEl(){if(NJU)return NJU;const a=NJU=document.createElement('audio');a.id='njau';a.preload='none';a.setAttribute('playsinline','');let h=$('#audhold');if(!h){h=document.createElement('div');h.id='audhold';h.hidden=true;document.body.appendChild(h)}h.appendChild(a);let last=0;
+ a.addEventListener('play',()=>{if(R&&R.audio&&!R.audio.paused)R.audio.pause();if(MFDA&&MFDA!==a&&!MFDA.paused)MFDA.pause();const q=$('#qaudio');if(q&&!q.paused){qWantPlay=false;q.pause()}MFDA=a;njMS();qMini();njPt()});
+ a.addEventListener('pause',()=>{if(!a.ended){njKeep();qMini()}njPt()});a.addEventListener('playing',()=>{njEr=0;njPt()});a.addEventListener('waiting',njPt);
+ a.addEventListener('timeupdate',()=>{if(MSA===a&&kaNeed())kaOn();njTk();if(!!$('#qmini')===(tab==='nahj'&&njA&&!$('#reader.on')))qMini();if(Date.now()-last>4000){last=Date.now();njKeep()}});
+ a.addEventListener('ended',()=>{const o=njSt();if(njC&&o.p+1<njC.f.length)njLoad(njC,o.p+1,0,true);else njStep(1,true)});
+ a.addEventListener('error',()=>{if(!a.getAttribute('src')||a._up||!njC)return;if(njEr++<4)setTimeout(()=>{const o=njSt();if(njC)njLoad(njC,o.p,o.t,true)},[800,2500,6000,12000][njEr-1]);else{toast('تعذّر تشغيل المقطع. تأكد من النت وجرّب مرة ثانية');njPt()}});return a}
+const njKeep=()=>{const o=njSt();if(njC&&NJU&&NJU.readyState){o.t=NJU.currentTime;save()}};
+function njMS(){const x=njC;if(!x)return;MFDT={t:njLb(x)+(x.k==='hikam'?'':'، '+x.t),n:'',al:'نهج البلاغة',ic:'scroll',go:()=>njOpenA(x.k)};msOn(NJU,{title:njLb(x)+'، '+x.t.slice(0,60),artist:'نهج البلاغة',album:'مداد',art:'/icons/art/dua.jpg',prev:()=>{if(NJU.currentTime>6)msSeek(NJU,0);else njStep(-1,true)},next:()=>njStep(1,true)})}
+function njLoad(x,p,t,go){const a=njEl(),o=njSt(),ch=njC!==x;njC=x;Object.assign(o,{k:x.k,n:x.n,p:p||0,t:t||0});save();a._up=0;a.src=njUrl(x.f[o.p]);a.playbackRate=a.defaultPlaybackRate=o.r||1;a.onloadedmetadata=()=>{a.playbackRate=o.r||1;if(o.t>1&&o.t<a.duration-1)a.currentTime=o.t};a._more=true;if(MFDA===a)njMS();if(go){kaOn();a.play().catch(()=>{})}if(ch)njPaint();else njPt()}
+function njStep(d,go){if(!njC)return;const O=['khutab','kutub','hikam'];let k=njC.k,L=NJX[k],i=L.indexOf(njC)+d;if(i<0||i>=L.length){const z=O[O.indexOf(k)+d];if(!z)return;L=NJX[z];i=d>0?0:L.length-1;if(njS===k)njS=z}njLoad(L[i],0,0,go)}
+async function njPlay(k,n){try{await njX()}catch(e){toast('تأكد من النت وجرّب مرة ثانية');return}const x=njItx(k,n);if(!x){toast('هذا النص ما إله تسجيل بالمصدر');return}const a=njEl();if(njC===x&&a.getAttribute('src')){if(a.paused){a._up=0;kaOn();a.play().catch(()=>{})}else{a._up=1;a.pause()}return}const o=njSt(),same=o.k===x.k&&o.n===x.n;njLoad(x,same?o.p:0,same?o.t:0,true)}
+/* الوقت الكلي للخطبة إذا تسجيلها أكثر من ملف */
+const njSec=()=>{const a=NJU,o=njSt();return a&&a.duration>0&&isFinite(a.duration)?a.duration:njC&&njC.f.length===1?njC.s:0};
+function njTk(){const p=$('#njnp');if(!p||!njC||njDrag)return;const D=njSec(),t=NJU&&NJU.readyState?NJU.currentTime:njSt().t||0,k=$('#njsk');k.value=D?t/D*1000:0;k.style.setProperty('--fill',(D?t/D*100:0)+'%');$('#njt0').textContent=auFmt(t);$('#njt1').textContent=D?auFmt(D):''}
+function njPt(){const p=$('#njnp');const on=NJU&&!NJU.paused;if(p){const b=p.querySelector('.njgo');b.innerHTML=`<i class="ph-fill ph-${on?'pause':'play'}"></i>`;b.setAttribute('aria-label',on?'إيقاف':'تشغيل');p.classList.toggle('ld',!!on&&NJU.readyState<3)}
+ document.querySelectorAll('.njal [data-nja]').forEach(b=>{const c=!!njC&&b.dataset.nja===njC.k+':'+njC.n;b.classList.toggle('cur',c);b.classList.toggle('pl',c&&!!on);if(c)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
+ document.querySelectorAll('.njls').forEach(b=>{const [k,n]=b.dataset.nja.split(':'),c=!!njC&&!!on&&njC===njItx(k,+n);b.classList.toggle('on',c);b.innerHTML=`<i class="ph-fill ph-${c?'pause':'headphones'}"></i>`});njTk()}
+const njNow=()=>{const x=njC,o=njSt();if(!x)return '';const L=NJX[x.k],i=L.indexOf(x);return `<div class="njh1"><small>${njLb(x)}${x.f.length>1?`، الجزء ${ar(o.p+1)} من ${ar(x.f.length)}`:''}</small><h2>${esc(x.t)}</h2></div>
+ <input type="range" id="njsk" min="0" max="1000" value="0" aria-label="موضع التشغيل"><div class="audtm"><span id="njt0"></span><span id="njt1"></span></div>
+ <div class="njbt"><button data-njr="1" aria-label="سرعة الصوت">${ar(o.r||1)}×</button><button data-njs="-1" aria-label="السابقة" ${x.k==='khutab'&&!i?'disabled':''}><i class="ph-bold ph-caret-right"></i></button><button class="njgo" data-njp="1" aria-label="تشغيل"><i class="ph-fill ph-play"></i></button><button data-njs="1" aria-label="التالية"><i class="ph-bold ph-caret-left"></i></button><button data-njtx="1" aria-pressed="${njTx}" aria-label="النص"><i class="ph-bold ph-article"></i></button></div>`};
+const njTxt=()=>{const x=njC;if(!x||!njTx||!NJD)return '';const it=NJD.secs.find(q=>q.k===x.k).items;return [x.n,...x.c].map(n=>it[n-1].b.map(b=>typeof b==='string'?`<p>${esc(b)}</p>`:`<h4>${esc(b.h)}</h4>`).join('')).join('')+`<button class="njrd" data-njgo="${x.k}:${x.n}"><i class="ph-duotone ph-book-open-text"></i> افتحها بالكتاب</button>`};
+function njRows(){const L=NJX[njS],w=norm(njQ.trim()),W=toLat(njQ.trim()),it=NJD.secs.find(q=>q.k===njS).items,H=w?L.filter(x=>/^\d+$/.test(W)?String(x.n).startsWith(W):norm(x.t+' '+(it[x.n-1].t||'')+' '+it[x.n-1].b.filter(b=>typeof b==='string').join(' ')).includes(w)):L;
+ return H.length?H.map(x=>`<button data-nja="${x.k}:${x.n}"><span class="n">${ar(x.n)}</span><span class="t">${esc(x.t)}</span><span class="d">${auFmt(x.s)}</span></button>`).join(''):'<p class="mut njno">ماكو نتيجة. جرّب كلمة ثانية من النص، أو رقمها.</p>'}
+const toLat=t=>String(t).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function njAudio(){const tot=k=>NJX[k].reduce((a,x)=>a+x.s,0),hr=s=>s>3600?ar(Math.round(s/3600))+(s/3600>=10.5?' ساعة':' ساعات'):ar(Math.round(s/60))+' دقيقة';
+ return mgTop('نهج البلاغة','data-njx="1"')+`<header class="njah"><h1>اسمع نهج البلاغة</h1><p>النص العربي كامل، ${hr(tot('khutab')+tot('kutub')+tot('hikam'))} من الاستماع</p></header>
+ <div id="njnp" ${njC?'':'hidden'}>${njNow()}</div><article id="njtxt" ${njTx&&njC?'':'hidden'}>${njTxt()}</article>
+ <div class="njseg" role="tablist">${Object.entries(NJ_SG).map(([k,v])=>`<button role="tab" aria-selected="${njS===k}" data-njsg="${k}"><i class="ph-duotone ph-${v[1]}"></i><b>${v[0]}</b><small>${ar(NJX[k].length)} ${k==='khutab'?'خطبة':k==='kutub'?'رسالة':'حكمة'}</small></button>`).join('')}</div>
+ <label class="njsr"><i class="ph-bold ph-magnifying-glass"></i><input id="njsr" type="search" value="${esc(njQ)}" placeholder="رقمها أو كلمة من نصها" enterkeyhint="search" autocomplete="off"></label>
+ <div class="njal">${njRows()}</div><p class="mut njcr">${njS==='khutab'?'تسجيل الخطب من <a href="https://nahjalbalaghah.com/" target="_blank" rel="noopener">موقع نهج البلاغة</a>.':'التسجيل بصوت علي رضا جنتيان، من موقع <a href="https://rasekhoon.net/media/3436/" target="_blank" rel="noopener">راسخون</a>.'} الترقيم حسب نص الكتاب داخل مداد.</p>`}
+function njPaint(){if(!(tab==='nahj'&&njA&&NJX)){njPt();return}const p=$('#njnp');if(!p)return;p.hidden=!njC;p.innerHTML=njNow();const t=$('#njtxt');t.hidden=!(njTx&&njC);t.innerHTML=njTxt();const g=document.querySelector('.njseg [aria-selected=true]');if(g&&g.dataset.njsg!==njS){const y=$('#view').scrollTop;render();$('#view').scrollTop=y}njBind();njPt()}
+function njBind(){const k=$('#njsk');if(k){k.oninput=()=>{njDrag=true;k.style.setProperty('--fill',k.value/10+'%');$('#njt0').textContent=auFmt(njSec()*k.value/1000)};k.onchange=()=>{njDrag=false;const t=njSec()*k.value/1000;njSt().t=t;if(NJU&&NJU.readyState)msSeek(NJU,t);njTk()}}
+ const i=$('#njsr');if(i)i.oninput=()=>{njQ=i.value;document.querySelector('.njal').innerHTML=njRows();njPt()}}
+async function njOpenA(k){if($('#reader').classList.contains('on'))closeReader();const y0=tab==='nahj'&&!njA?$('#view').scrollTop:0;if(k)njS=k;njA=true;njQ='';tab='nahj';render();$('#view').scrollTop=0;njOpenA.y=y0||njOpenA.y||0;try{await njX()}catch(e){njA=false;render();toast('تأكد من النت وجرّب مرة ثانية');return}if(!njC){const o=njSt(),x=njItx(o.k,o.n);if(x){njC=x;if(!k)njS=x.k}}if(tab==='nahj'&&njA){render();qMini();if(k&&njC&&njC.k===k){const c=document.querySelector('.njal .cur');if(c&&NJX[k].indexOf(njC)>3){const v=$('#view');v.scrollTop+=c.getBoundingClientRect().top-v.getBoundingClientRect().top-v.clientHeight*.55}}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-nja],[data-njx],[data-njs],[data-njp],[data-njr],[data-njtx],[data-njsg],[data-njoa]');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.nja){const [k,n]=d.nja.split(':');buzz();njPlay(k,+n)}else if(d.njx){njA=false;render();$('#view').scrollTop=njOpenA.y||0;qMini()}else if(d.njs)njStep(+d.njs,true);
+ else if(d.njp&&njC){const a=njEl();if(!a.getAttribute('src')){const o=njSt();njLoad(njC,o.p,o.t,true)}else if(a.paused){a._up=0;kaOn();a.play().catch(()=>{})}else{a._up=1;a.pause()}}
+ else if(d.njr){const o=njSt(),R0=[1,1.25,1.5,.85];o.r=R0[(R0.indexOf(o.r||1)+1)%4];save();if(NJU){NJU.playbackRate=NJU.defaultPlaybackRate=o.r}b.textContent=ar(o.r)+'×'}
+ else if(d.njtx){njTx=!njTx;njPaint()}else if(d.njsg){njS=d.njsg;njQ='';const y=$('#view').scrollTop;render();$('#view').scrollTop=y}else if(d.njoa)njOpenA(d.njoa==='1'?'':d.njoa)});
 let njF='all',njH=Math.floor(Math.random()*8),njOpen='';
 function nahj(){
+ if(njA)return NJX?(setTimeout(()=>{njBind();njPt();if($('#qmini'))qMini()},0),njAudio()):mgTop('نهج البلاغة','data-njx="1"')+'<div class="lstate"><span class="spin">◌</span><b>يجهّز التسجيلات</b></div>';
  const list=NJ.filter(x=>njF==='all'||x.ty===njF);const T=Object.fromEntries(NJ_TYPES.map(x=>[x[0],x]));
  return `<div class="njtop"><button class="ib" data-act="nhome" aria-label="رجوع"><i class="ph-bold ph-arrow-right"></i></button><span>المكتبة الإسلامية</span></div>
  <section class="njhero"><div class="njorn"></div><small>كلام أمير المؤمنين علي بن أبي طالب (ع)</small><h1>نهج البلاغة</h1><p>جمعه الشريف الرضي سنة ٤٠٠هـ، وشرحه عشرات العلماء من كل المذاهب على مدى ألف عام.</p>
   <div class="njstats"><button data-njgo="khutab"><b data-count="241">٠</b><span>خطبة</span></button><button data-njgo="kutub"><b data-count="79">٠</b><span>كتاباً ورسالة</span></button><button data-njgo="hikam"><b data-count="480">٠</b><span>حكمة</span></button></div>
-  <div class="njacts"><button class="btn" data-njread="1"><i class="ph-fill ph-book-open-text"></i> اقرأ المتن</button><button class="btn alt" data-act="njall"><i class="ph-bold ph-books"></i> كل الكتب</button></div></section>
+  <div class="njacts"><button class="btn" data-njread="1"><i class="ph-fill ph-book-open-text"></i> اقرأ المتن</button><button class="btn" data-njoa="1"><i class="ph-fill ph-headphones"></i> اسمعه كامل</button><button class="btn alt" data-act="njall"><i class="ph-bold ph-books"></i> كل الكتب</button></div></section>
  <div class="njhikma"><i class="ph-fill ph-quotes"></i><div class="njhh"><span><i class="ph-duotone ph-sun-horizon"></i>حكمة اليوم</span><small id="njhr">الحكمة ${ar(njItem()[1])}</small></div><p id="njh">${esc(njItem()[0])}</p><div class="njha"><button data-act="njnext" aria-label="حكمة أخرى"><i class="ph-bold ph-arrows-clockwise"></i></button><button data-act="njcopy" aria-label="نسخ"><i class="ph-bold ph-copy"></i></button><button data-act="njtoday" id="njhtd" ${njOff?'':'hidden'} aria-label="حكمة اليوم"><i class="ph-bold ph-calendar-check"></i></button><button class="njread" data-act="njhread"><i class="ph-fill ph-book-open-text"></i>اقرأها في الكتاب</button></div></div>
  <h2 style="margin-top:22px">دليل الكتب <small class="mut" style="font-weight:500;font-size:13px">${ar(list.length)} كتاباً</small></h2>
  <div class="chips njchips">${NJ_TYPES.map(([k,l,ic])=>`<button class="chip ${njF===k?'on':''}" data-njf="${k}"><i class="ph${njF===k?'-fill':''} ph-${ic}"></i>${l}</button>`).join('')}</div>
@@ -3239,7 +3288,7 @@ function qMiniPaint(m){const md=m.dataset.md,au=md==='d'?MFDA:$('#qaudio');if(!m
  m.classList.toggle('inrd',!!($('#reader')&&$('#reader').classList.contains('on')));qMiniDock(m);const pp=au.duration>0?au.currentTime/au.duration:0;m.style.setProperty('--qp',(pp*100).toFixed(2)+'%');
  m.querySelector('.qmp').innerHTML=au.paused?'<i class="ph-fill ph-play"></i>':'<i class="ph-fill ph-pause"></i>';m.classList.toggle('pz',au.paused);
  const box=m.querySelector('.qmay');
- if(md==='d'){const T=MFDT||{};m.querySelector('.qmsub').textContent='مفاتيح الجنان'+(T.n?' · '+T.n:'');if(box.dataset.s!=='d:'+T.t){box.dataset.s='d:'+T.t;qMiniK='';box.innerHTML=`<span class="qmtx qmname">${esc(T.t||'دعاء')}</span>`;qMiniMarq(box)}return}
+ if(md==='d'){const T=MFDT||{};m.querySelector('.qmsub').textContent=(T.al||'مفاتيح الجنان')+(T.n?' · '+T.n:'');if(box.dataset.s!=='d:'+T.t){box.dataset.s='d:'+T.t;qMiniK='';box.innerHTML=`<span class="qmtx qmname">${esc(T.t||'دعاء')}</span>`;qMiniMarq(box)}return}
  const k=qMiniAyah();const n=qNames();m.querySelector('.qmsub').textContent=n.s+(n.r?' · '+n.r:'');
  if(!k&&!qMiniK){if(box.dataset.s!==n.s){box.dataset.s=n.s;box.innerHTML=`<span class="qmtx qmname">${esc(n.s)}</span>`;qMiniMarq(box)}}
  if(k&&!QAT[k]&&!qMiniPaint.ld){const ch=+k.split(':')[0];qMiniPaint.ld=1;qget(`/quran/verses/uthmani?chapter_number=${ch}`,'q:v:'+ch).then(j=>{(j.verses||[]).forEach(v=>QAT[v.verse_key]=v.text_uthmani);qMiniK=''}).catch(()=>{}).finally(()=>{setTimeout(()=>qMiniPaint.ld=0,3000)})}
@@ -3275,13 +3324,13 @@ let MFDA=null,MFDT=null;
 new MutationObserver(()=>{if(MFDA&&!MFDA.isConnected){let h=$('#audhold');if(!h){h=document.createElement('div');h.id='audhold';h.hidden=true;document.body.appendChild(h)}h.appendChild(MFDA);setTimeout(qMini,50)}}).observe(document.body,{childList:true,subtree:true});
 function mfDock(a,t,n){if(!a||a._mfd)return;a._mfd=1;a.addEventListener('play',()=>{if(R&&R.audio&&!R.audio.paused)R.audio.pause();MFDA=a;MFDT={t,n,i:mfCur&&mfCur.i};const q=$('#qaudio');if(q&&!q.paused){qWantPlay=false;q.pause()}qMini()});a.addEventListener('pause',()=>qMini());a.addEventListener('ended',()=>qMini())}
 function qMini(){const au=$('#qaudio');let m=$('#qmini');
- const duaVis=MFDA&&MFDA.closest&&MFDA.closest('#mfaud');const dua=MFDA&&MFDA.getAttribute('src')&&!duaVis&&(!MFDA.paused||(m&&m.dataset.md==='d'));
+ const duaVis=MFDA&&((MFDA.closest&&MFDA.closest('#mfaud'))||(MFDA===NJU&&tab==='nahj'&&njA&&!$('#reader.on')));const dua=MFDA&&MFDA.getAttribute('src')&&!duaVis&&(!MFDA.paused||(m&&m.dataset.md==='d'));
  const qok=au&&!$('#qview.scn:not(.qlx),#qview:not(.qlx):not(.scn)')&&au.getAttribute('src')&&!au.getAttribute('src').startsWith('data:')&&(!au.paused||(m&&m.dataset.md==='q'));
  const md=dua&&(!au||au.paused||!qok)?'d':qok?'q':null;
  if(!md){if(m)m.remove();clearInterval(qMiniT);qMiniK='';document.body.classList.remove('hasmini');return}
  if(m&&m.dataset.md!==md){m.remove();m=null;qMiniK=''}
- if(!m){m=document.createElement('div');m.id='qmini';m.dataset.md=md;m.innerHTML=`<button class="qmo" aria-label="${md==='d'?'فتح الدعاء':'فتح القرآن على الآية'}"><span class="qmic"><i class="ph-fill ph-${md==='d'?'hands-praying':'book-open-text'}"></i><i class="qmeq"><b></b><b></b><b></b></i></span></button><div class="qmmid"><div class="qmay"></div><small class="qmsub"></small></div><button class="qmp" aria-label="تشغيل/إيقاف"></button><button class="qmx" aria-label="إيقاف"><i class="ph-bold ph-x"></i></button><i class="qmbar"></i>`;document.body.appendChild(m);
-  const A=()=>md==='d'?MFDA:au,go=()=>{if(md==='d'){if(MFDT&&MFDT.i!=null)mfRead(MFDT.i)}else qGoPlaying()};
+ if(!m){m=document.createElement('div');m.id='qmini';m.dataset.md=md;m.innerHTML=`<button class="qmo" aria-label="${md==='d'?'فتح الدعاء':'فتح القرآن على الآية'}"><span class="qmic"><i class="ph-fill ph-${md==='d'?(MFDT&&MFDT.ic||'hands-praying'):'book-open-text'}"></i><i class="qmeq"><b></b><b></b><b></b></i></span></button><div class="qmmid"><div class="qmay"></div><small class="qmsub"></small></div><button class="qmp" aria-label="تشغيل/إيقاف"></button><button class="qmx" aria-label="إيقاف"><i class="ph-bold ph-x"></i></button><i class="qmbar"></i>`;document.body.appendChild(m);
+  const A=()=>md==='d'?MFDA:au,go=()=>{if(md==='d'){if(MFDT&&MFDT.go)MFDT.go();else if(MFDT&&MFDT.i!=null)mfRead(MFDT.i)}else qGoPlaying()};
   m.querySelector('.qmo').onclick=go;m.querySelector('.qmmid').onclick=go;
   m.querySelector('.qmp').onclick=()=>{const x=A();if(!x)return;if(x.paused){if(md==='q')qResume(x);else{x._up=0;kaOn();x.play().catch(()=>{})}}else{x._int=0;if(md==='q')qWantPlay=false;x.pause()}};
   m.querySelector('.qmx').onclick=()=>{const x=A();if(md==='q'){qWantPlay=false;qRW=0;clearTimeout(qRT)}if(x){x._int=0;x.pause();msOff(x)}if(md==='d'){MFDA=null}m.remove();clearInterval(qMiniT);qMiniK='';document.body.classList.remove('hasmini')}}
@@ -3697,7 +3746,7 @@ const NJ_IC={khutab:'megaphone-simple',kutub:'envelope-simple-open',hikam:'quote
 function njGroup(blocks,arr){let out='',open=false;const close=()=>{if(open){out+='</section>';open=false}};
  blocks.forEach((b,i)=>{
   if(b.k==='H'){close();out+=arr[i];return}
-  if(b.k==='n'){close();out+=`<section class="njk t-${b.sec}" style="--d:${Math.min(i,8)*40}ms"><header class="njn"><span class="njb"><i class="ph-fill ph-${NJ_IC[b.sec]||'scroll'}"></i>${b.lbl} ${ar(b.num)}</span><button class="njcp" data-act="njcp" aria-label="نسخ"><i class="ph ph-copy"></i></button>${b.t?`<h4>${esc(b.t)}</h4>`:''}</header>`;open=true;return}
+  if(b.k==='n'){close();out+=`<section class="njk t-${b.sec}" style="--d:${Math.min(i,8)*40}ms"><header class="njn"><span class="njb"><i class="ph-fill ph-${NJ_IC[b.sec]||'scroll'}"></i>${b.lbl} ${ar(b.num)}</span>${NJ_SG[b.sec]?`<button class="njls" data-nja="${b.sec}:${b.num}" aria-label="اسمعها"><i class="ph-fill ph-headphones"></i></button>`:''}<button class="njcp" data-act="njcp" aria-label="نسخ"><i class="ph ph-copy"></i></button>${b.t?`<h4>${esc(b.t)}</h4>`:''}</header>`;open=true;return}
   if(!open){const o=b.own;out+=`<section class="njk cont${o?' t-'+o.sec:''}">${o?`<header class="njn"><span class="njb sm"><i class="ph ph-arrow-bend-down-left"></i>تتمة ${o.lbl} ${ar(o.num)}</span></header>`:''}`;open=true}
   out+=arr[i]});close();return out}
 function drawPage(dir){askJumpText();

@@ -330,9 +330,6 @@ async function sbHandler(request, env) {
 const GNB = 'https://notebook.googleapis.com';
 /* جلسة المستخدم: كوكي HttpOnly مشفّر (AES-GCM) بمتصفحه هو، بيه رمز التجديد والاسم. ماكو قاعدة بيانات ولا نسخة عندنا */
 const gEnv = env => ({ id: String(env.GOOGLE_CLIENT_ID || '').trim(), sec: String(env.GOOGLE_CLIENT_SECRET || '').trim() });
-/* الرمز السري إما بإعدادات Pages، أو بخزنة midad-google المربوطة داخلياً (ما توصل من الإنترنت) */
-let gSecMem = '';
-const gWith = async env => { if (env.GOOGLE_CLIENT_SECRET || !env.GAUTH) return env; if (!gSecMem) try { gSecMem = await env.GAUTH.secret() } catch (e) { } return gSecMem ? { ...env, GOOGLE_CLIENT_SECRET: gSecMem } : env };
 const gReady = env => { const g = gEnv(env); return !!(g.id && g.sec) };
 const gKey = async env => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('midad-session:' + gEnv(env).sec)), 'AES-GCM', false, ['encrypt', 'decrypt']);
 const g64 = b => { let t = ''; for (const x of new Uint8Array(b)) t += String.fromCharCode(x); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '') };
@@ -957,8 +954,8 @@ export default {
     if (url.pathname === '/api/wikibooks') return wbApi(url, ctx);
     if (url.pathname === '/api/dspace') return dspaceApi(url);
     if (url.pathname === '/api/commons') return commonsApi(url, ctx);
-    if (url.pathname === '/api/sb') return sbHandler(request, await gWith(env || {}));
-    if (url.pathname.startsWith('/api/gnb/')) return gnbApi(request, url, await gWith(env || {}));
+    if (url.pathname === '/api/sb') return sbHandler(request, env || {});
+    if (url.pathname.startsWith('/api/gnb/')) return gnbApi(request, url, env || {});
     if (url.pathname === '/api/hijri') return hijriApi();
     if (url.pathname === '/api/hsoub') return hsoubApi(url);
     if (url.pathname.startsWith('/api/push/')) return pushApi(request, url, env);

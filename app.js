@@ -104,7 +104,7 @@ A.tr={async search(q,o){const pg=o.page||1;
   out.push(mkB({src:'tr',key:String(x.book_id),t:m.book_name,a:m.author_name||'',lang:'ar',kind:'tr',ref:x.book_id,d:strip(x.snip||'').slice(0,200)}))});
  out.more=(j.data||[]).length>0&&(j.count||0)>pg*(j.data||[]).length;return out}};
 async function trPage(id,p){const k=`tr:${id}:${p}`;const c=await IDB.get(k).catch(()=>null);if(c)return c;
- const g=await getVia(`${TRB}/page?book_id=${id}&pg=${p}&ver=3`,20000);const j=await g.r.json();if(!j||typeof j.text!=='string')throw new Error('end');
+ let j=null;/* تراث يحدد عدد الطلبات: ننتظر ونعيد حتى ما تضيع ولا صفحة */const u=`${TRB}/page?book_id=${id}&pg=${p}&ver=3`;for(let n=0;;n++){let e=null;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000),r=await fetch(n%3===2?PROXY+enc(u):u,{signal:c.signal}).finally(()=>clearTimeout(t));if(r.status===404)throw Object.assign(new Error('end'),{end:1});j=await r.json().catch(()=>null);if(r.status===429||(j&&/rate/i.test(String(j.error||'')))||r.status>=500)e=new Error('rate');else if(!j||typeof j.text!=='string')throw Object.assign(new Error('end'),{end:1})}catch(x){if(x.end)throw x;e=x}if(!e)break;if(n>=9)throw e;await new Promise(z=>setTimeout(z,900+n*900+Math.random()*700))}
  const blocks=[];j.text.split('\n').forEach(line=>{const isH=/data-type="title"/.test(line);const t=strip(line).trim();if(!t)return;if(/^_{5,}$/.test(t)){blocks.push({k:'h',t:'الهوامش'});return}blocks.push({k:isH?'h':'p',t})});
  const out=blocks.length?blocks:[{k:'p',t:'—'}];IDB.set(k,out).catch(()=>{});return out}
 /* مؤسسة هنداوي: كتب عربية مجانية، روايات عربية وعالمية مترجمة، نص كامل داخل مداد */
@@ -2473,7 +2473,7 @@ async function bookParts(b,onp){
  if(b.kind==='tr'){/* تراث: نجيب كل الصفحات (٦ بنفس الوقت) ونحط عناوين الأبواب بمكانها */
   const g=await getVia(`${TRB}/book?id=${b.ref}&include=indexes&ver=3`,20000);const j=await g.r.json();const hs=((j.indexes||{}).headings||[]).filter(h=>h.page&&h.title);const byP={};hs.forEach(h=>{(byP[+h.page]=byP[+h.page]||[]).push(h.title)});
   const est=Math.max(20,...hs.map(h=>+h.page));const pages=[];let p=1,stop=false;
-  while(!stop&&p<=5000){const batch=[];for(let k=0;k<6;k++)batch.push(trPage(b.ref,p+k).then(x=>x,()=>null));const res=await Promise.all(batch);
+  while(!stop&&p<=5000){const batch=[];for(let k=0;k<6;k++)batch.push(trPage(b.ref,p+k).then(x=>x,e=>{if(e&&e.end)return null;throw e}));const res=await Promise.all(batch);
    res.forEach((bl,k)=>{if(stop)return;if(!bl||!bl.length){if(p+k>est)stop=true;return}pages[p+k]=bl});p+=6;if(onp)onp(Math.min(p,est),Math.max(est,p))}
   const blocks=[];pages.forEach((bl,i)=>{if(!bl)return;(byP[i]||[]).forEach(t=>blocks.push({k:'h',t}));blocks.push(...bl)});if(!blocks.length)throw new Error('empty');return [{t:b.t,blocks}]}
  if(b.kind==='hw')return [{t:b.t,blocks:await hwBook(b)}];
@@ -3903,7 +3903,7 @@ const iaM=new Map();const iaMeta=ref=>{if(!iaM.has(ref))iaM.set(ref,getVia(`http
 const TW_ST=new Set('في من عن علي الي او ثم مع كتاب جزء مجلد المجلد الجزء الاول الثاني الثالث الرابع الخامس السادس السابع الثامن السفر سفر القسم قسم تحقيق ط طبعه ج'.split(' ')),TW_AU=new Set('محمد علي احمد حسن حسين عبد الله الدين الشيخ السيد ابن ابو ابي بن بنت الامام الدكتور د محمود ابراهيم يوسف دار تاليف المولف جعفر مهدي صادق موسي عمر خالد سعيد مصطفي عباس كاظم ناصر يحيي زكريا سليمان داود عثمان قاسم اسماعيل خليل عيسي صالح طه'.split(' '));
 const twTok=t=>[...new Set(askN(t).split(' ').map(w=>w.replace(/^[وب]?ال(?=..)/,'')).filter(w=>w.length>1&&!TW_ST.has(w)&&!/^\d+$/.test(w)))],twMain=t=>String(t||'').replace(/[(\[«].*?[)\]»]/g,' ').split(/\s*[:؛/]\s*|\s[-–—]\s/)[0].trim()||String(t||'');
 function twOk(b,c){if(c.id===b.id||c.kind==='libiq'||c.kind==='audio'||c.media==='audio'||c.kind==='comic')return 0;const A=twTok(twMain(b.t)),C=twTok(twMain(c.t));if(!A.length||!C.length)return 0;const h=A.filter(w=>C.includes(w)).length,x=h/A.length,y=h/C.length,au=t=>askN(t).split(' ').map(w=>w.replace(/^ال(?=..)/,'')).filter(w=>w.length>1&&w!=='بن'&&w!=='ابن'),P=au(b.a),Q=au((c.a||'')+' '+String(c.t).replace(twMain(c.t),''));
- if(P.length&&Q.length){const m=P.filter(w=>Q.includes(w)),st=m.some(w=>!TW_AU.has(w))||m.length>1;if(st)return x>=.74&&y>=.6?x+y+.2:0;if(au(c.a).length)return 0}
+ if(P.length&&Q.length){const m=P.filter(w=>Q.includes(w)),st=m.some(w=>!TW_AU.has(w))||m.length>1;if(st)return x>=(A.length<5?.74:.8)&&y>=.65?x+y+.2:0;if(au(c.a).length)return 0}
  return x===1&&y===1&&A.length>=3?1.5:0}
 /* فهرس تراث كامل (أكثر من ٨ آلاف كتاب): ينجاب مرة بالشهر والبحث بيه فوري */
 let TRC=null;async function trCat(){if(TRC)return TRC;const c=await IDB.get('trcat').catch(()=>null);if(c&&Date.now()-c.at<30*864e5)return TRC=c.l;try{const d=await getJSON(PROXY+enc('https://files.turath.io/data-v3.json'),25000),l=Object.values(d.books||{}).map(x=>[x.id,x.name,((d.authors||{})[x.author_id]||{}).name||'']);if(l.length<1000)throw 0;IDB.set('trcat',{at:Date.now(),l}).catch(()=>{});return TRC=l}catch(e){return c?c.l:[]}}

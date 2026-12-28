@@ -71,6 +71,20 @@ async function onRequestGet({ request }) {
 
 const onRequestOptions = () => new Response(null, { headers: { ...CORS, 'access-control-allow-methods': 'GET, OPTIONS' } });
 
+// أرشيف محاضرات الشيخ أحمد الوائلي (al-waeli.com): فهارس الموقع نفسها، تنجاب يومياً فأي إضافة عندهم تطلع هنا
+const WL_M = [['moharam', 'moharam'], ['safar', 'safar'], ['rabee_awal', 'rabee-awal'], ['jamada2', 'jamada2'], ['rajab', 'rajab'], ['shaaban', 'shaaban'], ['ramadan', 'ramadan'], ['thi-alhiggah', 'thi-alhiggah'], ['undated', 'undated']];
+async function waeliApi(url, ctx) {
+  const key = new Request(url.origin + '/api/waeli?v=1'), C = typeof caches !== 'undefined' && caches.default; const hit = C && await C.match(key).catch(() => null); if (hit) return hit;
+  const un = s => s.replace(/\\(.)/g, '$1').replace(/\s+/g, ' ').trim(), m = {}; let bad = 0;
+  await Promise.all(WL_M.map(async ([k, f]) => { try {
+    const r = await fetch(`https://al-waeli.com/js/data-${f}.js`, { headers: { 'user-agent': 'MidadReader/1.0' }, cf: { cacheTtl: 43200, cacheEverything: true } }); if (!r.ok) throw 0; const t = (await r.text()).replace(/\/\*[\s\S]*?\*\//g, '');
+    const o = {}; let y = '';
+    if (k === 'undated') { const L = [...t.slice(t.indexOf('[')).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((x, i) => [i + 1, un(x[1] ?? x[2])]); if (L.length) o[''] = L }
+    else for (const x of t.matchAll(/['"]?(1[34]\d\d)['"]?\s*:\s*\[|num\s*:\s*(\d+)\s*,\s*title\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)) { if (x[1]) o[y = x[1]] = o[x[1]] || []; else if (y) o[y].push([+x[2], un(x[3] ?? x[4])]) }
+    if (!Object.keys(o).length) throw 0; m[k] = o } catch (e) { bad++ } }));
+  const ok = bad < 3; const res = new Response(JSON.stringify({ ok, at: Date.now(), m }), { status: ok ? 200 : 502, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': bad ? 'no-store' : 'public, max-age=43200' } });
+  if (C && !bad && ctx) ctx.waitUntil(C.put(key, res.clone()).catch(() => { })); return res;
+}
 // المكتبة الرقمية العراقية (العتبة الحسينية): جلب بيانات عدة كتب بطلب واحد
 async function libiq(request) {
   const ids = (new URL(request.url).searchParams.get('ids') || '').split(',').map(n => parseInt(n, 10)).filter(n => n > 0).slice(0, 40);
@@ -971,6 +985,7 @@ export default {
       return new Response('method not allowed', { status: 405 });
     }
     if (url.pathname.replace(/\/$/, '') === '/api/libiq') return libiq(request);
+    if (url.pathname === '/api/waeli') return waeliApi(url, ctx);
     if (url.pathname.replace(/\/$/, '') === '/api/aco') return aco(request);
     if (url.pathname.replace(/\/$/, '') === '/api/shtaf') return shTafsir(url);
     if (url.pathname.replace(/\/$/, '') === '/api/rafed') return rafedApi(url);

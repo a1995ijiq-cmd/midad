@@ -394,6 +394,7 @@ async function gnbApi(request, url, env) {
     const up = p.match(new RegExp(`^upload/(${ID})$`));
     if (up && request.method === 'POST') {
       const name = decodeURIComponent(request.headers.get('x-name') || 'كتاب').slice(0, 200), src = url.searchParams.get('u');
+      if (src && url.searchParams.get('link')) { if (!/^https:\/\//.test(src) || BLOCK.some(x => src.toLowerCase().includes(x))) return J({ error: 'link' }, 400); return pass(await fetch(`${GNB}/v1/notebooks/${up[1]}/sources`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: name, web_content: { url: src } }) })) }
       let body = request.body, len = +(request.headers.get('content-length') || 0), type = 'text/markdown';
       if (src) { /* كتاب مصوّر: الملف ينتقل من المصدر لنوت بوك مباشرة بدون ما ينزل بالتلفون */
         const f = await gGrab(src, url.origin); if (!f) return J({ error: 'file', message: 'المصدر ما سلّم ملف PDF.' }, 422);

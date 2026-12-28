@@ -347,6 +347,21 @@ async function gAccess(o, env) {
   const j = await r.json().catch(() => ({})); if (j.error === 'invalid_grant') return null; /* الإذن انسحب أو انتهى فعلاً */ if (!r.ok || !j.access_token) throw new Error('Google ما ردت هسة، جرّب بعد شوية.');
   if (gTk.size > 200) gTk.clear(); gTk.set(o.sub, { t: j.access_token, r: o.r, x: Date.now() + (+j.expires_in || 3600) * 1000 }); return j.access_token;
 }
+/* ملف الكتاب من مصدره: أجزاء متوازية (أسرع بكثير من خط واحد)، والكبير جداً يمر كتدفق حتى ما تمتلي الذاكرة */
+async function gGrab(src, origin) {
+  const PART = 4194304, MAX = 32 * 1048576, rq = h => onRequestGet({ request: new Request(origin + '/api/fetch?url=' + encodeURIComponent(src), { headers: h ? { range: h } : {} }) });
+  const okT = f => f.ok && /pdf|octet-stream/i.test(f.headers.get('content-type') || ''), pdf = u => u[0] === 37 && u[1] === 80 && u[2] === 68 && u[3] === 70;
+  let f = await rq('bytes=0-' + (PART - 1)); if (!f.ok) f = await rq(); if (!okT(f)) return null;
+  const tot = f.status === 206 ? +((f.headers.get('content-range') || '').match(/\/(\d+)$/) || [])[1] || 0 : 0;
+  if (f.status === 206 && tot && tot <= MAX) {
+    const a = new Uint8Array(await f.arrayBuffer()); if (!pdf(a)) return null; if (a.length >= tot) return { len: tot, body: a.subarray(0, tot) };
+    return { len: tot, body: (async () => { const out = new Uint8Array(tot); out.set(a); const Q = []; for (let o = a.length; o < tot; o += PART) Q.push(o);
+      await Promise.all(Array.from({ length: 5 }, async () => { while (Q.length) { const o = Q.shift(), e = Math.min(tot, o + PART); for (let k = 0; ; k++) { try { const g = await rq(`bytes=${o}-${e - 1}`), x = g.status === 206 ? new Uint8Array(await g.arrayBuffer()) : null; if (!x || x.length !== e - o) throw 0; out.set(x, o); break } catch (er) { if (k > 1) throw new Error('انقطع الملف من المصدر.') } } } })); return out })() };
+  }
+  if (f.status === 206) { if (f.body) f.body.cancel().catch(() => { }); f = await rq(); if (!okT(f)) return null }
+  const len = +(f.headers.get('content-length') || 0); if (len > MAX) return { len, body: f.body };
+  const a = new Uint8Array(await f.arrayBuffer()); return pdf(a) ? { len: a.length, body: a } : null;
+}
 async function gnbApi(request, url, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   const p = url.pathname.slice('/api/gnb/'.length), { id, sec } = gEnv(env);
@@ -379,14 +394,22 @@ async function gnbApi(request, url, env) {
       const name = decodeURIComponent(request.headers.get('x-name') || 'كتاب').slice(0, 200), src = url.searchParams.get('u');
       let body = request.body, len = +(request.headers.get('content-length') || 0), type = 'text/markdown';
       if (src) { /* كتاب مصوّر: الملف ينتقل من المصدر لنوت بوك مباشرة بدون ما ينزل بالتلفون */
-        const f = await onRequestGet({ request: new Request(url.origin + '/api/fetch?url=' + encodeURIComponent(src)) }); if (!f.ok || !/pdf|octet-stream/i.test(f.headers.get('content-type') || '')) return J({ error: 'file', message: 'المصدر ما سلّم ملف PDF.' }, 422);
-        body = f.body; len = +(f.headers.get('content-length') || 0); type = 'application/pdf';
+        const f = await gGrab(src, url.origin); if (!f) return J({ error: 'file', message: 'المصدر ما سلّم ملف PDF.' }, 422);
+        body = f.body; len = f.len; type = 'application/pdf';
       } else if (/pdf/.test(request.headers.get('content-type') || '')) type = 'application/pdf';
+      else { body = await request.arrayBuffer(); len = body.byteLength }
       if (len > 200 * 1048576) return J({ error: 'big', message: 'حجم الكتاب أكبر من ٢٠٠ ميغا، ونوت بوك ما يقبله.' }, 413);
+      /* إذا الرفع المباشر ما ضبط، نعطي نوت بوك رابط الملف ويجيبه هو */
+      const txt = type === 'text/markdown' && len <= 1e6 ? new TextDecoder().decode(body) : '';
+      const viaUrl = async bad => { if (!(txt || /^https:/.test(src || '')) || [401, 403, 404, 429].includes(bad.status)) return bad; const w = await fetch(`${GNB}/v1/notebooks/${up[1]}/sources`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: name, ...(txt ? { mime_type: 'text/markdown', text_content: { content: txt } } : { web_content: { url: src } }) }) }); return w.ok ? pass(w) : bad };
+      if (body && body.then) body.catch(() => { }); /* نفتح الرفع بنفس وقت التنزيل */
       const st = await fetch(`${GNB}/upload/v1/notebooks/${up[1]}/sources:upload`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json', 'X-Goog-Upload-Protocol': 'resumable', 'X-Goog-Upload-Command': 'start', 'X-Goog-Upload-Header-Content-Type': type, ...(len ? { 'X-Goog-Upload-Header-Content-Length': String(len) } : {}) }, body: JSON.stringify({ source: { displayName: name } }) });
-      const to = st.headers.get('x-goog-upload-url'); if (!st.ok || !to || !/^https:\/\/[a-z0-9.\-]+\.googleapis\.com\//i.test(to)) return pass(st);
-      if (len && typeof FixedLengthStream !== 'undefined') { const fl = new FixedLengthStream(len); body.pipeTo(fl.writable).catch(() => { }); body = fl.readable }
-      return pass(await fetch(to, { method: 'POST', headers: { 'X-Goog-Upload-Command': 'upload, finalize', 'X-Goog-Upload-Offset': '0', 'content-type': type }, body, duplex: 'half' }));
+      const to = st.headers.get('x-goog-upload-url'); if (!st.ok) return viaUrl(await pass(st));
+      if (!to || !/^https:\/\/[a-z0-9.\-]+\.googleapis\.com\//i.test(to)) return viaUrl(J({ error: 'upload', message: 'نوت بوك ما فتح الرفع.' }, 502));
+      try { body = await body } catch (e) { return viaUrl(J({ error: 'file', message: String(e.message) }, 502)) }
+      if (len && body.pipeTo && typeof FixedLengthStream !== 'undefined') { const fl = new FixedLengthStream(len); body.pipeTo(fl.writable).catch(() => { }); body = fl.readable }
+      let done; try { done = await pass(await fetch(to, { method: 'POST', headers: { 'X-Goog-Upload-Command': 'upload, finalize', 'X-Goog-Upload-Offset': '0', 'content-type': type }, body, ...(body.pipeTo ? { duplex: 'half' } : {}) })) } catch (e) { done = J({ error: 'upload', message: 'انقطع رفع الملف.' }, 502) }
+      return done.ok ? done : viaUrl(done);
     }
     return J({ error: 'not found' }, 404);
   } catch (e) { return J({ error: 'failed', message: String(e && e.message || e).slice(0, 160) }, 502) }

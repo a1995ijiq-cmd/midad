@@ -289,7 +289,7 @@ const SB_KIND = {
 async function sbHandler(request, env) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   if (request.method !== 'POST') return J({ error: 'method' }, 405);
-  const key = env.GEMINI_API_KEY; if (!key) return J({ error: 'not_configured', message: 'المساعد بعده ما مفعّل على هذا الرابط.' }, 503);
+  const key = env.GEMINI_API_KEY; if (!key && !env.AI) return J({ error: 'not_configured', message: 'المساعد بعده ما مفعّل على هذا الرابط.' }, 503);
   if (gReady(env)) { if (request.headers.get('origin') !== new URL(request.url).origin) return J({ error: 'origin' }, 403); if (!await gSess(request, env)) return J({ error: 'login', message: 'سجّل بحساب Google أول.' }, 401); }
   let b; try { b = await request.json() } catch { return J({ error: 'bad json' }, 400) }
   const kind = Object.prototype.hasOwnProperty.call(SB_KIND, b.kind) ? b.kind : null; if (!kind) return J({ error: 'kind' }, 400);
@@ -303,15 +303,27 @@ async function sbHandler(request, env) {
   const envM = String(env.GEMINI_MODEL || '').trim().replace(/^models\//, '').toLowerCase();
   const models = [...new Set([/^[a-z0-9][a-z0-9.\-]{2,60}$/.test(envM) ? envM : '', 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'].filter(Boolean))];
   let last = '', quota = false, busy = false;
-  for (const m of models) for (const think of [1, 0]) {
+  gem: for (const m of key ? models : []) for (const think of [1, 0]) {
     const gc = { maxOutputTokens: 9000, temperature: 0.35 }; if (JS) gc.responseMimeType = 'application/json'; if (think) gc.thinkingConfig = /gemini-3|latest/.test(m) ? { thinkingLevel: 'low' } : { thinkingBudget: 0 };
     let r; try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:${JS ? 'generateContent' : 'streamGenerateContent?alt=sse'}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ systemInstruction: { parts: [{ text: SB_RULE }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: gc }) }) } catch (e) { last = String(e.message || e); break }
-    if (!r.ok) { const j = await r.json().catch(() => ({})); last = (j.error && j.error.message) || 'HTTP ' + r.status; if (r.status === 400 && think && /think/i.test(last)) continue; if (/api key/i.test(last) && r.status !== 429) return J({ error: 'key', message: 'Google ما قبلت المفتاح.' }, 400); if (r.status === 429) quota = true; if (r.status >= 500) busy = true; break }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); last = (j.error && j.error.message) || 'HTTP ' + r.status; if (r.status === 400 && think && /think/i.test(last)) continue; if (/api key/i.test(last) && r.status !== 429) { if (env.AI) break gem; return J({ error: 'key', message: 'Google ما قبلت المفتاح.' }, 400) } if (r.status === 429) quota = true; if (r.status >= 500) busy = true; break }
     if (JS) { const j = await r.json().catch(() => ({})); const t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join(''); try { const o = JSON.parse(t.replace(/^```(json)?|```$/g, '').trim()); if (Array.isArray(o.items) && o.items.length) return J({ ok: true, items: o.items }) } catch (e) { } last = 'bad output'; break }
     const dec = new TextDecoder(), en = new TextEncoder(); let buf = '';
     return new Response(r.body.pipeThrough(new TransformStream({ transform(ch, ctl) { buf += dec.decode(ch, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:')) continue; try { const j = JSON.parse(l.slice(5)); const t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join(''); if (t) ctl.enqueue(en.encode(t)) } catch (e) { } } } })), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   }
-  return J({ error: 'provider', message: quota ? 'المساعد وصل حده المجاني. انتظر دقيقة، أو جرّب باچر إذا خلص حد اليوم.' : busy ? 'خوادم Gemini مضغوطة، جرّب بعد دقيقة.' : 'ما كدر Gemini يجاوب: ' + last.slice(0, 160) }, 502);
+  /* بديل تلقائي من Cloudflare إذا ماكو مفتاح أو Gemini مضغوط: نص أقصر، مأخوذ بالتساوي من كل الكتب */
+  if (env.AI) try {
+    const CAP = 80000; let t2 = text;
+    if (text.length > CAP) { const P = text.split(/\n(?=\[\d{1,2}\.\d{1,5}\]\n)/).filter(Boolean), st = text.length / CAP; t2 = ''; for (let i = 0; i < P.length && t2.length < CAP; i += st) t2 += '\n' + P[Math.floor(i)] }
+    const o = { messages: [{ role: 'system', content: SB_RULE }, { role: 'user', content: user.split(text).join(t2) }], max_tokens: JS ? 5000 : 3500, temperature: 0.35, chat_template_kwargs: { enable_thinking: false } };
+    const M = '@cf/google/gemma-4-26b-a4b-it', pick = j => String(j.response || (((j.choices || [])[0] || {}).message || {}).content || '');
+    if (JS) for (let k = 0; k < 2; k++) { const t = pick(await env.AI.run(M, o)); try { const x = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (Array.isArray(x.items) && x.items.length) return J({ ok: true, items: x.items }) } catch (e) { } last = 'bad output' }
+    else {
+      const st = await env.AI.run(M, { ...o, stream: true }), dec = new TextDecoder(), en = new TextEncoder(); let buf = '';
+      return new Response(st.pipeThrough(new TransformStream({ transform(ch, ctl) { buf += dec.decode(ch, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l.includes('[DONE]')) continue; try { const j = JSON.parse(l.slice(5)); const t = j.response || (((j.choices || [])[0] || {}).delta || {}).content || ''; if (t) ctl.enqueue(en.encode(t)) } catch (e) { } } } })), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-provider': 'workers-ai' } });
+    }
+  } catch (e) { last = String(e && e.message || e); if (/3036|free allocation/i.test(last)) quota = true; else busy = true }
+  return J({ error: 'provider', message: quota ? 'المساعد وصل حده المجاني. انتظر دقيقة، أو جرّب باچر إذا خلص حد اليوم.' : busy ? 'خوادم المساعد مضغوطة، جرّب بعد دقيقة.' : 'ما كدر المساعد يجاوب: ' + last.slice(0, 160) }, 502);
 }
 /* ===== الربط بنوت بوك (Gemini Notebook API) بحساب كل مستخدم =====
    تسجيل رسمي من Google (رمز + PKCE). المفتاح السري بإعدادات الخادم فقط، ورمز المستخدم يمر ولا ينحفظ عندنا */

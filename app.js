@@ -2046,7 +2046,7 @@ let GC,GU=null,gCP=null;/* طلب واحد مشترك، حتى قراءة قدي
 const gnbCfg=()=>GC!==undefined?Promise.resolve(GC):(gCP=gCP||getJSON('/api/gnb/config',8000).then(j=>{GC=j.client||null;GU=j.user||null;return GC}).catch(()=>null).finally(()=>{gCP=null}));
 const gFirst=()=>GU?(GU.n||GU.e||'').split(/[\s@]/)[0]:'';
 const G_LOGO='<i class="ph-bold ph-google-logo"></i>';let gBusy='';
-function sbGP(n){const ids=n.src.filter(i=>S.books[i]),g=n.g,sent=g?ids.filter(i=>g.m[i]&&g.m[i].st!=='FAILED').length:0,left=ids.length-sent;
+function sbGP(n){if(!GC&&!gBusy)return '';/* الربط يظهر بس من يتفعّل تسجيل Google */const ids=n.src.filter(i=>S.books[i]),g=n.g,sent=g?ids.filter(i=>g.m[i]&&g.m[i].st!=='FAILED').length:0,left=ids.length-sent;
  return `<h2>نوت بوك بحسابك</h2><p class="mut">انقل نفس الكتب لدفتر بحسابك، وسوي هناك البودكاست والعرض والخرائط الذهنية.</p>
  ${gBusy?`<p class="sbwait" role="status"><span class="spin">◌</span> ${esc(gBusy)}</p>`:GC===null?'<p class="sbcov"><i class="ph-duotone ph-info"></i> الربط يشتغل بعد ما يكمل تسجيل مداد عند Google.</p>':GC===undefined?'':`${left?`<button class="btn ink full" data-gsend="1">${G_LOGO} ${GU&&GU.nb?`أرسل ${sbBk(left)} لنوت بوك`:'سجّل بحساب Google وأرسل '+sbBk(left)}</button>`:''}${g?`<a class="btn alt full" href="https://notebook.google.com/notebook/${esc(g.id)}" target="_blank" rel="noopener"><i class="ph-bold ph-arrow-square-out"></i> افتح الدفتر بنوت بوك</a>`:''}`}`}
 const gPaint=t=>{gBusy=t||'';const n=sbCur(),e=$('#sbg');if(n&&e)e.innerHTML=sbGP(n)};
@@ -2061,7 +2061,7 @@ async function gBack(){const u=new URLSearchParams(location.search);if(!u.get('s
   if(o.todo==='gs'){if(GU.nb)gSend();else toast('لازم تأشر على صلاحية نوت بوك بصفحة Google')}else if(SBK[o.todo])sbMake(o.todo);else if(/^q:/.test(o.todo))sbAsk(o.todo.slice(2))}catch(e){toast('تعذّر الدخول بـGoogle، جرّب مرة ثانية')}}
 /* بطاقة الحساب بصفحة حسابي */
 const gCard=()=>GU?`<span class="gav">${esc((gFirst()||'م').slice(0,1))}</span><span><b>${esc(GU.n||'حساب Google')}</b><small dir="ltr">${esc(GU.e)}</small></span><button data-gout="1">خروج</button>`:`<span class="gav">${G_LOGO}</span><span><b>ادخل بحساب Google</b><small>${GC===null?'يتفعّل بعد تسجيل مداد عند Google':'لدفتر المصادر ونوت بوك'}</small></span>${GC?'<button data-gin="1">دخول</button>':''}`;
-const gAcc=()=>{const e=$('#gacc');if(e)e.innerHTML=gCard()};
+const gAcc=()=>{const e=$('#gacc');if(e){e.hidden=!GC;e.innerHTML=gCard()}};
 async function gReq(p,o={}){const r=await fetch('/api/gnb/'+p,o),j=await r.json().catch(()=>({}));if(r.ok&&!j.error)return j;const m=(j.error&&j.error.message)||j.message||'',e=new Error(r.status===401?'انتهى الدخول بـGoogle، سجّل مرة ثانية.':/WORKSPACE/i.test(JSON.stringify(j))?'هذا حساب عمل أو جامعة، ونوت بوك يسمح بالربط للحساب الشخصي فقط.':r.status===404&&p==='v1/notebooks'?'افتح notebook.google.com مرة وحدة بنفس الحساب، وبعدها أرسل.':r.status===429?'نوت بوك طلب ننتظر دقيقة. جرّب بعد شوية.':m||'نوت بوك ما استجاب.');e.st=r.status;if(r.status===401)GU=null;throw e}
 /* رابط ملف PDF الأصلي للكتاب المصوّر */
 async function sbPdf(b){if(S.dl[b.id]&&S.dl[b.id].kind==='pdf'){const x=await IDB.get('pdf:'+b.id).catch(()=>null);if(x)return {blob:x}}if(b.kind==='ia'||b.src==='ia'){const m=await(await getVia(`https://archive.org/metadata/${enc(b.ref)}`,20000)).r.json(),f=(m.files||[]).filter(x=>/\.pdf$/i.test(x.name)&&!/encrypted/i.test(x.format||'')).sort((a,z)=>(+a.size||0)-(+z.size||0))[0];if(f)return {u:`https://archive.org/download/${enc(b.ref)}/${f.name.split('/').map(enc).join('/')}`}}if(b.src==='af'){const P=await afParts(b),x=(P.parts.find(p=>p.u)||{}).u;if(x)return {u:x}}if(b.src==='who'||PDFSRC.has(b.src)||/\.pdf($|\?)/i.test(b.link||''))return {u:b.link};return null}
@@ -2157,7 +2157,7 @@ function profile(){
  const srcs=new Set(ents.map(([id])=>S.books[id].src));
  const BD=[['book-open','أول كتاب',done.length>=1],['calendar-check','أسبوع متواصل',streak()>=7],['files','٥٠٠ صفحة',(S.stat.pages||0)>=500],['feather','قارئ الشعر',ents.some(([id])=>/ديوان|معلق/.test(S.books[id].t))],['highlighter-circle','٥ ملاحظات',Object.values(ANN()).reduce((n,m)=>n+Object.keys(m).length,0)>=5],['compass','مستكشف المصادر',S.src.some(s=>s.custom)],['stack','ثلاثة مصادر',srcs.size>=3],['trophy','خمسة كتب',done.length>=5]];
  return `<header class="phd"><h1><em><i class="ph-fill ph-user-circle"></i></em><span>حسابي</span></h1><p>تقدّمك اليومي، أوسمتك، وإعدادات التطبيق</p></header>
- <div class="gacc" id="gacc">${(gnbCfg().then(gAcc),gCard())}</div>
+ <div class="gacc" id="gacc" ${GC?'':'hidden'}>${(gnbCfg().then(gAcc),gCard())}</div>
  <div class="chal"><div class="mut" style="color:#cdbfe0"><i class="ph-fill ph-trophy" style="color:var(--gold)"></i> تحدي قراءة ${ary(new Date().getFullYear())}</div>${done.length?`<b>${ar(done.length)}</b> <span>من ${ar(S.set.yearGoal)} كتاباً</span>`:`<span style="font:700 20px Amiri">هدفك ${ar(S.set.yearGoal)} كتاباً هذه السنة</span>`}<div class="bar"><b style="width:${Math.min(100,done.length/S.set.yearGoal*100)}%"></b></div></div>
  <h2>هذا الأسبوع <small>${ar(tot)} دقيقة</small></h2>
  <div class="week${tot?'':' wempty'}">${days.map(d=>`<div class="${d.o===0?'td':''}"><i style="height:${Math.round(d.m/mx*85)}%"></i>${dn[new Date(d.k).getDay()]}</div>`).join('')}${tot?'':`<div class="wnote"><span><i class="ph-duotone ph-book-open-text"></i></span><b>أسبوعك يبدأ بصفحة</b><small>خمس دقايق قراءة باليوم تكفي حتى تبني سلسلة أيام متتالية</small>${S.lastOpen&&S.books[S.lastOpen.id]?`<button class="btn" data-open="${esc(S.lastOpen.id)}"><i class="ph-fill ph-play"></i> كمّل «${esc(S.books[S.lastOpen.id].t.slice(0,22))}»</button>`:`<button class="btn" data-tab="explore"><i class="ph-bold ph-magnifying-glass"></i> ابدأ القراءة</button>`}</div>`}</div>
@@ -2264,7 +2264,7 @@ function openBook(id,keep){
  const b=getB(id);if(!b)return;if(curSec&&!keep){S.secHit[curSec.k]=(S.secHit[curSec.k]||0)+1}const e=S.lib[id],s=srcOf(b.src);
  const sb=(st,l,ic)=>{const on=e&&(st==='want'?(e.want||e.s==='want'):e.s===st);return `<button class="chip ${on?'on':''}" data-shelf="${st}" data-id="${esc(id)}"><i class="ph${on?'-fill':''} ph-${ic}"></i>${st==='want'&&on?'بقائمة القراءة':l}</button>`};
  const sc=$('#sheet').scrollTop;
- const how=b.kind==='tr'?'نص كامل داخل قارئ مداد، مع فهرس الأبواب':b.kind==='gb'?'قارئ كتب Google داخل التطبيق':b.kind==='sw'?'قصة مصوّرة بقارئ StoryWeaver':b.kind==='audio'?'كتاب صوتي بمشغّل مداد':b.kind==='libiq'?'قارئ المكتبة الرقمية العراقية الرسمي':b.kind==='wiki'?'نص كامل داخل قارئ مداد':b.kind==='gut'?'نص كامل، أو صفحة Gutenberg':b.kind==='hw'?'صفحات بقارئ PDF، مع الفهرس':b.kind==='ia'?'قارئ أرشيف الإنترنت داخل التطبيق':'من المصدر';
+ const how=b.kind==='tr'?'نص كامل داخل قارئ مداد، مع فهرس الأبواب':b.kind==='gb'?'قارئ كتب Google داخل التطبيق':b.kind==='sw'?'قصة مصوّرة بقارئ StoryWeaver':b.kind==='audio'||b.media==='audio'?'كتاب صوتي بمشغّل مداد، بكل أقسامه':b.kind==='libiq'?'قارئ المكتبة الرقمية العراقية الرسمي':b.kind==='wiki'?'نص كامل داخل قارئ مداد':b.kind==='gut'?'نص كامل، أو صفحة Gutenberg':b.kind==='hw'?'صفحات بقارئ PDF، مع الفهرس':b.kind==='ia'?'قارئ أرشيف الإنترنت داخل التطبيق':'من المصدر';
  sheetOn(`<div class="dhead">${cover(b)}<div>${sbadge(b)}<h3>${esc(b.t)}</h3><div class="mut">${esc(b.a)}</div></div></div>
  <div class="meta"><div><b>${b.lang==='ar'?'عربي':'أجنبي'}</b><span>اللغة</span></div><div><b>${b.year?esc(b.year):'—'}</b><span>السنة</span></div><div><b>${e&&e.pages?ar(e.pages):'—'}</b><span>صفحة</span></div><div><b>${e&&e.s==='reading'&&e.pages?ar(pctOf(id))+'٪':'—'}</b><span>التقدم</span></div></div>
  ${b.d?`<p style="margin:0 0 14px">${esc(b.d)}</p>`:''}
@@ -3461,25 +3461,43 @@ async function quranPickReciter(){
  box.innerHTML=`<div class="qrh"><i class="ph-fill ph-map-pin"></i> قرّاء العراق</div><div class="qrecs">${QIRAQ.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.n)}</span><small>مرتّل · نزّل السورة حتى ينضبط التأشير</small></button>`).join('')}</div><div class="qrh"><i class="ph-fill ph-microphone-stage"></i> قرّاء آخرون</div><div class="qrecs">${recs.map(r=>`<button class="${r.id===S.quran.rid?'on':''}" data-qr="${r.id}"><span>${esc(r.translated_name&&r.translated_name.name||r.reciter_name)}</span><small>${r.style==='Muallim'?'تعليمي (المصحف المعلّم)':r.style==='Mujawwad'?'مجوّد':r.style==='Murattal'?'مرتّل':''}</small></button>`).join('')}</div>`;
 }
 /* ---------- مشغّل الكتب الصوتية ---------- */
+/* مقاطع كتاب من أرشيف الإنترنت: ملف واحد لكل تسجيل (الأرشيف يكرر نفس التسجيل بعدة صيغ)، وبترتيب الموقع: رقم المقطع إذا موجود لكلها، وإلا اسم الملف */
+const AUX=/\.(mp3|m4a|m4b|aac|wav|flac|aiff?|ogg|oga|opus|wma)$/i;
+const auLen=v=>{v=String(v||'');if(/:/.test(v))return v.split(':').reduce((a,x)=>a*60+(+x||0),0);return +v||0};
+function iaTracks(j,ref){const G=new Map(),pr=f=>{const n=f.name.toLowerCase(),m=String(f.format||'');return /\.mp3$/.test(n)?(/vbr/i.test(m)?0:/128|160|192/.test(m)?1:/64/.test(m)?3:2):/\.(m4a|m4b|aac)$/.test(n)?4:/\.wav$/.test(n)?5:/\.flac$/.test(n)?6:/\.(ogg|oga|opus)$/.test(n)?7:9};
+ (j.files||[]).forEach(f=>{if(!f.name||f.private==='true'||!AUX.test(f.name))return;const o=typeof f.original==='string'&&AUX.test(f.original)?f.original:f.name;if(!G.has(o))G.set(o,[]);G.get(o).push(f)});
+ const L=[...G].map(([o,fs])=>{const h=fs.find(f=>f.name===o)||fs[0],b=fs.filter(f=>pr(f)<9).sort((a,c)=>pr(a)-pr(c))[0];if(!b)return null;const g=k=>{const x=fs.find(f=>f[k]);return x?[].concat(x[k])[0]:''};
+  return {o,dir:o.includes('/')?o.slice(0,o.lastIndexOf('/')):'',tr:parseInt(g('track')),t:String(g('title')||''),d:auLen(h.length)||auLen(g('length')),u:`https://archive.org/download/${enc(ref)}/${b.name.split('/').map(enc).join('/')}`}}).filter(Boolean);
+ const nat=(a,b)=>a.localeCompare(b,'ar',{numeric:true,sensitivity:'base'}),K=new Set(L.map(x=>x.dir+'|'+x.tr)),byT=L.every(x=>x.tr>=0)&&K.size===L.length;
+ L.sort((a,b)=>nat(a.dir,b.dir)||(byT?a.tr-b.tr:0)||nat(a.o,b.o));
+ const many=new Set(L.map(x=>x.t)).size<L.length;/* عنوان مكرر لكل المقاطع ما يفيد، فاسم الملف أوضح */
+ const NR=/^0*(\d{1,3})\s*[-–.)_ ]+\s*(?=\S)/,pos={},R=L.map((x,i)=>{const n=pos[x.dir]=(pos[x.dir]||0)+1,t=(x.t&&!many?x.t:x.o.split('/').pop().replace(AUX,'')).replace(/_+/g,' ').replace(/\s*[-|]\s*(www\.)?[a-z0-9-]+\.(com|net|org|info)\s*$/i,'').replace(/\s+/g,' ').trim(),m=t.match(NR);return {x,t,ok:!!m&&(+m[1]===i+1||+m[1]===n)}}),cut=R.every(r=>r.ok);/* الرقم المكتوب بالعنوان ينحذف بس إذا يطابق ترقيمنا بكل المقاطع */
+ return R.map(({x,t},i)=>({t:(cut?t.replace(NR,''):t)||'المقطع '+ar(i+1),u:x.u,d:x.d,g:x.dir.split('/').pop().replace(/_+/g,' ')}))}
+const auFmt=n=>{n=Math.max(0,Math.round(n||0));const h=Math.floor(n/3600),m=Math.floor(n%3600/60),z=x=>String(x).padStart(2,'0');return ((h?h+':'+z(m):m)+':'+z(n%60)).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])};
 async function openAudio(b){
- const rd=$('#reader');rd.classList.add('fr');const e=S.lib[b.id];e.pages=0;save();
- $('#frame').innerHTML='<div class="lstate" style="color:var(--rink)"><span class="spin">◌</span><b>جارٍ تجهيز الكتاب الصوتي…</b></div>';
- try{if(!b.secs||!b.secs.length){const g=await getVia(`https://librivox.org/api/feed/audiobooks?id=${b.ref}&format=json&extended=1`,25000);const j=await g.r.json();const x=(j.books||[])[0]||{};b.secs=(x.sections||[]).map(s=>({t:s.title,u:s.listen_url,d:+s.playtime||0})).filter(s=>s.u);remember(b)}}catch(err){}
- if(!b.secs||!b.secs.length){$('#frame').innerHTML=`<div class="lstate"><b>تعذّر تحميل فصول الكتاب</b><a class="ext" href="${esc(extUrl(b))}" target="_blank" rel="noopener">فتح في LibriVox ↗</a></div>`;return}
- const st=e.aud||{i:0,t:0};const fmt=n=>{n=Math.round(n);return ar(Math.floor(n/60))+':'+String(n%60).padStart(2,'0').replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])};
- $('#frame').innerHTML=`<div class="aud"><div class="audtop">${cover(b)}<div><h3>${esc(b.t)}</h3><div class="mut">${esc(b.a)}</div><div class="mut" id="audnow"></div></div></div>
-  <audio id="aud" controls preload="none" playsinline></audio>
-  <div class="audbtns"><button data-ast="-30" aria-label="رجوع ٣٠ ثانية"><i class="ph-bold ph-clock-counter-clockwise"></i> ٣٠</button><button data-arate aria-label="السرعة" id="arate">١×</button><button data-ast="30" aria-label="تقديم ٣٠ ثانية">٣٠ <i class="ph-bold ph-clock-clockwise"></i></button></div>
-  <div class="audlist">${b.secs.map((s,i)=>`<button data-ach="${i}" class="${i===st.i?'cur':''}"><span>${ar(i+1)}. ${esc(s.t||'الفصل '+(i+1))}</span><span class="mut">${s.d?fmt(s.d):''}</span></button>`).join('')}</div></div>`;
- const au=$('#aud');let last=0,rt=0,rn=0;const art=/^https:/.test(b.cover||'')?b.cover:'/icons/art/book.jpg';
- const sess=()=>{if(au.paused&&MSA!==au)return;const i=e.aud?e.aud.i:0,sc=b.secs[i]||{};msOn(au,{title:sc.t||'الفصل '+ar(i+1),artist:b.t+(b.a?' · '+b.a:''),album:'مداد · كتاب مسموع',art,prev:()=>{if(au.currentTime>6||!i)msSeek(au,0);else play(i-1,0,true)},next:i+1<b.secs.length?()=>play(i+1,0,true):null})};
- au.onplay=()=>{const q=$('#qaudio');if(q&&!q.paused){qWantPlay=false;q.pause()}if(MFDA&&!MFDA.paused)MFDA.pause();sess()};au.onplaying=()=>{rn=0};
+ const rd=$('#reader');rd.classList.add('fr');const e=S.lib[b.id],ia=b.kind==='ia',R0=R;e.pages=0;save();let SE=b.secs||[];
+ $('#frame').innerHTML='<div class="lstate" style="color:var(--rink)"><span class="spin">◌</span><b>جارٍ تجهيز أقسام الكتاب الصوتي…</b></div>';
+ try{if(ia){const k='aud2:'+b.ref;SE=await IDB.get(k).catch(()=>null)||[];if(!SE.length){const g=await getVia(`https://archive.org/metadata/${enc(b.ref)}`,30000);SE=iaTracks(await g.r.json(),b.ref);if(SE.length)IDB.set(k,SE).catch(()=>{})}}
+  else if(!SE.length){const g=await getVia(`https://librivox.org/api/feed/audiobooks?id=${b.ref}&format=json&extended=1`,25000);const j=await g.r.json();const x=(j.books||[])[0]||{};SE=b.secs=(x.sections||[]).map(s=>({t:s.title,u:s.listen_url,d:+s.playtime||0})).filter(s=>s.u);remember(b)}}catch(err){}
+ if(R!==R0)return;/* انغلق القارئ أو انفتح كتاب ثاني وقت التحميل */
+ if(!SE.length){$('#frame').innerHTML=ia?`<iframe src="https://archive.org/embed/${enc(b.ref)}?playlist=1" allow="fullscreen; autoplay" title="${esc(b.t)}"></iframe>`:`<div class="lstate"><b>تعذّر تحميل فصول الكتاب</b><a class="ext" href="${esc(extUrl(b))}" target="_blank" rel="noopener">افتحه من المصدر</a></div>`;return}
+ const st=e.aud&&SE[e.aud.i]?e.aud:{i:0,t:0},fmt=auFmt,all=SE.reduce((a,x)=>a+(x.d||0),0),NW=ia?'المقطع':'الفصل';let pg='';
+ $('#frame').innerHTML=`<div class="aud"><div class="audtop">${cover(b)}<div><h3>${esc(b.t)}</h3><div class="mut">${esc(b.a)}</div><div class="mut">${ar(SE.length)} ${ia?'مقطع':'فصل'}${all?'، '+fmt(all):''}</div></div></div>
+  <div class="audpl"><b id="audttl"></b><small class="mut" id="audnow"></small><input type="range" id="audsk" min="0" max="1000" value="0" step="1" aria-label="موضع التشغيل"><div class="audtm"><span id="audc">٠:٠٠</span><span id="audd"></span></div>
+  <div class="audbtns"><button data-ast="-30" aria-label="رجوع ٣٠ ثانية"><i class="ph-bold ph-clock-counter-clockwise"></i> ٣٠</button><button data-aus="-1" aria-label="السابق"><i class="ph-bold ph-caret-right"></i></button><button class="audgo" data-aup="1" aria-label="تشغيل"><i class="ph-fill ph-play"></i></button><button data-aus="1" aria-label="التالي"><i class="ph-bold ph-caret-left"></i></button><button data-ast="30" aria-label="تقديم ٣٠ ثانية">٣٠ <i class="ph-bold ph-clock-clockwise"></i></button></div><button class="audrt" data-arate aria-label="السرعة" id="arate">١×</button></div>
+  <audio id="aud" preload="none" playsinline></audio>
+  <div class="audlist">${SE.map((s,i)=>{const h=s.g&&s.g!==pg?`<h4>${esc(s.g)}</h4>`:'';pg=s.g||pg;return h+`<button data-ach="${i}" class="${i===st.i?'cur':''}"><span class="n">${ar(i+1)}</span><span class="t">${esc(s.t||NW+' '+ar(i+1))}</span><span class="d">${s.d?fmt(s.d):''}</span></button>`}).join('')}</div></div>`;
+ const au=$('#aud');let last=0,rt=0,rn=0,drag=false;const sk=$('#audsk'),dur=()=>isFinite(au.duration)&&au.duration||(SE[e.aud.i]||{}).d||0,pos=()=>au.readyState?au.currentTime:e.aud.t||0,tick=()=>{if(!au.isConnected||drag)return;const D=dur(),t=pos();sk.value=D?t/D*1000:0;sk.style.setProperty('--fill',(D?t/D*100:0)+'%');$('#audc').textContent=fmt(t);$('#audd').textContent=D?fmt(D):''},icon=()=>{const g=document.querySelector('.audgo');if(!g)return;g.innerHTML=`<i class="ph-fill ph-${au.paused?'play':'pause'}"></i>`;g.setAttribute('aria-label',au.paused?'تشغيل':'إيقاف');document.querySelector('.audlist').classList.toggle('pl',!au.paused)};const art=/^https:/.test(b.cover||'')?b.cover:'/icons/art/book.jpg';
+ const sess=()=>{if(au.paused&&MSA!==au)return;const i=e.aud?e.aud.i:0,sc=SE[i]||{};msOn(au,{title:sc.t||NW+' '+ar(i+1),artist:b.t+(b.a?' · '+b.a:''),album:'مداد · كتاب مسموع',art,prev:()=>{if(au.currentTime>6||!i)msSeek(au,0);else play(i-1,0,true)},next:i+1<SE.length?()=>play(i+1,0,true):null})};
+ au.onplay=()=>{const q=$('#qaudio');if(q&&!q.paused){qWantPlay=false;q.pause()}if(MFDA&&!MFDA.paused)MFDA.pause();sess();icon()};au.onpause=icon;au.onplaying=()=>{rn=0};
  au.onerror=()=>{if(!e.aud||MSA!==au||au._up||rn>5)return;clearTimeout(rt);rt=setTimeout(()=>{if(au.isConnected&&navigator.onLine)play(e.aud.i,e.aud.t,true)},[800,3000,8000,15000,30000,30000][rn++])};
- const play=(i,t,go)=>{const sec=b.secs[i];if(!sec)return;au.src=sec.u.replace('http:','https:');e.aud={i,t:t||0};save();$('#audnow').textContent='الفصل '+ar(i+1)+' من '+ar(b.secs.length);document.querySelectorAll('.audlist button').forEach((x,k)=>x.classList.toggle('cur',k===i));
-  au.onloadedmetadata=()=>{if(t)au.currentTime=t};au._more=i+1<b.secs.length;sess();if(go){kaOn();au.play().catch(()=>{})}};
- au.ontimeupdate=()=>{if(MSA===au&&kaNeed())kaOn();if(Date.now()-last>4000){last=Date.now();e.aud={i:e.aud.i,t:au.currentTime};e.pct=(e.aud.i+(au.duration?au.currentTime/au.duration:0))/b.secs.length*100;save()}};
- au.onended=()=>{if(e.aud.i+1<b.secs.length)play(e.aud.i+1,0,true);else{e.s='done';save();toast('انتهى الكتاب الصوتي 🎉')}};
- play(st.i,st.t,false);R.audio=au;R.audplay=play;
+ const play=(i,t,go)=>{const sec=SE[i];if(!sec)return;au.src=sec.u.replace('http:','https:');e.aud={i,t:t||0};save();$('#audnow').textContent=NW+' '+ar(i+1)+' من '+ar(SE.length);$('#audttl').textContent=sec.t||NW+' '+ar(i+1);document.querySelectorAll('.audlist button').forEach((x,k)=>{x.classList.toggle('cur',k===i);if(k===i)x.setAttribute('aria-current','true');else x.removeAttribute('aria-current')});tick();
+  au.onloadedmetadata=()=>{const w=e.aud.i===i?e.aud.t:t;if(w)au.currentTime=w;tick()};au._more=i+1<SE.length;sess();if(go){kaOn();au.play().catch(()=>{})}};
+ au.ontimeupdate=()=>{tick();if(MSA===au&&kaNeed())kaOn();if(Date.now()-last>4000){last=Date.now();e.aud={i:e.aud.i,t:au.currentTime};e.pct=(e.aud.i+(au.duration?au.currentTime/au.duration:0))/SE.length*100;save()}};
+ au.onended=()=>{if(e.aud.i+1<SE.length)play(e.aud.i+1,0,true);else{e.s='done';save();toast('انتهى الكتاب الصوتي 🎉')}};
+ sk.oninput=()=>{drag=true;const D=dur();sk.style.setProperty('--fill',sk.value/10+'%');$('#audc').textContent=fmt(D*sk.value/1000)};sk.onchange=()=>{drag=false;const t=dur()*sk.value/1000;e.aud={i:e.aud.i,t};if(au.readyState)msSeek(au,t);save();tick()};
+ play(st.i,st.t,false);R.audio=au;R.audplay=play;R.audstep=d=>{const i=e.aud.i+d;if(SE[i])play(i,0,!au.paused||d>0)};
+ if(st.i>4){const c=document.querySelector('.audlist .cur');if(c)c.scrollIntoView({block:'center'})}
 }
 let immT=0;function immIdle(){const rd=$('#reader');const it=$('#immt');if(it)it.textContent=($('#rtitle')||{}).textContent||'';rd.classList.remove('idle');clearTimeout(immT);if(rd.classList.contains('imm'))immT=setTimeout(()=>rd.classList.add('idle'),2500)}
 $('#reader').addEventListener('touchstart',()=>{if($('#reader').classList.contains('imm'))immIdle()},{passive:true});
@@ -3512,7 +3530,7 @@ async function openReader(id,jump){$('#reader').classList.remove('rempty');
  const rd=$('#reader');rd.classList.remove('fr');$('#frame').innerHTML='';
  $('#rtitle').textContent=b.t;$('#rext').href=extUrl(b);
  applyR();rd.classList.add('on');rStart=Date.now();
- if(b.kind==='audio'){openAudio(b);return}
+ if(b.kind==='audio'||(b.kind==='ia'&&b.media==='audio')){openAudio(b);return}
  if(b.kind==='ia'||b.kind==='comic'||b.kind==='libiq'||b.kind==='gb'||b.kind==='sw'||b.kind==='aco'||b.kind==='scribd'||b.kind==='link'||(b.kind==='gut'&&!b.txt)){openFrame(b);return}
  $('#page').innerHTML=ldHTML();ldRun($('#page'));
  try{
@@ -3987,7 +4005,9 @@ document.addEventListener('click',async ev=>{
   else if(d.aa==='clear'){const m=ANN()[R.id]||{};delete m[akey(i)];save();drawPage(0);closeAnn();toast('مُسحت التعديلات على الفقرة')}
   return}
  if(d.ach!=null&&R&&R.audplay){R.audplay(+d.ach,0,true);return}
- if(d.ast&&R&&R.audio){R.audio.currentTime=Math.max(0,R.audio.currentTime+(+d.ast));return}
+ if(d.aup&&R&&R.audio){const a=R.audio;if(a.paused){kaOn();a.play().catch(()=>{})}else a.pause();return}
+ if(d.aus&&R&&R.audstep){R.audstep(+d.aus);return}
+ if(d.ast&&R&&R.audio){if(!R.audio.readyState)return;R.audio.currentTime=Math.max(0,R.audio.currentTime+(+d.ast));return}
  if(d.arate!=null&&R&&R.audio){const rs=[1,1.25,1.5,2,.75],k=(rs.indexOf(R.audio.playbackRate)+1)%rs.length;R.audio.defaultPlaybackRate=R.audio.playbackRate=rs[k];t.textContent=ar(rs[k])+'×';return}
  if(d.qresx){const b=t.closest('.qresume');if(b)b.remove();return}
  if(d.qcont){const [c,a]=d.qcont.split(':').map(Number);const b=document.querySelector('.qresume');if(b)b.remove();if(R&&R.quran&&$('#qview')){await quranSurah(c,a||null)}else{await openQuran(c)}document.querySelectorAll('.qresume').forEach(x=>x.remove());if(a)setTimeout(()=>{const el=document.querySelector(`.qa[data-qa="${a}"]`);if(el){document.querySelectorAll('.qa.on').forEach(x=>x.classList.remove('on'));el.classList.add('on','qflash');el.scrollIntoView({block:'center'});setTimeout(()=>el.classList.remove('qflash'),1800)}},150);return}

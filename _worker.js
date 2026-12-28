@@ -284,6 +284,7 @@ const SB_KIND = {
   cmp: 'قارن بين الكتب: موضع الاتفاق، وموضع الاختلاف، وما يتناوله كتاب ويسكت عنه الآخر، وأسلوب كل كتاب. اذكر اسم الكتاب عند كل رأي. لا تفترض خلافاً غير ظاهر في المقاطع.',
   quiz: 'اكتب عشرة أسئلة اختيار من متعدد متدرجة الصعوبة. أعد JSON فقط: {"items":[{"q":"السؤال","o":["خيار","خيار","خيار","خيار"],"a":0,"w":"سبب صحة الجواب باختصار","r":"2.14"}]} حيث a ترتيب الجواب الصحيح من 0 إلى 3 موزعاً عشوائياً، وr وسم المقطع.',
   cards: 'اكتب خمس عشرة بطاقة مراجعة. أعد JSON فقط: {"items":[{"f":"سؤال أو مصطلح قصير","b":"الجواب في جملة أو جملتين","r":"2.14"}]} حيث r وسم المقطع.',
+  notes: 'هذا جزء واحد من مادة أطول، وستُجمع ملاحظات كل الأجزاء لاحقاً. اقرأه كله من أوله إلى آخره واكتب ملاحظات مركزة تغطيه بالترتيب ولا تتخطى أي فصل: الأفكار والحجج والتعريفات والأسماء والأحداث والأمثلة والنتائج. كل ملاحظة سطر واحد يبدأ بـ - وينتهي بوسم مقطعها. عند تغير الفصل اكتب عنوانه بـ ##. بلا مقدمة ولا خاتمة ولا رأي.',
   ask: ''
 };
 async function sbHandler(request, env) {
@@ -293,13 +294,14 @@ async function sbHandler(request, env) {
   if (gReady(env)) { if (request.headers.get('origin') !== new URL(request.url).origin) return J({ error: 'origin' }, 403); if (!await gSess(request, env)) return J({ error: 'login', message: 'سجّل بحساب Google أول.' }, 401); }
   let b; try { b = await request.json() } catch { return J({ error: 'bad json' }, 400) }
   const kind = Object.prototype.hasOwnProperty.call(SB_KIND, b.kind) ? b.kind : null; if (!kind) return J({ error: 'kind' }, 400);
-  const MAXC = 200000; let text = '', used = 0;
+  const MAXC = 260000, FULL = kind === 'notes' || !!b.notes; let text = '', used = 0;
+  if (b.notes) { text = '\n(ملاحظات مأخوذة من قراءة كاملة لكل أجزاء الكتب، وكل ملاحظة بوسم موضعها)\n' + String(b.notes).slice(0, MAXC) + '\n'; used = text.length }
   const books = (Array.isArray(b.books) ? b.books : []).slice(0, 999).map((x, i, A) => `[${i + 1}] ${String(x).slice(0, A.length > 40 ? 90 : 180)}`).join('\n');
-  for (const c of (Array.isArray(b.ctx) ? b.ctx : []).slice(0, 3000)) { if (!c || !/^\d{1,3}\.\d{1,5}$/.test(String(c.r)) || !c.t) continue; const t = String(c.t).slice(0, 4000); if (used + t.length > MAXC) break; text += `\n[${c.r}]\n${t}\n`; used += t.length }
+  for (const c of (Array.isArray(b.ctx) ? b.ctx : []).slice(0, 8000)) { if (!c || !/^\d{1,3}\.\d{1,5}$/.test(String(c.r)) || !c.t) continue; const t = String(c.t).slice(0, 4000); if (used + t.length > MAXC + 20000) break; text += `\n[${c.r}]\n${t}\n`; used += t.length }
   if (used < 80) return J({ error: 'no_text', message: 'ماكو نص كافي بالمصادر المختارة.' }, 422);
   const q = String(b.q || '').slice(0, 800), JS = kind === 'quiz' || kind === 'cards';
   const hist = (Array.isArray(b.hist) ? b.hist : []).slice(-3).map(h => `س: ${String(h.q || '').slice(0, 300)}\nج: ${String(h.a || '').slice(0, 900)}`).join('\n\n');
-  const user = `<الكتب>\n${books}\n</الكتب>\n<المقاطع>${text}</المقاطع>\n${hist ? `<المحادثة السابقة>\n${hist}\n</المحادثة السابقة>\n` : ''}\nالمطلوب: ${kind === 'ask' ? `أجب عن سؤال القارئ مباشرة ثم فصّل: ${q}` : SB_KIND[kind] + (q ? `\nركّز على: ${q}` : '')}`;
+  const user = `<الكتب>\n${books}\n</الكتب>\n<المقاطع>${text}</المقاطع>\n${hist ? `<المحادثة السابقة>\n${hist}\n</المحادثة السابقة>\n` : ''}\nالمطلوب: ${kind === 'ask' ? `أجب عن سؤال القارئ مباشرة ثم فصّل: ${q}` : SB_KIND[kind] + (kind === 'notes' ? ` لا تتجاوز ${Math.max(1200, Math.min(15000, +b.max || 12000))} حرف.` : '') + (q ? `\nركّز على: ${q}` : '')}`;
   const envM = String(env.GEMINI_MODEL || '').trim().replace(/^models\//, '').toLowerCase();
   const models = [...new Set([/^[a-z0-9][a-z0-9.\-]{2,60}$/.test(envM) ? envM : '', 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'].filter(Boolean))];
   let last = '', quota = false, busy = false;
@@ -313,9 +315,9 @@ async function sbHandler(request, env) {
   }
   /* بديل تلقائي من Cloudflare إذا ماكو مفتاح أو Gemini مضغوط: نص أقصر، مأخوذ بالتساوي من كل الكتب */
   if (env.AI) try {
-    const CAP = 80000; let t2 = text;
+    const CAP = FULL ? 270000 : 80000; let t2 = text;
     if (text.length > CAP) { const P = text.split(/\n(?=\[\d{1,3}\.\d{1,5}\]\n)/).filter(Boolean), st = text.length / CAP; t2 = ''; for (let i = 0; i < P.length && t2.length < CAP; i += st) t2 += '\n' + P[Math.floor(i)] }
-    const o = { messages: [{ role: 'system', content: SB_RULE }, { role: 'user', content: user.split(text).join(t2) }], max_tokens: JS ? 5000 : 3500, temperature: 0.35, chat_template_kwargs: { enable_thinking: false } };
+    const o = { messages: [{ role: 'system', content: SB_RULE }, { role: 'user', content: user.split(text).join(t2) }], max_tokens: JS ? 5000 : kind === 'notes' ? 6500 : 4000, temperature: 0.35, chat_template_kwargs: { enable_thinking: false } };
     const M = '@cf/google/gemma-4-26b-a4b-it', pick = j => String(j.response || (((j.choices || [])[0] || {}).message || {}).content || '');
     if (JS) for (let k = 0; k < 2; k++) { const t = pick(await env.AI.run(M, o)); try { const x = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (Array.isArray(x.items) && x.items.length) return J({ ok: true, items: x.items }) } catch (e) { } last = 'bad output' }
     else {
@@ -323,7 +325,7 @@ async function sbHandler(request, env) {
       return new Response(st.pipeThrough(new TransformStream({ transform(ch, ctl) { buf += dec.decode(ch, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l.startsWith('data:') || l.includes('[DONE]')) continue; try { const j = JSON.parse(l.slice(5)); const t = j.response || (((j.choices || [])[0] || {}).delta || {}).content || ''; if (t) ctl.enqueue(en.encode(t)) } catch (e) { } } } })), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-provider': 'workers-ai' } });
     }
   } catch (e) { last = String(e && e.message || e); if (/3036|free allocation/i.test(last)) quota = true; else busy = true }
-  return J({ error: 'provider', message: quota ? 'المساعد وصل حده المجاني. انتظر دقيقة، أو جرّب باچر إذا خلص حد اليوم.' : busy ? 'خوادم المساعد مضغوطة، جرّب بعد دقيقة.' : 'ما كدر المساعد يجاوب: ' + last.slice(0, 160) }, 502);
+  return J({ error: 'provider', wait: quota || busy ? 1 : 0, message: quota ? 'المساعد وصل حده المجاني. انتظر دقيقة، أو جرّب باچر إذا خلص حد اليوم.' : busy ? 'خوادم المساعد مضغوطة، جرّب بعد دقيقة.' : 'ما كدر المساعد يجاوب: ' + last.slice(0, 160) }, 502);
 }
 /* ===== الربط بنوت بوك (Gemini Notebook API) بحساب كل مستخدم =====
    تسجيل رسمي من Google (رمز + PKCE). المفتاح السري بإعدادات الخادم فقط، ورمز المستخدم يمر ولا ينحفظ عندنا */

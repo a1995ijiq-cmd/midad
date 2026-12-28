@@ -294,8 +294,8 @@ async function sbHandler(request, env) {
   let b; try { b = await request.json() } catch { return J({ error: 'bad json' }, 400) }
   const kind = Object.prototype.hasOwnProperty.call(SB_KIND, b.kind) ? b.kind : null; if (!kind) return J({ error: 'kind' }, 400);
   const MAXC = 200000; let text = '', used = 0;
-  const books = (Array.isArray(b.books) ? b.books : []).slice(0, 20).map((x, i) => `[${i + 1}] ${String(x).slice(0, 180)}`).join('\n');
-  for (const c of (Array.isArray(b.ctx) ? b.ctx : []).slice(0, 900)) { if (!c || !/^\d{1,2}\.\d{1,5}$/.test(String(c.r)) || !c.t) continue; const t = String(c.t).slice(0, 4000); if (used + t.length > MAXC) break; text += `\n[${c.r}]\n${t}\n`; used += t.length }
+  const books = (Array.isArray(b.books) ? b.books : []).slice(0, 999).map((x, i, A) => `[${i + 1}] ${String(x).slice(0, A.length > 40 ? 90 : 180)}`).join('\n');
+  for (const c of (Array.isArray(b.ctx) ? b.ctx : []).slice(0, 3000)) { if (!c || !/^\d{1,3}\.\d{1,5}$/.test(String(c.r)) || !c.t) continue; const t = String(c.t).slice(0, 4000); if (used + t.length > MAXC) break; text += `\n[${c.r}]\n${t}\n`; used += t.length }
   if (used < 80) return J({ error: 'no_text', message: 'ماكو نص كافي بالمصادر المختارة.' }, 422);
   const q = String(b.q || '').slice(0, 800), JS = kind === 'quiz' || kind === 'cards';
   const hist = (Array.isArray(b.hist) ? b.hist : []).slice(-3).map(h => `س: ${String(h.q || '').slice(0, 300)}\nج: ${String(h.a || '').slice(0, 900)}`).join('\n\n');
@@ -314,7 +314,7 @@ async function sbHandler(request, env) {
   /* بديل تلقائي من Cloudflare إذا ماكو مفتاح أو Gemini مضغوط: نص أقصر، مأخوذ بالتساوي من كل الكتب */
   if (env.AI) try {
     const CAP = 80000; let t2 = text;
-    if (text.length > CAP) { const P = text.split(/\n(?=\[\d{1,2}\.\d{1,5}\]\n)/).filter(Boolean), st = text.length / CAP; t2 = ''; for (let i = 0; i < P.length && t2.length < CAP; i += st) t2 += '\n' + P[Math.floor(i)] }
+    if (text.length > CAP) { const P = text.split(/\n(?=\[\d{1,3}\.\d{1,5}\]\n)/).filter(Boolean), st = text.length / CAP; t2 = ''; for (let i = 0; i < P.length && t2.length < CAP; i += st) t2 += '\n' + P[Math.floor(i)] }
     const o = { messages: [{ role: 'system', content: SB_RULE }, { role: 'user', content: user.split(text).join(t2) }], max_tokens: JS ? 5000 : 3500, temperature: 0.35, chat_template_kwargs: { enable_thinking: false } };
     const M = '@cf/google/gemma-4-26b-a4b-it', pick = j => String(j.response || (((j.choices || [])[0] || {}).message || {}).content || '');
     if (JS) for (let k = 0; k < 2; k++) { const t = pick(await env.AI.run(M, o)); try { const x = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (Array.isArray(x.items) && x.items.length) return J({ ok: true, items: x.items }) } catch (e) { } last = 'bad output' }
@@ -387,6 +387,8 @@ async function gnbApi(request, url, env) {
     const tok = me && await gAccess(me, env); if (!tok) { const res = J({ error: 'auth' }, 401); if (me) res.headers.append('set-cookie', gCookie('', 0)); return res }
     const auth = 'Bearer ' + tok;
     const ID = '[A-Za-z0-9_\\-]{6,80}';
+    if (request.method === 'GET' && new RegExp(`^v1/notebooks/${ID}/sources$`).test(p)) { /* كل الصفحات، لأن الدفتر ممكن يتجاوز ١٠٠ كتاب */
+      const all = []; let pt = ''; for (let k = 0; k < 10; k++) { const g = await fetch(`${GNB}/${p}?pageSize=100${pt ? '&pageToken=' + encodeURIComponent(pt) : ''}`, { headers: { authorization: auth } }); if (!g.ok) return pass(g); const j = await g.json(); all.push(...(j.sources || [])); pt = j.nextPageToken || ''; if (!pt) break } return J({ sources: all }) }
     if (request.method === 'GET' && new RegExp(`^v1/notebooks(/${ID}(/sources(/${ID})?)?)?$`).test(p)) return pass(await fetch(`${GNB}/${p}${/(notebooks|sources)$/.test(p) ? '?pageSize=100' : ''}`, { headers: { authorization: auth } }));
     if (request.method === 'POST' && p === 'v1/notebooks') { const b = await request.json(); return pass(await fetch(`${GNB}/v1/notebooks`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: String(b.name || 'مداد').slice(0, 200) }) })) }
     const up = p.match(new RegExp(`^upload/(${ID})$`));

@@ -3837,8 +3837,9 @@ async function askPdfText(srcObj,onp){await loadScript('https://cdnjs.cloudflare
  const task=pdfjsLib.getDocument({...srcObj,cMapUrl:PJ+'cmaps/',cMapPacked:true,standardFontDataUrl:PJ+'standard_fonts/'}),bye=()=>{try{task.destroy()}catch(e){}},lim=(p,ms)=>{let h;return Promise.race([p,new Promise((_,x)=>{h=setTimeout(()=>x(new Error('slow')),ms)})]).finally(()=>clearTimeout(h))};
  try{const doc=await lim(task.promise,30000),N=Math.min(doc.numPages,700),pages=Array(N);
  const read=async i=>{if(pages[i-1]!=null)return pages[i-1];let t='';try{const pg=await doc.getPage(i),tc=await pg.getTextContent();t=tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').trim();try{pg.cleanup()}catch(e){}}catch(e){}return pages[i-1]=t};
- /* عينة من أماكن متفرقة تكفي نعرف إذا الكتاب صور بدون نص، بدل ما نمر على صفحاته كلها */
- const S8=[...new Set(Array.from({length:8},(_,k)=>Math.max(1,Math.round(N*(k+.8)/8.6))))],T8=await lim(Promise.all(S8.map(read)),25000);if(T8.filter(askTxOk).length<Math.max(1,S8.length*.25))return {scanned:true};
+ /* عينة صغيرة من موضعين تكفي نعرف إذا الكتاب صور بدون نص، ونقرر من أول ما يوضح الجواب */
+ const at=[.3,.3,.3,.68,.68,.68].map((f,k)=>Math.max(1,Math.min(N,Math.round(N*f)+k%3))),S8=[...new Set(at)];
+ const has=await lim(new Promise(ok=>{let y=0,n=0;S8.forEach(i=>read(i).then(t=>{askTxOk(t)?y++:n++;if(y)ok(true);else if(n>=Math.min(4,S8.length))ok(false)}))}),20000);if(!has)return {scanned:true};
  let nx=1,dn=0;await Promise.all(Array.from({length:10},async()=>{while(nx<=N){const i=nx++;await lim(read(i),20000).catch(()=>{pages[i-1]=pages[i-1]||''});if(++dn%12===0&&onp)onp(`يقرأ ${ar(Math.round(dn/N*100))}٪`)}}));
  return {pages}}finally{bye()}}
 /* وصف الكتاب بأرشيف الإنترنت: طلب واحد يستعمله النص والإرسال */

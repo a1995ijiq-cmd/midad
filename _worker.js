@@ -79,7 +79,7 @@ async function waeliApi(url, ctx) {
   await Promise.all(WL_M.map(async ([k, f]) => { try {
     const r = await fetch(`https://al-waeli.com/js/data-${f}.js`, { headers: { 'user-agent': 'MidadReader/1.0' }, cf: { cacheTtl: 43200, cacheEverything: true } }); if (!r.ok) throw 0; const t = (await r.text()).replace(/\/\*[\s\S]*?\*\//g, '');
     const o = {}; let y = '';
-    if (k === 'undated') { const L = [...t.slice(t.indexOf('[')).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((x, i) => [i + 1, un(x[1] ?? x[2])]); if (L.length) o[''] = L }
+    if (k === 'undated') { const L = [...t.slice(t.indexOf('[')).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((x, i) => [i + 1, un(x[1] ?? x[2])]).filter(x => /[\u0621-\u064A]/.test(x[1])); if (L.length) o[''] = L }
     else for (const x of t.matchAll(/['"]?(1[34]\d\d)['"]?\s*:\s*\[|num\s*:\s*(\d+)\s*,\s*title\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)) { if (x[1]) o[y = x[1]] = o[x[1]] || []; else if (y) o[y].push([+x[2], un(x[3] ?? x[4])]) }
     if (!Object.keys(o).length) throw 0; m[k] = o } catch (e) { bad++ } }));
   const ok = bad < 3; const res = new Response(JSON.stringify({ ok, at: Date.now(), m }), { status: ok ? 200 : 502, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': bad ? 'no-store' : 'public, max-age=43200' } });

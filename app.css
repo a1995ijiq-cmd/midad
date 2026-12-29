@@ -2402,3 +2402,15 @@ body.sbpk #view [data-open]{position:relative;outline:2px solid transparent;outl
 #nav .nmain,#nav .nside,#nav .nmain button,#nav .nside button{transition:padding .3s cubic-bezier(.23,1,.32,1),min-height .3s cubic-bezier(.23,1,.32,1),width .3s cubic-bezier(.23,1,.32,1),height .3s cubic-bezier(.23,1,.32,1),color .25s ease,box-shadow .25s ease!important}
 body.ui-m #nav .nside i{display:block!important}
 @media (max-width:360px){#nav button{font-size:10.5px!important}#nav .nside button{width:44px;height:44px}}
+
+/* حذف التلاوات المحمّلة */
+.qdr{display:grid;gap:6px;min-width:0}
+.qdx{display:flex;flex-wrap:wrap;gap:6px;padding:0 6px 4px}
+.qdx button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--qln,var(--rline));background:color-mix(in srgb,var(--qtx,var(--rink)) 5%,transparent);color:var(--qtx,var(--rink));font-size:14px}
+.qdx small{color:var(--qmu,inherit);font-size:12px}
+.qdx i,.qdbar button i{color:#c0392b;font-size:17px}
+.sc-night .qdx i,.sc-emerald .qdx i,.sc-rug .qdx i,.sc-night .qdbar button i,.sc-emerald .qdbar button i,.sc-rug .qdbar button i{color:#ff8a7a}
+.qdx button:active,.qdbar button:active{transform:scale(.97)}
+.qdbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 20px 12px;color:var(--qtx,var(--rink));font-size:14px}
+.qdbar span{display:inline-flex;align-items:center;gap:6px}
+.qdbar button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:14px;border:1px solid color-mix(in srgb,#c0392b 45%,transparent);color:inherit;background:transparent}

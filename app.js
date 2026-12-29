@@ -4418,7 +4418,7 @@ document.addEventListener('click',async ev=>{
  if(d.qt){S.quran.tid=d.qt;save();loadTafsir(d.qk);if(t.classList.contains('qx'))setTimeout(()=>{const x=$('#qtafx');x&&x.scrollIntoView({behavior:'smooth',block:'start'})},60);return}
  if(d.qtsave){saveTafSurah(d.qtsave,d.qk);return}
  if(d.qbook){$('#rmodal').classList.remove('on');closeReader();q=d.qbook;curTitle='';curSec=null;tab='explore';render();searchAll(q);return}
- if(d.qr){S.quran.rid=isIQ(d.qr)?d.qr:+d.qr;{const nm=isIQ(S.quran.rid)?(QIRAQ.find(x=>x.id===S.quran.rid)||{}).n:'';if(nm)toast('القارئ: '+nm)}S.quran.cur=0;qPrepP=null;QTS=null;save();$('#rmodal').classList.remove('on');$('#rmta').style.display='';$('[data-act=rmsave]').style.display='';const qb=$('#qtaf');if(qb)qb.remove();const au=$('#qaudio');if(au)au.pause();qStart(S.quran.ay||0);return}
+ if(d.qr){S.quran.rid=isIQ(d.qr)?d.qr:+d.qr;{const nm=isIQ(S.quran.rid)?(QIRAQ.find(x=>x.id===S.quran.rid)||{}).n:'';if(nm)toast('القارئ: '+nm)}S.quran.cur=0;qPrepP=null;QTS=null;save();document.querySelectorAll('[data-act=qdl][data-ch]').forEach(b=>{b.innerHTML=`<i class="${qDlHas(+b.dataset.ch)?'ph-fill ph-check-circle':'ph-bold ph-download-simple'}"></i>`});$('#rmodal').classList.remove('on');$('#rmta').style.display='';$('[data-act=rmsave]').style.display='';const qb=$('#qtaf');if(qb)qb.remove();const au=$('#qaudio');if(au)au.pause();qStart(S.quran.ay||0);return}
  if(d.acopdf){const id=d.acopdf;if(S.dl[id]){openPDF(id);return}toast('جارٍ تحميل الكتاب PDF…');downloadBook(id).then(()=>{if(S.dl[id]&&R&&R.id===id)openPDF(id)});return}
  if(d.dl){downloadBook(d.dl);return}
  if(d.dlx){removeDownload(d.dlx);return}

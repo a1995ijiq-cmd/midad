@@ -2318,7 +2318,7 @@ body.sbpk #view [data-open]{position:relative;outline:2px solid transparent;outl
 #wlnp .njgo{flex:none}.wlco button{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:8px 2px;text-align:start;color:var(--ink);background:none;border-bottom:1px solid var(--line2)}.wlco span{flex:1;min-width:0}.wlco b{display:block;font:700 19px/1.6 eKalem,Amiri,serif}.wlco small{display:block;font-size:14px;line-height:1.6;color:var(--mute)}.wlco em{font:700 21px/1 eKalem,Amiri,serif;color:#9a5a2c}.wlco i{color:var(--mute);font-size:15px}[data-theme=dark] .wlco em{color:#f0b45f}.wlst{margin-bottom:12px}.wlbd .njal .t{display:block;-webkit-line-clamp:none;overflow:visible}.wlst>*{display:block;width:100%;padding:11px 2px;text-align:start;color:var(--ink);background:none;border-bottom:1px solid var(--line2);text-decoration:none}.wlst b{display:block;font-size:16px;font-weight:600;line-height:1.75}.wlst small{font-size:13.5px;color:var(--mute)}.wlct a,.njcr a{color:inherit;text-decoration:underline;text-underline-offset:4px}@media(max-width:350px){.wlshf{grid-template-columns:repeat(2,minmax(0,1fr))}#wlnp .njbt button:not(.njgo){width:44px;min-width:0}#wlnp .njgo{width:58px;height:58px}}
 @media(prefers-reduced-motion:reduce){.wlgl{animation:none}}
 @media(min-width:700px){.wlhero{min-height:230px;grid-template-columns:1fr 300px}.wlhero h1{font-size:44px}.wlmo{grid-template-columns:repeat(4,1fr)}.wlshf,.wlshf.two{grid-template-columns:repeat(5,minmax(0,1fr))}.wlvol{grid-template-columns:repeat(8,1fr)}}
-.fkcard{background:linear-gradient(135deg,#2f4a3c,#14221b)!important}.qcards .fkcard{margin-top:10px}.mb-f{background:linear-gradient(150deg,#16261e,#2f5544)!important}
+.fkcard{background:linear-gradient(135deg,#2f4a3c,#14221b)!important}.qcards .fkcard{margin-top:10px}.mb-f{background:linear-gradient(150deg,#16261e,#2f5544)!important}.mh-bento .mb-f{grid-column:1/-1}
 .fkhero{position:relative;display:grid;grid-template-columns:1fr 46%;align-items:center;min-height:172px;margin-bottom:12px;border-radius:26px;overflow:hidden;color:#f2ead6;background:linear-gradient(210deg,#355646,#16261e 75%)}.fkhero>div{grid-column:1;grid-row:1;padding:20px;position:relative;z-index:1}.fkhero svg{grid-column:2;grid-row:1;width:100%;height:auto}.fkhero h1{margin:0;font:700 33px/1.45 eKalem,Amiri,serif;color:#fff}.fkhero p{margin:4px 0 0;font-size:15.5px;line-height:1.75;color:#e0cd97}
 .fknw{display:flex;align-items:center;justify-content:space-between;margin-top:20px}.fknw h2{margin:0}.fknw button{min-height:44px;padding:0 4px;font-size:15px;color:#2f6b4f;background:none}[data-theme=dark] .fknw button{color:#9fd0b4}
 .fktb{display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0 12px}.fktb button{min-height:50px;font-size:17px;font-weight:600;color:var(--mute);background:none;border-bottom:3px solid var(--line2)}.fktb [aria-selected=true]{color:#2f6b4f;border-color:#2f6b4f}[data-theme=dark] .fktb [aria-selected=true]{color:#a9d8be;border-color:#6fae8c}.fkfl{margin-bottom:12px}
@@ -2410,3 +2410,15 @@ body.sbpk #view [data-open]{position:relative;outline:2px solid transparent;outl
 #nav .nmain,#nav .nside,#nav .nmain button,#nav .nside button{transition:padding .3s cubic-bezier(.23,1,.32,1),min-height .3s cubic-bezier(.23,1,.32,1),width .3s cubic-bezier(.23,1,.32,1),height .3s cubic-bezier(.23,1,.32,1),color .25s ease,box-shadow .25s ease!important}
 body.ui-m #nav .nside i{display:block!important}
 @media (max-width:360px){#nav button{font-size:10.5px!important}#nav .nside button{width:44px;height:44px}}
+
+/* حذف التلاوات المحمّلة */
+.qdr{display:grid;gap:6px;min-width:0}
+.qdx{display:flex;flex-wrap:wrap;gap:6px;padding:0 6px 4px}
+.qdx button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--qln,var(--rline));background:color-mix(in srgb,var(--qtx,var(--rink)) 5%,transparent);color:var(--qtx,var(--rink));font-size:14px}
+.qdx small{color:var(--qmu,inherit);font-size:12px}
+.qdx i,.qdbar button i{color:#c0392b;font-size:17px}
+.sc-night .qdx i,.sc-emerald .qdx i,.sc-rug .qdx i,.sc-night .qdbar button i,.sc-emerald .qdbar button i,.sc-rug .qdbar button i{color:#ff8a7a}
+.qdx button:active,.qdbar button:active{transform:scale(.97)}
+.qdbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 20px 12px;color:var(--qtx,var(--rink));font-size:14px}
+.qdbar span{display:inline-flex;align-items:center;gap:6px}
+.qdbar button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:14px;border:1px solid color-mix(in srgb,#c0392b 45%,transparent);color:inherit;background:transparent}

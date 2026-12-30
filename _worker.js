@@ -643,11 +643,27 @@ async function duasOrgApi(url) {
     return J({ ok: true, id, title: j.title || title, page: `${DO}/${id}.html`, audios: doAudios(j).slice(0, 40) }, 86400);
   } catch (e) { return err('duasorg failed', 502); }
 }
+/* فهرس شبكة الفكر: الأقسام والموضوعات والمؤلفون بأعدادهم من صفحات الموقع نفسها، فأي إضافة عندهم تطلع هنا */
+function afIdx(h, kind) {
+  const out = [], seen = new Set(), num = x => +x.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\D/g, '') || 0;
+  for (const m of h.matchAll(new RegExp(`<a\\b[^>]*href=["'][^"']*/${kind}/([^"'?#]+?)/?["'][^>]*>([\\s\\S]*?)</a>([\\s\\S]{0,160})`, 'g'))) {
+    let slug; try { slug = decodeURIComponent(m[1]) } catch (e) { continue } if (/^page\b/.test(slug)) continue;
+    let t = hwT(m[2].replace(/<\/?(?:span|b|small|em|i|div|p|h\d)[^>]*>/g, ' ')).trim(), c = 0; const e = t.match(/[\s(]*([\d٠-٩][\d٠-٩٬,،.]*)\s*(?:كتاباً|كتابًا|كتابا|كتاب|كتب)?\s*\)?$/);
+    if (e) { c = num(e[1]); t = t.slice(0, e.index).trim() } else { const a = m[3].split(/<a\b/)[0].replace(/<[^>]*>/g, ' ').match(/^\s*\(?\s*([\d٠-٩][\d٠-٩٬,،]*)/); if (a) c = num(a[1]) }
+    if (!t || t.length > 120) continue; const o = seen.has(slug) && out.find(x => x[0] === slug); if (o) { if (!o[2] && c) o[2] = c; continue } seen.add(slug); out.push([slug, t, c]);
+  } return out;
+}
 async function alfekerApi(url) {
   const J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=' + (age || 3600) } });
   const q = (url.searchParams.get('q') || '').trim().slice(0, 100), sec = (url.searchParams.get('sec') || '').slice(0, 300), page = Math.max(1, Math.min(300, +url.searchParams.get('page') || 1)), id = url.searchParams.get('id');
   try {
     if (url.searchParams.get('dbg')) { const h = await afGet(url.searchParams.get('dbg'), 300); const i = h.search(/fk-hcard(?![-\w])/); return J({ len: h.length, skel: i < 0 ? '' : h.slice(Math.max(0, i - 200), i + 2500).replace(/>[^<]{3,}</g, '>T<').replace(/\s+/g, ' '), pages: [...new Set([...h.matchAll(/href=["']([^"']*\/page\/\d+\/[^"']*)["']/g)].map(m => m[1]))].slice(0, 5) }, 30) }
+    if (url.searchParams.get('idx')) {
+      const [a, b, c] = await Promise.all([afGet('/topics/', 43200), afGet('/authors/?sort=count', 43200).catch(() => ''), afGet('/books/', 21600).catch(() => '')]);
+      const sec = afIdx(a, 'section'), top = afIdx(a, 'topic').filter(x => x[2] > 1), wr = afIdx(b, 'writer').filter(x => x[2] > 1).slice(0, 700); if (sec.length < 5) return err('alfeker index', 502);
+      const n = +((hwT(c).match(/([\d٠-٩][\d٠-٩٬,،]{2,})\s*كتاب/) || [])[1] || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\D/g, '') || 0;
+      return J({ ok: true, at: Date.now(), n, sec, top, wr, new: afList(c).slice(0, 24) }, wr.length && c ? 21600 : 600);
+    }
     const dl = url.searchParams.get('dl');
     if (dl) { if (!/^\d{1,7}$/.test(dl)) return err('bad dl', 400); let gid = '', ext = '';
       const one = url.searchParams.get('i'); if (one != null && !/^\d{1,2}$/.test(one)) return err('bad i', 400);
@@ -662,7 +678,8 @@ async function alfekerApi(url) {
       const d = decEnt(((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/) || [])[1] || '')).slice(0, 300);
       return J({ ok: true, id, t, d, cover: `${AF}/uploads/pictures/b${id}.jpg`, dls }, 604800);
     }
-    const pg = page > 1 ? 'pg=' + page : ''; const path = q ? `/?s=${encodeURIComponent(q)}${pg ? '&' + pg : ''}` : sec ? `/section/${sec.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/${pg ? '?' + pg : ''}` : `/books/${pg ? '?' + pg : ''}`;
+    const SP = v => v.split('/').filter(Boolean).map(encodeURIComponent).join('/'), top = (url.searchParams.get('top') || '').slice(0, 300), wr = (url.searchParams.get('wr') || '').slice(0, 300);
+    const pg = [url.searchParams.get('sort') === 'title' ? 'sort=title' : '', page > 1 ? 'pg=' + page : ''].filter(Boolean).join('&'); const path = top ? `/topic/${SP(top)}/${pg ? '?' + pg : ''}` : wr ? `/writer/${SP(wr)}/${pg ? '?' + pg : ''}` : q ? `/?s=${encodeURIComponent(q)}${pg ? '&' + pg : ''}` : sec ? `/section/${sec.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/${pg ? '?' + pg : ''}` : `/books/${pg ? '?' + pg : ''}`;
     const h = await afGet(path, q ? 21600 : 43200);
     const books = afList(h);
     return J({ ok: true, page, more: books.length >= 8 && new RegExp(`[?&](?:amp;|#038;)?pg=${page + 1}\\b`).test(h), books }, q ? 21600 : 43200);

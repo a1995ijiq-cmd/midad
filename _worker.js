@@ -646,11 +646,11 @@ async function duasOrgApi(url) {
 /* فهرس شبكة الفكر: الأقسام والموضوعات والمؤلفون بأعدادهم من صفحات الموقع نفسها، فأي إضافة عندهم تطلع هنا */
 function afIdx(h, kind) {
   const out = [], seen = new Set(), num = x => +x.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\D/g, '') || 0;
-  for (const m of h.matchAll(new RegExp(`<a\\b[^>]*href=["'][^"']*/${kind}/([^"'?#]+?)/?["'][^>]*>([\\s\\S]*?)</a>([\\s\\S]{0,160})`, 'g'))) {
+  for (const m of h.matchAll(new RegExp(`<a\\b[^>]*href=["'][^"']*/${kind}/([^"'?#]+?)/?["'][^>]*>([\\s\\S]*?)</a>(?=([\\s\\S]{0,160}))`, 'g'))) {
     let slug; try { slug = decodeURIComponent(m[1]) } catch (e) { continue } if (/^page\b/.test(slug)) continue;
     let t = hwT(m[2].replace(/<\/?(?:span|b|small|em|i|div|p|h\d)[^>]*>/g, ' ')).trim(), c = 0; const e = t.match(/[\s(]*([\d٠-٩][\d٠-٩٬,،.]*)\s*(?:كتاباً|كتابًا|كتابا|كتاب|كتب)?\s*\)?$/);
     if (e) { c = num(e[1]); t = t.slice(0, e.index).trim() } else { const a = m[3].split(/<a\b/)[0].replace(/<[^>]*>/g, ' ').match(/^\s*\(?\s*([\d٠-٩][\d٠-٩٬,،]*)/); if (a) c = num(a[1]) }
-    if (!t || t.length > 120) continue; const o = seen.has(slug) && out.find(x => x[0] === slug); if (o) { if (!o[2] && c) o[2] = c; continue } seen.add(slug); out.push([slug, t, c]);
+    if (/^كل كتب القسم/.test(t)) t = slug.split('/').pop().replace(/-/g, ' '); if (!t || t.length > 120) continue; const o = seen.has(slug) && out.find(x => x[0] === slug); if (o) { if (!o[2] && c) o[2] = c; continue } seen.add(slug); out.push([slug, t, c]);
   } return out;
 }
 async function alfekerApi(url) {

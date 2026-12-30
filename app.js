@@ -158,7 +158,7 @@ A.wb={async search(q,o){const j=await getJSON(`/api/wikibooks?q=${enc(q||'')}&pa
 /* منظمة الصحة العالمية: منشورات عربية مفتوحة، ملفات PDF تُقرأ داخل مداد */
 A.who={async search(q,o){const j=await getJSON(`/api/who?q=${enc(q||'')}&page=${o.page||1}`,30000);const l=(j.books||[]).map(x=>mkB({src:'who',key:x.id,t:x.t,a:x.a,lang:'ar',kind:'link',link:x.pdf,ltype:'pdf',cover:x.cover||'',year:x.y||'',d:x.d||'',hdl:x.h||''}));l.more=!!j.more;if(j.total)l.total=j.total;return l}};
 /* شبكة الفكر: نتائج البحث والأقسام من الموقع، والقراءة PDF داخل مداد عبر رابط Google Drive المرفق بكل كتاب */
-A.af={async search(q,o){const j=await getJSON(`/api/alfeker?${o.sec?'sec='+enc(o.sec):'q='+enc(q||'')}&page=${o.page||1}`,30000);const l=(j.books||[]).filter(x=>x.t).map(x=>mkB({src:'af',key:x.id,t:x.t,a:x.a||'',lang:'ar',kind:'link',link:`https://alfeker.net/b/${x.id}/`,ltype:'pdf',afdl:x.dl||'',cover:x.cover||''}));l.more=!!j.more;return l}};
+A.af={async search(q,o){const j=await getJSON(`/api/alfeker?${o.sec?'sec='+enc(o.sec):'q='+enc(q||'')}&page=${o.page||1}&v=2`,30000);const l=(j.books||[]).filter(x=>x.t).map(x=>mkB({src:'af',key:x.id,t:x.t,a:x.a||'',lang:'ar',kind:'link',link:`https://alfeker.net/b/${x.id}/`,ltype:'pdf',afdl:x.dl||'',cover:x.cover||''})).map(afCv);l.more=!!j.more;return l}};
 /* أجزاء كتاب شبكة الفكر: كل رابط تنزيل (i) جزء. الملفات على Google Drive تُقرأ داخل التطبيق؛ غيرها (مثل MediaFire) يحجب الخوادم فتُفتح بالمتصفح */
 async function afParts(b){if(b._afp)return b._afp;const d=await getJSON(`/api/alfeker?id=${b.key}`,20000);
  const dls=(d.dls||[]).map(x=>({dl:((x.u||'').match(/fk_dl=(\d+)/)||[])[1],i:+(((x.u||'').match(/[?&]i=(\d+)/)||[])[1]||0),src:x.u})).filter(x=>x.dl).slice(0,30);if(!dls.length)throw new Error('nodl');
@@ -207,7 +207,11 @@ let tab='home',q='',fLang='all',fSrc='all',libTab='reading',hlMode=false,add=nul
 let results=[],rstat={},stoken=0,shelfCache={};
 
 /* ---------- عرض الأغلفة ---------- */
-const cover=b=>{const c=b.c||pal(b.t);return `<div class="cv ${b.cover?'img':''} ${b.lang==='en'?'en':''}" style="--c1:${c[0]};--c2:${c[1]}"><b>${esc(String(b.t).slice(0,60))}</b><i>${esc(b.a)}</i>${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()">`:''}</div>`};
+const cover=b=>{const c=b.c||pal(b.t);return `<div class="cv ${b.cover?'img':''} ${b.lang==='en'?'en':''}" style="--c1:${c[0]};--c2:${c[1]}"><b>${esc(String(b.t).slice(0,60))}</b><i>${esc(b.a)}</i>${b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="cvErr(this)">`:''}</div>`};
+/* إذا الصورة الكاملة ما موجودة نجرّب المصغّرة، وبعدها يبقى الغلاف المرسوم */
+window.cvErr=i=>{if(!i.dataset.r&&/alfeker\.net\/uploads\/pictures\/(?!\.thumb)/.test(i.src)){i.dataset.r=1;i.src=i.src.replace('/pictures/','/pictures/.thumb/')}else i.remove()};
+/* الكتب المحفوظة قبل بغلاف غلط من شبكة الفكر: نصلّح غلافها أول ما يوصل الصحيح */
+const afCv=b=>{const o=(S.books||{})[b.id];if(o&&b.cover&&o.cover!==b.cover){o.cover=b.cover;save()}return b};
 const sbadge=b=>{const s=srcOf(b.src);return s?`<span class="sb" style="background:${s.c}">${esc(s.n)}</span>`:''};
 const isNew=b=>{const t=Date.parse(b.add||'');return t>0&&Date.now()-t<60*864e5};
 const card=(b,i)=>`<button class="bk${isNew(b)?' isnew':''}${i!=null?' pop':''}" ${i!=null?`style="--d:${Math.min(i,11)*45}ms"`:''} data-open="${esc(b.id)}">${cover(b)}<p>${esc(b.t)}</p>${b.a?`<span>${esc(b.a)}</span>`:''}${sbadge(b)}</button>`;
@@ -2428,14 +2432,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-wlp],[data
 /* ===================== شبكة الفكر: المكتبة كاملة بفهرسها (أقسام، موضوعات، مؤلفون) ===================== */
 let FK=null,fkEr=0,fkB=0,fkT='sec',fkQ='',fkF='',fkL=null,fkSt=[],fkFrom='home',fkOp='',fkN=0,fkQt=0,fkY=0,fkAll=false;
 const fkKey=()=>[FK&&FK.at,fkEr,fkT,fkQ,fkF,fkOp,fkAll,S.set.theme,fkL&&[fkL.k,fkL.v,fkL.s,fkL.i.length,fkL.b,fkL.e]].join('|');
-const fkBook=x=>{const b=mkB({src:'af',key:x.id,t:x.t,a:x.a||'',lang:'ar',kind:'link',link:`https://alfeker.net/b/${x.id}/`,ltype:'pdf',afdl:x.dl||'',cover:x.cover||''});MEM[b.id]=b;return b};
+const fkBook=x=>{const b=mkB({src:'af',key:x.id,t:x.t,a:x.a||'',lang:'ar',kind:'link',link:`https://alfeker.net/b/${x.id}/`,ltype:'pdf',afdl:x.dl||'',cover:x.cover||''});MEM[b.id]=afCv(b);return b};
 const fkC=n=>n===1?'كتاب واحد':n===2?'كتابين':ar(n)+(n>2&&n<11?' كتب':' كتاب');
 const openFikr=()=>{fkFrom=tab==='fikr'?fkFrom:tab;tabY[tab]=$('#view').scrollTop;tab='fikr';fkL=null;fkSt=[];fkQ='';$('#view').scrollTop=0;render()};
 /* الفهرس محفوظ بالجهاز ويتحدث من الموقع كل ١٢ ساعة */
-async function fkIdx(){if(fkB)return;fkB=1;try{if(!FK){FK=await IDB.get('fk:v1').catch(()=>null);if(FK&&tab==='fikr'&&!fkL)render()}
- if(!FK||Date.now()-FK.t>12*36e5){const j=await getJSON('/api/alfeker?idx=1',45000);if(!j.ok)throw new Error('net');j.t=Date.now();const first=!FK;FK=j;IDB.set('fk:v1',j).catch(()=>{});if(tab==='fikr'&&!fkL){const v=$('#view'),y=v.scrollTop;if(!fkF){render();v.scrollTop=first?0:y}}}fkEr=0}catch(e){if(!FK){fkEr=1;if(tab==='fikr'&&!fkL)render()}}finally{fkB=0}}
+async function fkIdx(){if(fkB)return;fkB=1;try{if(!FK){FK=await IDB.get('fk:v2').catch(()=>null);if(FK&&tab==='fikr'&&!fkL)render()}
+ if(!FK||Date.now()-FK.t>12*36e5){const j=await getJSON('/api/alfeker?idx=1&v=2',45000);if(!j.ok)throw new Error('net');j.t=Date.now();const first=!FK;FK=j;IDB.set('fk:v2',j).catch(()=>{});if(tab==='fikr'&&!fkL){const v=$('#view'),y=v.scrollTop;if(!fkF){render();v.scrollTop=first?0:y}}}fkEr=0}catch(e){if(!FK){fkEr=1;if(tab==='fikr'&&!fkL)render()}}finally{fkB=0}}
 /* قائمة كتب: قسم أو موضوع أو مؤلف أو بحث */
-async function fkLoad(){const L=fkL;if(!L||L.b||L.end)return;L.b=1;L.e=0;fkFoot();const me=++fkN,p=L.p+1;try{const j=await getJSON(`/api/alfeker?${L.k}=${enc(L.v)}&page=${p}${L.s?'&sort=title':''}`,35000);if(!j.ok)throw new Error('net');if(fkL!==L||me!==fkN)return;L.p=p;const seen=new Set(L.i.map(b=>b.id)),add=(j.books||[]).filter(x=>x.t).map(fkBook).filter(b=>!seen.has(b.id));L.i.push(...add);L.end=!j.more;L.b=0;
+async function fkLoad(){const L=fkL;if(!L||L.b||L.end)return;L.b=1;L.e=0;fkFoot();const me=++fkN,p=L.p+1;try{const j=await getJSON(`/api/alfeker?${L.k}=${enc(L.v)}&page=${p}${L.s?'&sort=title':''}&v=2`,35000);if(!j.ok)throw new Error('net');if(fkL!==L||me!==fkN)return;L.p=p;const seen=new Set(L.i.map(b=>b.id)),add=(j.books||[]).filter(x=>x.t).map(fkBook).filter(b=>!seen.has(b.id));L.i.push(...add);L.end=!j.more;L.b=0;
   const g=$('#fkg');if(g){if(p===1)g.innerHTML='';g.insertAdjacentHTML('beforeend',add.map(b=>card(b)).join(''))}}catch(e){if(fkL===L){L.b=0;L.e=1}}if(fkL===L)fkFoot()}
 function fkFoot(){const f=$('#fkft'),L=fkL;if(!f||!L)return;f.innerHTML=L.e?`<p class="mut">الموقع ما رد. تأكد من النت.</p><button class="btn alt full" data-fkmore="1">إعادة المحاولة</button>`:L.b?(L.i.length?'<p class="mut"><span class="spin">◌</span> يجيب كتب أكثر</p>':''):!L.i.length?`<p class="mut">${L.k==='q'?'ماكو كتاب بهذا الاسم بشبكة الفكر. جرّب كلمة وحدة من العنوان أو اسم المؤلف.':'ماكو كتب بهذا القسم هسة.'}</p>`:L.end?`<p class="mut">هذني كل الكتب، ${ar(L.i.length)}</p>`:'<button class="btn alt full" data-fkmore="1">كتب أكثر</button>'}
 const fkOpen=(k,v,t,n)=>{if(fkL)fkSt.push([fkL,$('#view').scrollTop]);else fkY=$('#view').scrollTop;fkL={k,v,t,n:+n||0,s:0,p:0,i:[],b:0,end:false,e:0};render();$('#view').scrollTop=0;fkLoad()};

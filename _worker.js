@@ -597,6 +597,8 @@ async function whoApi(url) {
 /* شبكة الفكر (alfeker.net): مكتبة إسلامية شيعية — بحث وأقسام وتفاصيل الكتاب */
 const AF = 'https://alfeker.net';
 async function afGet(path, ttl) { const r = await fetch(AF + path, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', 'accept-language': 'ar' }, redirect: 'follow', cf: { cacheTtl: ttl || 43200, cacheEverything: true } }); if (!r.ok) throw new Error('af ' + r.status); return r.text(); }
+/* الغلاف من رابط الصورة الحقيقي بالصفحة (أسماء الملفات تختلف عن رقم الكتاب)، بالحجم الكامل بدل المصغّر */
+const afImg = c => { const u = ((c.match(/<img[^>]+?(?:data-src|src)=["']([^"']*\/uploads\/[^"']+)["']/) || [])[1] || '').replace(/&amp;/g, '&').replace('/.thumb/', '/'); return u ? (u.startsWith('http') ? u.replace('http:', 'https:') : AF + u) : '' };
 function afList(h) {
   const out = [], seen = new Set();
   const parts = h.split(/<(?:article|div|li)[^>]+class=["'][^"']*fk-hcard(?![-\w])[^"']*["'][^>]*>/).slice(1);
@@ -605,7 +607,7 @@ function afList(h) {
     const tA = (c.match(/<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/) || [])[1] || (c.match(/<a[^>]+href=["'][^"']*\/b\/\d+\/["'][^>]*title=["']([^"']+)/) || [])[1] || (c.match(/<img[^>]+alt=["']([^"']+)/) || [])[1] || '';
     const au = hwT((c.match(/class=["'][^"']*fk-hcard-(?:author|by|auth)[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|span|p|div)>/) || [])[1] || (c.match(/<a[^>]+href=["'][^"']*\/(?:author|writer|authors)\/[^"']*["'][^>]*>([\s\S]*?)<\/a>/) || [])[1] || '');
     const dl = ((c.match(/\?fk_dl=(\d+)/) || [])[1]) || '';
-    out.push({ id, t: hwT(tA), a: au, cover: `${AF}/uploads/pictures/b${id}.jpg`, dl });
+    out.push({ id, t: hwT(tA), a: au, cover: afImg(c), dl });
   }
   return out;
 }
@@ -676,7 +678,7 @@ async function alfekerApi(url) {
       const t = hwT((h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]);
       const dls = [...new Set([...h.matchAll(/href=["']([^"']*\?fk_dl=\d+(?:&#0?38;|&amp;|&)i=\d+)["'][^>]*?(?:title=["']([^"']*)["'])?/g)].map(m => m[1].replace(/&#0?38;|&amp;/g, '&') + '|' + (m[2] || '')))].map(x => { const [u, l] = x.split('|'); return { u: u.startsWith('http') ? u : AF + u, l } });
       const d = decEnt(((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/) || [])[1] || '')).slice(0, 300);
-      return J({ ok: true, id, t, d, cover: `${AF}/uploads/pictures/b${id}.jpg`, dls }, 604800);
+      const og = (h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']*\/uploads\/pictures\/[^"']+)/) || [])[1]; return J({ ok: true, id, t, d, cover: og ? og.replace('/.thumb/', '/') : afImg(h.slice(Math.max(0, h.search(/<h1/) - 6000))), dls }, 604800);
     }
     const SP = v => v.split('/').filter(Boolean).map(encodeURIComponent).join('/'), top = (url.searchParams.get('top') || '').slice(0, 300), wr = (url.searchParams.get('wr') || '').slice(0, 300);
     const pg = [url.searchParams.get('sort') === 'title' ? 'sort=title' : '', page > 1 ? 'pg=' + page : ''].filter(Boolean).join('&'); const path = top ? `/topic/${SP(top)}/${pg ? '?' + pg : ''}` : wr ? `/writer/${SP(wr)}/${pg ? '?' + pg : ''}` : q ? `/?s=${encodeURIComponent(q)}${pg ? '&' + pg : ''}` : sec ? `/section/${sec.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/${pg ? '?' + pg : ''}` : `/books/${pg ? '?' + pg : ''}`;

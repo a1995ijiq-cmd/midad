@@ -116,6 +116,29 @@ async function wlNews() { return JSON.parse(await wlGet('https://al-waely.net/wp
 async function waeliMore(url, ctx) { const key = new Request(url.origin + '/api/waeli-more?v=2'), C = typeof caches !== 'undefined' && caches.default, hit = C && await C.match(key).catch(() => null); if (hit) return hit;
   const o = {}, bad = []; await Promise.all([['fam', wlFamily], ['pod', wlPod], ['arc', wlArA], ['bk', wlArB], ['st', wlStu], ['nw', wlNews]].map(async ([k, f]) => { try { const l = await f(); if (!l.length) throw new Error('empty'); o[k] = l } catch (e) { bad.push(k + ':' + String(e && e.message).slice(0, 60)) } }));
   const n = Object.keys(o).length, res = new Response(JSON.stringify({ ok: n > 0, at: Date.now(), bad, o }), { status: n ? 200 : 502, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': bad.length ? 'public, max-age=300' : 'public, max-age=21600' } }); if (C && n && ctx) ctx.waitUntil(C.put(key, res.clone()).catch(() => { })); return res }
+/* مكتبة أهل البيت (ع) — ablibrary.net: صفحات book_content المفتوحة للفهرسة بملف robots عندهم (واجهة /api/ ممنوعة فما نستعملها).
+   النص ينجاب صفحة صفحة وقت القراءة ومع رابط المصدر، وما نخزن كتب عندنا */
+const AB = 'https://ablibrary.net/book_content/';
+const abGet = async (p, ttl) => { const r = await fetch(AB + p, { headers: { 'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev/about)', 'accept-language': 'ar' }, cf: { cacheTtl: ttl, cacheEverything: true } }); if (!r.ok) throw Object.assign(new Error('ablibrary ' + r.status), { st: r.status }); return r.text() };
+const abTx = h => wlDec(h.replace(/<(?:script|style|svg)[\s\S]*?<\/(?:script|style|svg)>/g, '').replace(/<br\s*\/?>/g, '\n').replace(/<\/(?:div|p|h\d|li|dd)>/g, '\n').replace(/<hr[^>]*>/g, '\n———\n').replace(/<[^>]+>/g, '')).replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+const abLd = (h, type) => { for (const m of h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) { if (!m[1].includes('"' + type + '"')) continue; try { const j = JSON.parse(m[1]); const a = [].concat(j['@graph'] || j).find(x => x['@type'] === type); if (a) return a } catch (e) { } } return null };
+const abMeta = h => { const b = abLd(h, 'Book'); return b && { id: +((b.url || '').match(/\/b\/(\d+)/) || [])[1] || 0, t: b.name, a: [].concat(b.author || []).map(x => x.name).filter(Boolean).join('، '), pub: (b.publisher && b.publisher.name) || '', n: +b.numberOfPages || 0, g: [].concat(b.genre || [])[0] || '', l: [].concat(b.inLanguage || [])[0] || '' } };
+/* صفحة من الفهرس العام: [الرقم، العنوان، المؤلف، الناشر، الصفحات] */
+function abList(h) { const i = h.indexOf('id="main-content"'), out = [], seen = new Set(); for (const m of h.slice(i).matchAll(/<a\b[^>]*href="[^"]*\/book_content\/b\/(\d+)\/1[^"]*"[^>]*>([\s\S]*?)<\/a>/g)) { if (seen.has(m[1])) continue; seen.add(m[1]); const L = wlDec(m[2].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '\u0001')).split(/\u0001+/).map(x => x.trim()).filter(Boolean); out.push([+m[1], L]) } return out }
+const abRow = ([id, L]) => { L = L.filter(x => !/^[\d٠-٩]+[.\-]?$/.test(x) && !/^[·•|،,\-—]$/.test(x)); const j = L.join('\u0001'), t = L[0] || '', f = k => ((j.match(new RegExp(k + '\\s*:?\\s*\u0001?\\s*:?\\s*([^\u0001]+)')) || [])[1] || '').trim(), n = +(((j.match(/([\d٠-٩][\d٠-٩٬,]*)\s*\u0001?\s*صفحة/) || [])[1] || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\D/g, '')) || 0; return [id, t, f('المؤلف'), f('الناشر'), n] };
+async function ablibApi(url, ctx) {
+  const Q = k => url.searchParams.get(k), J = (o, ttl) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': ttl ? `public, max-age=${ttl}` : 'no-store' } });
+  const C = typeof caches !== 'undefined' && caches.default, key = new Request(url.origin + url.pathname + '?v1&' + url.searchParams.toString()), hit = C && await C.match(key).catch(() => null); if (hit) return hit;
+  const out = (o, ttl) => { const r = J(o, ttl); if (C && ctx && ttl) ctx.waitUntil(C.put(key, r.clone()).catch(() => { })); return r };
+  try {
+    if (Q('l')) { const p = Math.max(1, Math.min(400, +Q('l') || 1)), n = Math.max(1, Math.min(12, +Q('n') || 8)); let total = 0; const R = await Promise.all(Array.from({ length: n }, (_, i) => abGet('book-list' + (p + i > 1 ? '?page=' + (p + i) : ''), 86400).then(h => { const m = h.replace(/<[^>]+>/g, ' ').match(/(?:Page|صفحة|صفحه)\s*([\d٠-٩]+)\s*(?:\/|من|از|of)\s*([\d٠-٩]+)/); if (m) total = Math.max(total, +m[2].replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632)); return abList(h) }).catch(e => e.st === 404 ? [] : Promise.reject(e))));
+      if (Q('raw')) return J({ total, raw: R[0].slice(0, 6) }); return out({ ok: true, total, rows: R.flat().map(abRow) }, 86400) }
+    /* تصنيف كتب جديدة ما عدنا تصنيفها */
+    if (Q('g')) { const ids = Q('g').split(',').filter(x => /^\d+$/.test(x)).slice(0, 40); const R = await Promise.all(ids.map(i => abGet(`b/${i}/1`, 604800).then(h => { const m = abMeta(h); return m ? [+i, m.g, m.l] : [+i, '', ''] }).catch(() => null))); return out({ ok: true, r: R.filter(Boolean), miss: R.filter(x => !x).length }, R.every(Boolean) ? 604800 : 0) }
+    if (/^\d+$/.test(Q('b') || '')) { const p = Math.max(1, +Q('p') || 1), n = Math.max(1, Math.min(8, +Q('n') || 1)); let meta = null; const R = await Promise.all(Array.from({ length: n }, (_, i) => abGet(`b/${Q('b')}/${p + i}`, 604800).then(h => { const m = abMeta(h); if (m) meta = m; const i0 = h.indexOf('itemProp="articleBody"'); if (i0 < 0) return [p + i, '']; let b = h.slice(h.indexOf('>', i0) + 1); const e = b.search(/<\/article>|<nav\b|<footer\b/); if (e > 0) b = b.slice(0, e); return [p + i, abTx(b)] }).catch(e => e.st === 404 ? null : Promise.reject(e)))); return out({ ok: true, m: meta, pages: R.filter(Boolean) }, 604800) }
+    return J({ ok: false, error: 'bad' })
+  } catch (e) { return new Response(JSON.stringify({ ok: false, error: String(e && e.message || e).slice(0, 120) }), { status: 502, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } }) }
+}
 // المكتبة الرقمية العراقية (العتبة الحسينية): جلب بيانات عدة كتب بطلب واحد
 async function libiq(request) {
   const ids = (new URL(request.url).searchParams.get('ids') || '').split(',').map(n => parseInt(n, 10)).filter(n => n > 0).slice(0, 40);
@@ -1044,6 +1067,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/sistani') return sistaniApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/alfeker') return alfekerApi(url);
+    if (url.pathname === '/api/ablib') return ablibApi(url, ctx);
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/loc') return locApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);

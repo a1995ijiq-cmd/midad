@@ -627,7 +627,7 @@ function njEl(){if(NJU)return NJU;const a=NJU=document.createElement('audio');a.
  a.addEventListener('ended',()=>{const o=njSt();if(njC&&o.p+1<njC.f.length)njLoad(njC,o.p+1,0,true);else njStep(1,true)});
  a.addEventListener('error',()=>{if(!a.getAttribute('src')||a._up||!njC)return;if(njEr++<4)setTimeout(()=>{const o=njSt();if(njC)njLoad(njC,o.p,o.t,true)},[800,2500,6000,12000][njEr-1]);else{toast('تعذّر تشغيل المقطع. تأكد من النت وجرّب مرة ثانية');njPt()}});return a}
 const njKeep=()=>{const o=njSt();if(njC&&NJU&&NJU.readyState){o.t=NJU.currentTime;save()}};
-function njMS(){const x=njC;if(!x)return;MFDT={t:njLb(x)+(x.k==='hikam'?'':'، '+x.t),n:'',al:'نهج البلاغة',ic:'scroll',go:()=>njOpenA(x.k)};msOn(NJU,{title:njLb(x)+'، '+x.t.slice(0,60),artist:'نهج البلاغة',album:'مداد',art:'/icons/art/dua.jpg',prev:()=>{if(NJU.currentTime>6)msSeek(NJU,0);else njStep(-1,true)},next:()=>njStep(1,true)})}
+function njMS(){const x=njC;if(!x)return;MFDT={t:njLb(x)+(x.k==='hikam'?'':'، '+x.t),n:'',al:'نهج البلاغة',ic:'scroll',go:()=>njOpenA(x.k)};msOn(NJU,{title:njLb(x)+'، '+x.t.slice(0,60),artist:'نهج البلاغة',album:'مداد',art:'/icons/art/nahj.jpg',prev:()=>{if(NJU.currentTime>6)msSeek(NJU,0);else njStep(-1,true)},next:()=>njStep(1,true)})}
 function njLoad(x,p,t,go){const a=njEl(),o=njSt(),ch=njC!==x;njC=x;Object.assign(o,{k:x.k,n:x.n,p:p||0,t:t||0});save();a._up=0;a.src=njUrl(x.f[o.p]);a.playbackRate=a.defaultPlaybackRate=o.r||1;a.onloadedmetadata=()=>{a.playbackRate=o.r||1;if(o.t>1&&o.t<a.duration-1)a.currentTime=o.t};a._more=true;if(MFDA===a)njMS();if(go){kaOn();a.play().catch(()=>{})}if(ch)njPaint();else njPt()}
 function njStep(d,go){if(!njC)return;const O=['khutab','kutub','hikam'];let k=njC.k,L=NJX[k],i=L.indexOf(njC)+d;if(i<0||i>=L.length){const z=O[O.indexOf(k)+d];if(!z)return;L=NJX[z];i=d>0?0:L.length-1;if(njS===k)njS=z}njLoad(L[i],0,0,go)}
 async function njPlay(k,n){try{await njX()}catch(e){toast('تأكد من النت وجرّب مرة ثانية');return}const x=njItx(k,n);if(!x){toast('هذا النص ما إله تسجيل بالمصدر');return}const a=njEl();if(njC===x&&a.getAttribute('src')){if(a.paused){a._up=0;kaOn();a.play().catch(()=>{})}else{a._up=1;a.pause()}return}const o=njSt(),same=o.k===x.k&&o.n===x.n;njLoad(x,same?o.p:0,same?o.t:0,true)}
@@ -881,7 +881,7 @@ const MF_RC=['باسم الكربلائي','أباذر الحلواجي','علي
 const MS=('mediaSession' in navigator)?navigator.mediaSession:null,ASN=navigator.audioSession||null;
 let MSA=null,hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now()});
 const isReal=a=>{const u=a&&a.getAttribute('src')||'';return !!u&&!u.startsWith('data:')};
-const msArt=u=>[{src:new URL(u,location.href).href,sizes:'512x512',type:'image/jpeg'}];
+const msArt=u=>{const src=new URL(u||'/icons/icon-512.png',location.href).href;return [{src,sizes:'512x512',type:/\.png/.test(src)?'image/png':'image/jpeg'}]};
 const msSeek=(a,t)=>{try{const d=isFinite(a.duration)?a.duration:1e9;a.currentTime=Math.max(0,Math.min(d-.5,t))}catch(e){}msPos(a)};
 function msPos(a){if(!MS||MSA!==a||!isReal(a))return;try{if(MS.setPositionState&&isFinite(a.duration)&&a.duration>0)MS.setPositionState({duration:a.duration,position:Math.max(0,Math.min(a.duration,a.currentTime)),playbackRate:a.playbackRate||1})}catch(e){}}
 function msState(a){if(MSA===a)kaSync();if(!MS||MSA!==a)return;try{MS.playbackState=a.paused&&!a.ended&&!(a._sw&&qWantPlay)?'paused':'playing'}catch(e){}msPos(a)}
@@ -890,24 +890,28 @@ function msState(a){if(MSA===a)kaSync();if(!MS||MSA!==a)return;try{MS.playbackSt
 let KA=null,kaBad=0;
 function kaEl(){if(KA)return KA;const n=8000*30,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<4;i++)b[o+i]=t.charCodeAt(i)};
  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
- KA=document.createElement('audio');KA.id='kaudio';KA.loop=true;KA.preload='auto';KA.setAttribute('playsinline','');KA.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));document.body.appendChild(KA);
+ KA=document.createElement('audio');KA.id='kaudio';KA.loop=true;KA.preload='auto';KA.setAttribute('playsinline','');KA._u=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));KA.src=KA._u;document.body.appendChild(KA);
  /* نبضة تشتغل حتى والشاشة مقفولة: توقف المسار إذا ما إله داعي، وتكمّل للسورة الجاية إذا علگت */
- KA.addEventListener('timeupdate',()=>{if(!kaNeed()){if(!kaBad)kaBad=Date.now();else if(Date.now()-kaBad>2500)KA.pause();return}kaBad=0;const a=$('#qaudio');if(a&&MSA===a&&qWantPlay&&a.ended&&a._gn!==a.dataset.k)qGoNext(a)});
+ KA.addEventListener('timeupdate',()=>{if(!kaNeed()){if(!kaBad)kaBad=Date.now();else if(Date.now()-kaBad>(MSA&&MSA.id!=='qaudio'?700:2500))kaStop();return}kaBad=0;const a=$('#qaudio');if(a&&MSA===a&&qWantPlay&&a.ended&&a._gn!==a.dataset.k)qGoNext(a)});
  KA.addEventListener('pause',()=>{aLog('ka-pause');const a=MSA;setTimeout(()=>msKick(a),200);setTimeout(()=>msKick(a),1500)});return KA}
 /* المسار الساكت يشتغل بس باللحظات الحرجة: قبل نهاية السورة، وقت التبديل، ووقت ضعف النت.
    إذا بقى دايم، الآيفون يحتار بين صوتين ويعرض المشغّل «متوقف» والتلاوة شغّالة */
 const kaNeed=()=>{const a=MSA;if(!a||a._int||a._up||(ASN&&ASN.state==='interrupted'))return false;const left=isFinite(a.duration)?a.duration-a.currentTime:1e9;
  if(a.id==='qaudio')return qWantPlay&&(!isReal(a)||!!a._sw||!!qRW||a.ended||(!a.paused&&(a.readyState<3||(left<25&&qPC()<114))));
  return !!a._more&&(a.ended||(!a.paused&&(left<20||a.readyState<3)))};
+/* المحاضرات والكتب المسموعة: المسار الساكت ما يكفي يتوقف، لازم ينشال مصدره. إذا بقى متوقف الآيفون يعتبره هو المشغّل ويعرض «متوقف» */
+function kaStop(){if(!KA)return;KA.pause();if(!MSA||MSA.id==='qaudio')return;if(KA.getAttribute('src')){KA.removeAttribute('src');try{KA.load()}catch(e){}}const a=MSA;[150,900,2500].forEach(t=>setTimeout(()=>msLive(a),t))}
+/* نعيد إعلان المشغّل: البيانات والغلاف، وبعدها الحالة والوقت بخطوتين منفصلات حتى النظام ما يدمجهن */
+function msLive(a){if(!MS||!a||MSA!==a||a.paused||!isReal(a))return;try{const o=a._mo;if(o)MS.metadata=new MediaMetadata({title:o.title,artist:o.artist||'',album:o.album||'مداد',artwork:msArt(o.art)});MS.playbackState='none'}catch(e){}setTimeout(()=>{if(MSA!==a||a.paused)return;try{MS.playbackState='playing'}catch(e){}msPos(a)},60)}
 /* نأكد حالة المشغّل للآيفون: تبديل سريع يجبره يعيد رسم الزر والوقت */
 function msKick(a){if(!MS||!a||MSA!==a||a.paused||!isReal(a))return;try{MS.playbackState='paused';MS.playbackState='playing'}catch(e){}msPos(a)}
-document.addEventListener('visibilitychange',()=>{const a=MSA;if(!a||a.paused)return;[250,1500].forEach(t=>setTimeout(()=>msKick(a),t))});
+document.addEventListener('visibilitychange',()=>{const a=MSA;if(!a||a.paused)return;[250,1500].forEach(t=>setTimeout(()=>a.id==='qaudio'?msKick(a):msLive(a),t))});
 /* لازم تنّادى من ضغطة المستخدم أول مرة حتى الآيفون يسمح */
-function kaOn(){try{const k=kaEl();kaBad=0;if(k.paused)k.play().catch(e=>aLog('ka-no '+e.name))}catch(e){}}
-function kaSync(){if(kaNeed())kaOn();else if(KA&&!KA.paused&&MSA&&MSA.paused&&!MSA.ended)KA.pause()}
+function kaOn(){try{const k=kaEl();kaBad=0;if(!k.getAttribute('src'))k.src=k._u;if(k.paused)k.play().catch(e=>aLog('ka-no '+e.name))}catch(e){}}
+function kaSync(){if(kaNeed())kaOn();else if(KA&&!KA.paused&&MSA&&MSA.paused&&!MSA.ended)kaStop()}
 /* سجل صغير لأحداث الصوت حتى نعرف وين توقف بالآيفون */
 const ALOG=(()=>{try{return JSON.parse(localStorage.getItem('aLog')||'[]')}catch(e){return[]}})();
-function aLog(t){const a=$('#qaudio');ALOG.push(new Date().toTimeString().slice(0,8)+(document.hidden?' H ':' V ')+t+(a?` ${a.dataset.k||'-'} ${a.currentTime.toFixed(1)}/${isFinite(a.duration)?a.duration.toFixed(1):'?'}${a.paused?' P':''}${a.error?' E'+a.error.code:''}`:'')+(ASN?' '+ASN.state:''));if(ALOG.length>120)ALOG.splice(0,ALOG.length-120);try{localStorage.setItem('aLog',JSON.stringify(ALOG))}catch(e){}}
+function aLog(t){const a=MSA||$('#qaudio');ALOG.push(new Date().toTimeString().slice(0,8)+(document.hidden?' H ':' V ')+t+(a?` ${a.dataset.k||'-'} ${a.currentTime.toFixed(1)}/${isFinite(a.duration)?a.duration.toFixed(1):'?'}${a.paused?' P':''}${a.error?' E'+a.error.code:''}`:'')+(ASN?' '+ASN.state:''));if(ALOG.length>120)ALOG.splice(0,ALOG.length-120);try{localStorage.setItem('aLog',JSON.stringify(ALOG))}catch(e){}}
 document.addEventListener('visibilitychange',()=>{const a=$('#qaudio');if(a&&isReal(a)&&(qWantPlay||!a.paused))aLog('vis')});
 /* o: title, artist, album, art, play, pause, prev, next */
 function msOn(a,o){MSA=a;
@@ -915,7 +919,10 @@ function msOn(a,o){MSA=a;
  try{if(ASN&&ASN.type!=='playback')ASN.type='playback'}catch(e){}
  if(!a._ms){a._ms=1;['playing','seeked','ratechange','durationchange'].forEach(v=>a.addEventListener(v,()=>msState(a)));
   a.addEventListener('play',()=>{a._int=0;a._up=0});
-  a.addEventListener('pause',()=>{if(a.ended)return;if(ASN&&ASN.state==='interrupted'&&!a._up)a._int=Date.now();msState(a)})}
+  a.addEventListener('pause',()=>{if(a.ended)return;if(ASN&&ASN.state==='interrupted'&&!a._up)a._int=Date.now();msState(a)});
+  /* نبضة كل كم ثانية تثبّت «يشتغل» والوقت بشاشة القفل */
+  if(a.id!=='qaudio')a.addEventListener('timeupdate',()=>{if(MSA!==a||a.paused||Date.now()-(a._mk||0)<5000)return;a._mk=Date.now();msState(a)})}
+ a._mo=o;
  if(!MS)return;try{MS.metadata=new MediaMetadata({title:o.title,artist:o.artist||'',album:o.album||'مداد',artwork:msArt(o.art)})}catch(e){}
  const H=(k,f)=>{try{MS.setActionHandler(k,f||null)}catch(e){}};
  H('play',()=>{a._up=0;o.play?o.play():a.play().catch(()=>{})});H('pause',()=>{a._up=1;a._int=0;o.pause?o.pause():a.pause();msState(a)});
@@ -2377,7 +2384,7 @@ function wlEl(){if(WLU)return WLU;const a=WLU=document.createElement('audio');a.
 const wlKeep=()=>{const a=WLU;if(!wlC||!a||!a.readyState)return;const P=wlS().pos,t=Math.floor(a.currentTime);P[wlC.id]=[t,a.duration>0?Math.min(100,Math.round(t/a.duration*100)):0];const k=Object.keys(P);if(k.length>400)delete P[k[0]];save()};
 /* التالية: بنفس الشهر والسنة، وبعدها السنة اللي وراها */
 const wlNx=d=>{if(!wlC||!WLX||wlC.id==='poem')return null;const A=wlC.u?WLX.xs:WLX.all,i=A.findIndex(x=>x.id===wlC.id),x=i<0?null:A[i+d];return x&&x.m===wlC.m?x:null};
-function wlMS(){const x=wlC;if(!x)return;MFDT={t:x.t,n:x.l,al:'الشيخ أحمد الوائلي',ic:'microphone-stage',go:()=>{wlT=x.id==='poem'?'poe':'lec';wlQ='';wlM='';tab='waeli';if($('#reader').classList.contains('on'))closeReader();render();$('#view').scrollTop=0;qMini()}};msOn(WLU,{title:x.t,artist:'الشيخ أحمد الوائلي، '+x.l,album:'مداد',prev:()=>{if(WLU.currentTime>8)msSeek(WLU,0);else{const p=wlNx(-1);if(p)wlLoad(p,0,true)}},next:wlNx(1)?()=>wlLoad(wlNx(1),0,true):null})}
+function wlMS(){const x=wlC;if(!x)return;MFDT={t:x.t,n:x.l,al:'الشيخ أحمد الوائلي',ic:'microphone-stage',go:()=>{wlT=x.id==='poem'?'poe':'lec';wlQ='';wlM='';tab='waeli';if($('#reader').classList.contains('on'))closeReader();render();$('#view').scrollTop=0;qMini()}};msOn(WLU,{title:x.t,artist:'الشيخ أحمد الوائلي، '+x.l,album:'مداد',art:'/icons/art/waeli.jpg',prev:()=>{if(WLU.currentTime>8)msSeek(WLU,0);else{const p=wlNx(-1);if(p)wlLoad(p,0,true)}},next:wlNx(1)?()=>wlLoad(wlNx(1),0,true):null})}
 async function wlLoad(x,t,go){const a=wlEl(),o=wlS(),ch=wlC!==x;wlC=x;o.cur=x.id;save();a._up=0;let u=wlU(x.id);if(o.dl[x.id]){const b=await IDB.get('wla:'+x.id).catch(()=>null);if(b){if(a._b)URL.revokeObjectURL(a._b);u=a._b=URL.createObjectURL(b)}}
  a.src=u;a.playbackRate=a.defaultPlaybackRate=o.r||1;a.onloadedmetadata=()=>{a.playbackRate=o.r||1;if(t>2&&t<a.duration-5)a.currentTime=t};a._more=!!wlNx(1);if(MFDA===a)wlMS();if(go){kaOn();a.play().catch(()=>{})}if(ch)wlPaint();else wlPt()}
 async function wlPlay(id){const x=WLX&&WLX.by.get(id);if(!x)return;const a=wlEl();if(wlC===x&&a.getAttribute('src')){if(a.paused){a._up=0;kaOn();a.play().catch(()=>{})}else{a._up=1;a.pause()}return}const p=wlS().pos[id];wlLoad(x,p&&p[1]<97?p[0]:0,true)}

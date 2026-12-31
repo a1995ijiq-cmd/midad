@@ -617,6 +617,48 @@ async function whoApi(url) {
   } catch (e) { return err('who failed', 502); }
 }
 
+/* كتوباتي (ktobati.com): نقرأ صفحات الأقسام والمؤلفين والكتب وخرائط الموقع المسموحة بملف robots عندهم فقط.
+   مسارات القراءة والتنزيل والبحث ممنوعة هناك، فالتطبيق يفتح صفحة الكتاب بموقعهم وما يجيب الملفات أبداً */
+const KTB = 'https://www.ktobati.com';
+const ktGet = async (path, ttl) => { const x = await fetch(KTB + path, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; MidadReader/1.0; +https://midad-51j.pages.dev/about)', 'accept-language': 'ar' }, cf: { cacheTtl: ttl || 43200, cacheEverything: true } }); if (!x.ok) throw Object.assign(new Error('kt ' + x.status), { st: x.status }); return x.text() };
+const ktDec = s => { try { return decodeURIComponent(s) } catch (e) { return s } };
+const ktSlug = u => ktDec(((String(u || '').match(/\/book\/([^"#?\/]+)/) || [])[1]) || '');
+const ktPath = v => String(v || '').split('/')[0].split('').map(c => /[?#%&\s]/.test(c) ? encodeURIComponent(c) : c).join('').slice(0, 300);
+function ktLd(h) { const out = []; for (const m of h.matchAll(/<script[^>]+ld\+json[^>]*>([\s\S]*?)<\/script>/g)) { try { const d = JSON.parse(m[1]); (Array.isArray(d) ? d : d['@graph'] || [d]).forEach(x => out.push(x)) } catch (e) { } } return out }
+/* [الرابط، العنوان، المؤلف، الغلاف] */
+function ktList(h) {
+  const im = new Map(), rows = [], seen = new Set();
+  for (const c0 of h.split('class="book-teaser').slice(1)) { const c = c0.slice(0, 3000), k = ktSlug(c); if (!k || im.has(k)) continue; let u = ((c.match(/<img[^>]+src="([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&'); if (u.startsWith('/')) u = KTB + u; im.set(k, [hwT((c.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || ''), /^https:/.test(u) ? u : '']) }
+  for (const x of ktLd(h)) for (const e of (x.itemListElement || (x.mainEntity || {}).itemListElement || [])) { const b = e.item; if (!b || b['@type'] !== 'Book') continue; const k = ktSlug(b.url); if (!k || seen.has(k)) continue; seen.add(k); const a = [].concat(b.author || []).map(z => z.name).filter(Boolean).join('، '), t = im.get(k) || []; rows.push([k, hwT(b.name || ''), hwT(a), t[1] || (Array.isArray(b.image) ? b.image[0] : b.image) || '']) }
+  if (!rows.length) im.forEach((v, k) => v[0] && rows.push([k, v[0], '', v[1]]));
+  return rows;
+}
+async function ktDet(slug) {
+  const h = await ktGet('/book/' + ktPath(slug), 604800), L = ktLd(h), x = L.find(z => [].concat(z['@type']).includes('Book')); if (!x) return null;
+  const a = [].concat(x.author || [])[0] || {}, o = [].concat(x.offers || [])[0] || {}, p = +o.price || 0, g = x.aggregateRating || {};
+  let d = hwT(String(x.description || '')); if (d.length > 260) d = d.slice(0, 260).replace(/\s+\S*$/, '') + '…';
+  return { s: slug, t: hwT(x.name || ''), a: hwT(a.name || ''), as: ktDec((String(a.url || '').match(/\/author\/([^"#?\/]+)/) || [])[1] || ''), c: String([].concat(x.image || [])[0] || ''), pg: +x.numberOfPages || 0, y: String(x.datePublished || '').slice(0, 4), g: [].concat(x.genre || [])[0] || '', pub: hwT((x.publisher || {}).name || ''), paid: p > 0 || x.isAccessibleForFree === false ? 1 : 0, r: +g.ratingValue || 0, d };
+}
+async function ktobatiApi(url) {
+  const Q = k => url.searchParams.get(k), J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': age ? 'public, max-age=' + age : 'no-store' } });
+  try {
+    /* عناوين المكتبة كلها من خريطة الموقع، حتى البحث يصير بجهاز القارئ */
+    if (Q('sm')) { const k = Q('sm') === 'authors' ? 'author' : 'book', p = Math.max(0, Math.min(60, +Q('p') || 0)); const h = await ktGet(`/${k}s/sitemap.xml` + (p ? '?page=' + p : ''), 86400);
+      if (!p) return J({ ok: true, n: h.split('<loc>').length - 1 }, 43200);
+      return new Response(h.split(`<loc>${KTB}/${k}/`).slice(1).map(x => x.slice(0, x.indexOf('<'))).join('\n'), { headers: { ...CORS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } }) }
+    if (Q('b')) { const b = await ktDet(Q('b')); return b ? J({ ok: true, b }, 604800) : J({ ok: false }) }
+    if (Q('bs')) { const l = Q('bs').split('|').filter(Boolean).slice(0, 5); const R = await Promise.all(l.map(x => ktDet(x).catch(() => null))); return J({ ok: true, rows: R.filter(Boolean).map(b => [b.s, b.t, b.a, b.c]) }, 604800) }
+    if (Q('k')) { const k = Q('k'), p = Math.max(1, Math.min(2000, +Q('page') || 1)), P = { sec: '/section/', top: '/topic/', au: '/author/', best: '/book/top' }[k]; if (!P) return J({ ok: false });
+      const h = await ktGet((k === 'best' ? P : P + ktPath(Q('v'))) + (p > 1 ? '?page=' + (p - 1) : ''), k === 'au' ? 86400 : 21600); const rows = ktList(h);
+      return J({ ok: true, rows, more: rows.length > 0 && new RegExp(`[?&;]page=${p}(?!\\d)`).test(h) }, 10800) }
+    /* الفهرس: الأقسام بأعدادها وموضوعاتها، والأشهر، وغلاف لكل قسم */
+    const [h, top] = await Promise.all([ktGet('/section/all', 21600), ktGet('/book/top', 21600).then(ktList).catch(() => [])]); const sec = [];
+    for (const c of h.split(/<a[^>]+class="section-all-uicard__head/).slice(1)) { const k = ktDec((c.match(/href="[^"]*\/section\/([^"#?]+)"/) || [])[1] || ''); if (!k) continue; sec.push([k, hwT((c.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || k.replace(/-/g, ' ')), +((c.match(/uicard__count[^>]*>\s*([\d,.]+)/) || [])[1] || '0').replace(/\D/g, ''), [...c.matchAll(/href="[^"]*\/topic\/([^"#?]+)"[^>]*>([\s\S]*?)<\/a>/g)].map(m => [ktDec(m[1]), hwT(m[2])]), '']) }
+    if (!sec.length) return J({ ok: false });
+    await Promise.all(sec.map(async x => { try { const t = await ktGet('/section/' + ktPath(x[0]), 43200); const i = t.indexOf('class="book-teaser'); let u = ((t.slice(i, i + 3000).match(/<img[^>]+src="([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&'); if (i > 0 && u) x[4] = u.startsWith('/') ? KTB + u : u } catch (e) { } }));
+    return J({ ok: true, sec, top: top.slice(0, 20) }, 10800);
+  } catch (e) { return J({ ok: false, st: e.st || 0 }) }
+}
 /* شبكة الفكر (alfeker.net): مكتبة إسلامية شيعية — بحث وأقسام وتفاصيل الكتاب */
 const AF = 'https://alfeker.net';
 async function afGet(path, ttl) { const r = await fetch(AF + path, { headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0', 'accept-language': 'ar' }, redirect: 'follow', cf: { cacheTtl: ttl || 43200, cacheEverything: true } }); if (!r.ok) throw new Error('af ' + r.status); return r.text(); }
@@ -1070,6 +1112,7 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/hindawi') return hindawiApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/alfeker') return alfekerApi(url);
     if (url.pathname === '/api/ablib') return ablibApi(url, ctx);
+    if (url.pathname === '/api/ktobati') return ktobatiApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/loc') return locApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/duasorg') return duasOrgApi(url);

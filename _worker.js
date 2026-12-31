@@ -636,8 +636,10 @@ function ktList(h) {
 async function ktDet(slug) {
   const h = await ktGet('/book/' + ktPath(slug), 604800), L = ktLd(h), x = L.find(z => [].concat(z['@type']).includes('Book')); if (!x) return null;
   const a = [].concat(x.author || [])[0] || {}, o = [].concat(x.offers || [])[0] || {}, p = +o.price || 0, g = x.aggregateRating || {};
+  /* الغلاف بشكله الطولي من الصفحة، مو صورة المشاركة العريضة */
+  let c = String([].concat(x.image || [])[0] || ''); const f = c.split('/').pop().split('?')[0], q = f && [...h.matchAll(/\/sites\/default\/files\/styles\/(?:book_cover|medium|large)\/public\/[^"'\s,]+/g)].map(m => m[0].replace(/&amp;/g, '&')).find(u => u.includes('/' + f)); if (q) c = KTB + q;
   let d = hwT(String(x.description || '')); if (d.length > 260) d = d.slice(0, 260).replace(/\s+\S*$/, '') + '…';
-  return { s: slug, t: hwT(x.name || ''), a: hwT(a.name || ''), as: ktDec((String(a.url || '').match(/\/author\/([^"#?\/]+)/) || [])[1] || ''), c: String([].concat(x.image || [])[0] || ''), pg: +x.numberOfPages || 0, y: String(x.datePublished || '').slice(0, 4), g: [].concat(x.genre || [])[0] || '', pub: hwT((x.publisher || {}).name || ''), paid: p > 0 || x.isAccessibleForFree === false ? 1 : 0, r: +g.ratingValue || 0, d };
+  return { s: slug, t: hwT(x.name || ''), a: hwT(a.name || ''), as: ktDec((String(a.url || '').match(/\/author\/([^"#?\/]+)/) || [])[1] || ''), c, pg: +x.numberOfPages || 0, y: String(x.datePublished || '').slice(0, 4), g: [].concat(x.genre || [])[0] || '', pub: hwT((x.publisher || {}).name || ''), paid: p > 0 || x.isAccessibleForFree === false ? 1 : 0, r: +g.ratingValue || 0, d };
 }
 async function ktobatiApi(url) {
   const Q = k => url.searchParams.get(k), J = (o, age) => new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': age ? 'public, max-age=' + age : 'no-store' } });

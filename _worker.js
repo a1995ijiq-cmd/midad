@@ -1116,6 +1116,8 @@ export default {
     if (url.pathname === '/api/ablib') return ablibApi(url, ctx);
     if (url.pathname === '/api/ktobati') return ktobatiApi(url);
     /* مكتبة نور: خرائط الموقع العامة فقط (عناوين وروابط). صفحاتهم محمية ومسارات القراءة والتنزيل ممنوعة بملف robots، فما نطلبها أبداً */
+    const NR_ON = false; /* موقوفة لحد موافقة إدارة مكتبة نور */
+    if (url.pathname === '/api/noor' && !NR_ON) return new Response('off', { status: 410, headers: CORS });
     if (url.pathname === '/api/noor') { const p = Math.max(1, Math.min(40, +url.searchParams.get('p') || 1)); try { const x = await fetch(`https://www.noor-book.com/sitemap/ar_books/${p}/sitemap.xml`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; MidadReader/1.0; +https://midad-51j.pages.dev/about)' }, cf: { cacheTtl: 604800, cacheEverything: true } }); if (!x.ok) return new Response('no', { status: 502, headers: CORS }); return new Response(x.body, { headers: { ...CORS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } }) } catch (e) { return new Response('no', { status: 502, headers: CORS }) } }
     if (url.pathname.replace(/\/$/, '') === '/api/who') return whoApi(url);
     if (url.pathname.replace(/\/$/, '') === '/api/loc') return locApi(url);

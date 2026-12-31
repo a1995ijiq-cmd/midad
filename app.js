@@ -41,7 +41,7 @@ const BUILTIN={
  ab:{n:'مكتبة أهل البيت (ع)',u:'ablibrary.net',type:'نص كامل',c:'#0f4c50',lic:'مكتبة أهل البيت الإلكترونية، الإصدار الرابع. النص ينفتح صفحة صفحة من موقعها',hosts:['ablibrary.net']},
  af:{n:'شبكة الفكر',u:'alfeker.net',type:'Alfeker',c:'#5b6b2e',lic:'مكتبة إسلامية شيعية بأكثر من ٥٧٠٠ كتاب: قرآن وعقائد وفقه وحديث وتاريخ وأخلاق وأدب',hosts:['alfeker.net']},
  kt:{n:'كتوباتي',u:'ktobati.com',type:'فهرس وقراءة بموقعه',c:'#6d2140',lic:'مكتبة عربية بأكثر من ٨٠ ألف كتاب ورواية. القراءة تنفتح بموقعها',hosts:['ktobati.com']},
- nr:{n:'مكتبة نور',u:'noor-book.com',type:'فهرس وقراءة بموقعها',c:'#0e4f57',lic:'فهرس عناوين مكتبة نور. القراءة تنفتح بموقعها',hosts:['noor-book.com']},
+ nr:{n:'مكتبة نور',u:'noor-book.com',type:'فهرس وقراءة بموقعها',c:'#0e4f57',lic:'فهرس عناوين مكتبة نور. القراءة تنفتح بموقعها',hosts:[]},
  loc:{n:'مكتبة الكونغرس',u:'loc.gov',type:'LOC API',c:'#7a5a1f',lic:'كتب ومخطوطات عربية وإسلامية بالملكية العامة (ومنها مجموعة المكتبة الرقمية العالمية) بصيغة PDF: تاريخ وأدب وعلوم وفقه وجغرافيا',hosts:['loc.gov']},
  wb:{n:'ويكي الكتب العربية',u:'ar.wikibooks.org',type:'MediaWiki API',c:'#2f6b3a',lic:'كتب تعليمية حرة (CC BY-SA) يكتبها متطوعون: برمجة وحاسوب، رياضيات، علوم، لغات، طبخ ومهارات',hosts:['wikibooks.org']},
  cm:{n:'ويكيميديا كومنز',u:'commons.wikimedia.org',type:'MediaWiki API',c:'#0b5e8a',lic:'مئات الكتب العربية المصوّرة بالملكية العامة أو برخصة حرة: أدب وتاريخ وعلوم ومعاجم',hosts:['wikimedia.org']},
@@ -206,16 +206,19 @@ let S;try{S=JSON.parse(localStorage.getItem('midad4'))||seed()}catch(e){S=seed()
 if(!S.empty)S.empty={};if(!S.fontMig3){if(!S.fontMig2||S.set.font==='Amiri')S.set.font='eKalem';S.fontMig=S.fontMig2=S.fontMig3=1}if(!S.fav)S.fav={};if(!S.lists)S.lists=[];if(!S.hist)S.hist=[];if(!S.secHit)S.secHit={};
 if(!S.src.some(s=>s.id==='libiq'))S.src.splice(0,0,{id:'libiq',on:true,sync:0});
 Object.values(S.books||{}).forEach(b=>{if(b&&b.t&&b.t.indexOf('_')>=0)b.t=b.t.replace(/_+/g,' ').replace(/\s+/g,' ').trim()});
-S.src=S.src.filter(x=>x.id!=='oapen');
+/* مكتبة نور موقوفة لحد ما توصل موافقة إدارتها. إذا وصلت: NR_ON=true هنا وبملف _worker.js */
+const NR_ON=false;
+S.src=S.src.filter(x=>x.id!=='oapen'&&(NR_ON||x.id!=='nr'));
+if(!NR_ON){delete S.nrh;setTimeout(async()=>{try{if(localStorage.getItem('nrOff'))return;for(let i=1;i<=19;i++)await IDB.del('nrx:'+i);localStorage.setItem('nrOff','1')}catch(e){}},6000)}
 if(S.src.some(x=>x.id==='ih')){S.src=S.src.filter(x=>x.id!=='ih');try{IDB.del('ih:v1').catch(()=>{})}catch(e){}}
-['gb','sw','lv','tr','aco','hw','pc','who','af','loc','wb','cm','qu','aub','hs','unep','cg','wl','ab','kt','nr'].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:!(BUILTIN[k]&&BUILTIN[k].off),sync:0})});
+['gb','sw','lv','tr','aco','hw','pc','who','af','loc','wb','cm','qu','aub','hs','unep','cg','wl','ab','kt',...(NR_ON?['nr']:[])].forEach(k=>{if(!S.src.some(s=>s.id===k))S.src.push({id:k,on:!(BUILTIN[k]&&BUILTIN[k].off),sync:0})});
 /* تنظيف مرة وحدة: صفحات «رف:» مو كتب، نشيلها من المكتبة والسجل */
 if(!S.wbFix){S.wbFix=1;Object.keys(S.books||{}).filter(k=>/^wb:wb:(رف|قسم|تصنيف|بوابة)\s*:/.test(k)).forEach(k=>{delete S.books[k];delete S.lib[k];delete S.fav[k];if(S.dl)delete S.dl[k];S.hist=S.hist.filter(h=>h.id!==k);if(S.lastOpen&&S.lastOpen.id===k)delete S.lastOpen;S.lists.forEach(L=>{['ids','b','books','items'].forEach(f=>{if(Array.isArray(L[f]))L[f]=L[f].filter(x=>x!==k)})})})}
 const saveNow=()=>{clearTimeout(saveT);saveT=0;try{localStorage.setItem('midad4',JSON.stringify(S))}catch(e){try{S.cust={};localStorage.setItem('midad4',JSON.stringify(S))}catch(_){}}};
 let saveT=0;const save=()=>{if(!saveT)saveT=setTimeout(saveNow,600)};
 addEventListener('pagehide',()=>{if(saveT)saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT)saveNow()});
 const srcMeta=s=>BUILTIN[s.id]?{...BUILTIN[s.id],...s}:s;
-const srcOf=id=>{const s=S.src.find(x=>x.id===id);return s&&srcMeta(s)};
+const srcOf=id=>{const s=S.src.find(x=>x.id===id);return s?srcMeta(s):id==='nr'?srcMeta({id}):s};
 const remember=b=>{const {txtCache,...m}=b;S.books[b.id]=m};
 
 let fSort='rel';
@@ -369,7 +372,7 @@ const SECTIONS=[
  {k:'kids',g:'عام',t:'للأطفال',ic:'balloon',c:'#d0662a',d:'قصص مصوّرة عربية وإنجليزية، وحكايات للصغار',jobs:[HWC('children.stories'),SW('','Arabic'),SW('','English'),I('قصص الأطفال'),I('حكايات'),OS('children'),OS('fairy_tales'),OS('picture_books'),G('','children'),GB('قصص أطفال',1),SW('حيوانات','Arabic'),SW('مغامرة','Arabic'),SW('علوم','Arabic'),SW('أصدقاء','Arabic'),I('قصص مصورة للأطفال'),I('حكايات للأطفال'),I('قصص الأنبياء للأطفال'),I('كليلة ودمنة'),I('أناشيد الأطفال'),I('تعليم الحروف'),I('كتاب تلوين'),I('قصص قبل النوم'),W('حكاية'),OS('juvenile_fiction'),OS('fables'),OS('nursery_rhymes'),OS('picture_books_for_children'),G('','fairy tales'),G('','fables'),GB('حكايات',1),GB('subject:juvenile fiction'),AC('الأطفال'),AC('حكايات')]},
  {k:'audio',g:'عام',t:'كتب صوتية',ic:'headphones',c:'#6b4fa0',d:'استمع لروائع الأدب بأصوات القرّاء',jobs:[LV(''),IA_A('كتاب مسموع'),IA_A('كتب صوتية'),LV('poetry'),LV('history'),IA_A('أدعية'),IA_A('زيارة'),IA_A('محاضرات'),IA_A('قصص صوتية'),IA_A('دعاء كميل'),IA_A('زيارة عاشوراء'),IA_A('رواية مسموعة'),IA_A('قصص الأطفال')]},
  {k:'hindawi',g:'الأدب واللغة',t:'مكتبة هنداوي',ic:'books',c:'#b4442b',d:'أكثر من ٣٣٠٠ كتاب عربي مجاني ومرخّص: أدب حديث وكلاسيكي، فكر، تاريخ، علوم، وترجمات عالمية',arOnly:1,jobs:[HWC('all')]},
- {k:'noor',g:'الأدب واللغة',t:'مكتبة نور',ic:'sun',c:'#0e4f57',d:'مئات آلاف العناوين العربية بـ ٨ مجالات، والنسخ المفتوحة تنقرئ داخل مداد',jobs:[{src:'nr',q:'',o:{},tr:1}]},
+ ...(NR_ON?[{k:'noor',g:'الأدب واللغة',t:'مكتبة نور',ic:'sun',c:'#0e4f57',d:'مئات آلاف العناوين العربية بـ ٨ مجالات، والنسخ المفتوحة تنقرئ داخل مداد',jobs:[{src:'nr',q:'',o:{},tr:1}]}]:[]),
  {k:'ktb',g:'الأدب واللغة',t:'كتوباتي',ic:'books',c:'#6d2140',d:'أكثر من ٨٠ ألف كتاب ورواية بكل المجالات، بالأقسام والموضوعات والمؤلفين',jobs:[{src:'kt',q:'',o:{},tr:1}]},
  {k:'poetry',g:'الأدب واللغة',t:'الشعر',ic:'feather',c:'#3b2157',d:'دواوين ومعلقات وقصائد من الجاهلية حتى العصر الحديث',jobs:[HWC('poetry'),W('intitle:ديوان'),W('معلقة'),W('قصيدة'),T('ديوان'),T('شرح المعلقات'),I('ديوان'),I('شعر'),I('الشعر العربي'),GB('ديوان',1),OS('arabic_poetry'),OS('poetry'),G('','poetry'),AC('ديوان'),AC('شعر'),AC('قصيدة'),T('شرح ديوان'),I('الشعر الشعبي'),I('الشعر الحر'),OS('arabic_poetry_collections'),{src:'loc',q:'ديوان',o:{}}]},
  {k:'heritage',g:'الأدب واللغة',t:'الأدب',ic:'scroll',c:'#8a5a12',d:'أمهات كتب الأدب العربي والنثر والمقامات',jobs:[HWC('literature'),HWC('literary.criticism'),W('intitle:كتاب'),W('أدب'),T('الأدب'),T('المقامات'),T('الأغاني'),I('الأدب العربي'),I('أدب'),I('مقامات'),GB('أدب عربي',1),OS('arabic_literature'),O('classic literature'),AC('أدب'),AC('المقامات'),AC('رسائل'),T('العقد الفريد'),T('البيان والتبيين'),I('النقد الأدبي'),OS('literary_criticism'),{src:'loc',q:'أدب',o:{}}]},
@@ -4750,7 +4753,7 @@ document.addEventListener('click',async ev=>{
  if(d.sec==='fikr'){openFikr();return}
  if(d.sec==='ahl'){openAhl();return}
  if(d.sec==='ktb'){openKtb();return}
- if(d.sec==='noor'){openNoor();return}
+ if(d.sec==='noor'&&NR_ON){openNoor();return}
  if(d.njf){njF=d.njf;njOpen='';const y=$('#view').scrollTop;render();$('#view').scrollTop=y;return}
  if(d.njo){const c=t.closest('.njc');const was=c.classList.contains('open');document.querySelectorAll('.njc.open').forEach(x=>{x.classList.remove('open');x.querySelector('.njh').setAttribute('aria-expanded','false')});if(!was){c.classList.add('open');t.setAttribute('aria-expanded','true')||0;njOpen=d.njo;setTimeout(()=>c.scrollIntoView({behavior:'smooth',block:'nearest'}),280)}else njOpen='';buzz();return}
  if(d.njq){doSearch(d.njq);return}

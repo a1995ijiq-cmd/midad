@@ -683,6 +683,8 @@ async function alfekerApi(url) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 100), sec = (url.searchParams.get('sec') || '').slice(0, 300), page = Math.max(1, Math.min(300, +url.searchParams.get('page') || 1)), id = url.searchParams.get('id');
   try {
     if (url.searchParams.get('dbg')) { const h = await afGet(url.searchParams.get('dbg'), 300); const i = h.search(/fk-hcard(?![-\w])/); return J({ len: h.length, skel: i < 0 ? '' : h.slice(Math.max(0, i - 200), i + 2500).replace(/>[^<]{3,}</g, '>T<').replace(/\s+/g, ' '), pages: [...new Set([...h.matchAll(/href=["']([^"']*\/page\/\d+\/[^"']*)["']/g)].map(m => m[1]))].slice(0, 5) }, 30) }
+    /* فهرس كل الكتب على دفعات من صفحات /books/ المسموحة، حتى البحث يصير بجهاز القارئ بدل بحث الموقع: [الرقم، العنوان، المؤلف، الصورة، رقم التنزيل] */
+    if (url.searchParams.get('cat')) { const p = page, n = Math.max(1, Math.min(10, +url.searchParams.get('n') || 8)), P = `${AF}/uploads/pictures/`; const R = await Promise.all(Array.from({ length: n }, (_, i) => afGet('/books/' + (p + i > 1 ? '?pg=' + (p + i) : ''), 86400).then(afList))); return J({ ok: true, rows: R.flat().filter(x => x.t).map(x => [+x.id, x.t, x.a, x.cover.startsWith(P) ? x.cover.slice(P.length) : x.cover, x.dl === x.id ? 1 : +x.dl || 0]) }, 86400) }
     if (url.searchParams.get('idx')) {
       const [a, b, c] = await Promise.all([afGet('/topics/', 43200), afGet('/authors/?sort=count', 43200).catch(() => ''), afGet('/books/', 21600).catch(() => '')]);
       const sec = afIdx(a, 'section'), top = afIdx(a, 'topic').filter(x => x[2] > 1), wr = afIdx(b, 'writer').filter(x => x[2] > 1).slice(0, 700); if (sec.length < 5) return err('alfeker index', 502);

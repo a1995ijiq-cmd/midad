@@ -2349,7 +2349,7 @@ body.sbpk #view [data-open]{position:relative;outline:2px solid transparent;outl
 #ktli .fcau button{background:linear-gradient(120deg,#8a2f55,#3d1024)}#ktli .fcfx button{color:#8a2f55}[data-theme=dark] #ktli .fcfx button{color:#f0a9c0}#ktli .fcpr i{background:#8a2f55}#ktli .fksg [aria-pressed=true]{background:#6d2140}.ktuh+.rail .sb{display:none}#ktab h2{margin:22px 0 0}
 .kttp{display:flex;gap:8px;margin:0 -16px 4px;padding:2px 16px 8px;overflow-x:auto;scrollbar-width:none}.kttp::-webkit-scrollbar{display:none}.kttp button{flex:none;min-height:44px;padding:0 15px;border-radius:12px;font-size:15.5px;color:var(--ink);background:color-mix(in srgb,#8a2f55 12%,var(--card))}#ktft{min-height:60px;padding-top:16px;text-align:center}#ktsf{padding:20px;text-align:center}.acts a.btn.full{text-decoration:none}
 @media(min-width:700px){.kthero{min-height:230px;grid-template-columns:1fr 340px}.kthero h1{font-size:50px}.ktfn>span{width:108px;inset-inline-start:calc(50% - 54px)}.kttl{grid-template-columns:repeat(4,minmax(0,1fr))}.kttl button:first-child{grid-column:span 2;min-height:148px}}
-@media(max-width:350px){.kttl b{font-size:18px}.kttl button{padding:12px}}
+@media(max-width:350px){.kttl b{font-size:18px}.kttl button{padding:12px;min-height:168px}.kttl img{width:52px}}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

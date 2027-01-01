@@ -1130,6 +1130,8 @@ export default {
     if (url.pathname.replace(/\/$/, '') === '/api/alfeker') return alfekerApi(url);
     if (url.pathname === '/api/ablib') return ablibApi(url, ctx);
     if (url.pathname === '/api/ktobati') return ktobatiApi(url);
+    /* فحص مفتاح Drive على كتابين ثابتين: يرجع الحالة وسبب الرفض فقط، بدون المفتاح */
+    if (url.pathname === '/api/drive-check') { const out = { key: !!env.DRIVE_KEY, files: [] }; if (out.key) for (const [id, k] of [['1PQ0Y1pmQQHXvVuHTcFuZ6Kiy3394vrWm', ''], ['0B5UvkM76IiOlaWN4Ym5ETmlYRHc', '0-Z8x_GWUAaGJPgHp5Y2xsXA']]) { try { const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${env.DRIVE_KEY}`, { headers: { range: 'bytes=0-1048575', ...(k ? { 'X-Goog-Drive-Resource-Keys': id + '/' + k } : {}) } }); let why = ''; if (!r.ok) { try { const e = (await r.json()).error || {}; why = ((e.errors || [])[0] || {}).reason || e.status || '' } catch (e) {} } else await r.body.cancel(); out.files.push({ status: r.status, type: (r.headers.get('content-type') || '').slice(0, 40), range: r.headers.get('content-range') || '', why: String(why).slice(0, 60) }) } catch (e) { out.files.push({ status: 0 }) } } return new Response(JSON.stringify(out), { headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } }) }
     /* مكتبة نور: خرائط الموقع العامة فقط (عناوين وروابط). صفحاتهم محمية ومسارات القراءة والتنزيل ممنوعة بملف robots، فما نطلبها أبداً */
     const NR_ON = false; /* موقوفة لحد موافقة إدارة مكتبة نور */
     if (url.pathname === '/api/noor' && !NR_ON) return new Response('off', { status: 410, headers: CORS });

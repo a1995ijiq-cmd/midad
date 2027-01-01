@@ -5,7 +5,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-header
 let RAW = false;
 const err = (msg, status) => RAW ? new Response(`ERR ${status} ${msg}`, { status: 200, headers: { ...CORS, 'content-type': 'text/plain' } }) : new Response(JSON.stringify({ error: msg }), { status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8' } });
 
-async function onRequestGet({ request, ctx }) {
+async function onRequestGet({ request, ctx, env }) {
   RAW = new URL(request.url).searchParams.get('raw') === '1';
   const sp = new URL(request.url).searchParams;
   let raw = sp.get('url');
@@ -26,6 +26,9 @@ async function onRequestGet({ request, ctx }) {
   const dk = DRV && /^bytes=\d+-\d+$/.test(rng) ? new Request(new URL(request.url).origin + '/__drv/' + encodeURIComponent(target.searchParams.get('id') || target.pathname) + '/' + rng.slice(6)) : null;
   if (dk) { try { const c = await caches.default.match(dk); if (c) { const h = new Headers(c.headers); h.set('content-range', h.get('x-cr')); h.delete('x-cr'); return new Response(c.body, { status: 206, headers: h }) } } catch (e) {} }
   let r;
+  /* إذا موجود مفتاح Drive الرسمي (DRIVE_KEY بإعدادات Cloudflare) نطلب الملف من واجهة Google الرسمية. المفتاح ما يطلع بأي رد */
+  const gid = DRV ? target.searchParams.get('id') || '' : '', DK = gid && env && env.DRIVE_KEY, rk = ((target.hash || '').match(/rk=([\w-]+)/) || [])[1];
+  const api = () => fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(gid)}?alt=media&acknowledgeAbuse=false&key=${DK}`, { headers: { ...(rng ? { range: rng } : {}), ...(rk ? { 'X-Goog-Drive-Resource-Keys': gid + '/' + rk } : {}) } });
   const pull = () => fetch(target.href, {
       redirect: 'follow',
       headers: {
@@ -36,7 +39,8 @@ async function onRequestGet({ request, ctx }) {
       cf: rng || DRV ? {} : { cacheTtl: 3600, cacheEverything: true }
     });
   try {
-    r = await pull();
+    if (DK) { r = await api(); if (!r.ok) { try { await r.body.cancel() } catch (e) {} r = null } }
+    if (!r) r = await pull();
     if (DRV) for (let k = 0; k < 2 && (!r.ok || /html/i.test(r.headers.get('content-type') || '')); k++) { try { await r.body.cancel() } catch (e) {} await new Promise(z => setTimeout(z, 500 * (k + 1))); r = await pull() }
     if (DRV && (!r.ok || /html/i.test(r.headers.get('content-type') || ''))) { const t = (await r.text()).slice(0, 4000); return new Response(JSON.stringify({ error: 'drive', quota: /quota/i.test(t), status: r.status }), { status: 503, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } }) }
     if (dk && r.status === 206) { const cr = r.headers.get('content-range') || '', m = cr.match(/bytes (\d+)-(\d+)/), n = m ? m[2] - m[1] + 1 : 0;
@@ -51,7 +55,7 @@ async function onRequestGet({ request, ctx }) {
   if (!RAW && /pdf|epub|octet-stream|^image\/|^audio\//i.test(ct)) {
     if (!r.ok) return err('upstream ' + r.status, 502);
     // يُمرَّر الملف كتدفّق بدون تحميله بالذاكرة، فلا حاجة لحدّ حجم (قارئ PDF يطلب أوّل طلب بدون Range ثم يقطعه)
-    const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400, no-transform', 'x-final-url': r.url, 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
+    const h = { ...CORS, 'content-type': ct, 'cache-control': 'public, max-age=86400, no-transform', ...(DRV ? {} : { 'x-final-url': r.url }), 'access-control-expose-headers': 'content-length, content-range, accept-ranges, x-final-url' };
     if (/bytes/i.test(r.headers.get('accept-ranges') || '') || r.status === 206) h['accept-ranges'] = 'bytes';
     if (r.headers.get('content-length')) h['content-length'] = r.headers.get('content-length');
     if (r.status === 206 && r.headers.get('content-range')) h['content-range'] = r.headers.get('content-range');
@@ -76,7 +80,7 @@ async function onRequestGet({ request, ctx }) {
   }
   return new Response(body, {
     status: r.status,
-    headers: { ...CORS, 'content-type': new URL(request.url).searchParams.get('raw') === '1' ? 'text/plain; charset=utf-8' : ct, 'cache-control': 'public, max-age=3600', 'x-final-url': r.url }
+    headers: { ...CORS, 'content-type': new URL(request.url).searchParams.get('raw') === '1' ? 'text/plain; charset=utf-8' : ct, 'cache-control': 'public, max-age=3600', ...(DRV ? {} : { 'x-final-url': r.url }) }
   });
 }
 
@@ -1111,7 +1115,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.replace(/\/$/, '') === '/api/fetch') {
       if (request.method === 'OPTIONS') return onRequestOptions();
-      if (request.method === 'GET') return onRequestGet({ request, ctx });
+      if (request.method === 'GET') return onRequestGet({ request, ctx, env });
       return new Response('method not allowed', { status: 405 });
     }
     if (url.pathname.replace(/\/$/, '') === '/api/libiq') return libiq(request);

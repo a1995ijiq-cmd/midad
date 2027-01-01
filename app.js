@@ -4258,10 +4258,8 @@ function listPicker(id){const b=getB(id);if(!b)return;
  <div class="acts" style="margin-top:12px"><button class="btn full" data-lnew="${esc(id)}"><i class="ph-bold ph-plus"></i> قائمة جديدة</button><button class="btn alt" data-open="${esc(id)}">رجوع</button></div>`)}
 function logHist(id){S.lastOpen={id,at:Date.now()};S.hist=S.hist.filter(h=>h.id!==id);S.hist.unshift({id,at:Date.now()});if(S.hist.length>150)S.hist.length=150;save()}
 const PDFSRC=new Set(['cm','qu','aub','hs','unep','cg','wl']);
-/* حقوق الكتاب أسفل القارئ: المؤلف، المصدر، والرخصة، والضغط يفتح صفحته الأصلية */
-function rCr(b){const e=$('#rcr');if(!e)return;const u=extUrl(b),s=b.kind==='upload'?'':(srcOf(b.src)||{}).n||'';if(!s||!u||u==='#'){e.hidden=true;return}const l=licN(b.lic);e.hidden=false;e.href=u;e.innerHTML=`<i class="rcc" aria-hidden="true">©</i><span>${b.a?`<b>${esc(b.a)}</b>`:'الحقوق لأصحابها'}<em>المصدر: ${esc(s)}${l?'، '+l:''}</em></span><i class="ph-bold ph-arrow-square-out"></i>`;e.setAttribute('aria-label',`حقوق الكتاب، المصدر ${s}`)}
 async function openReader(id,jump){$('#reader').classList.remove('rempty');
- const b=getB(id);if(!b)return;logHist(id);rCr(b);
+ const b=getB(id);if(!b)return;logHist(id);
  if(b.src==='kt'||b.src==='nr'){if(b.tw&&getB(b.tw)){openReader(b.tw,jump);return}ensureEntry(b);window.open(b.link,'_blank','noopener');return}
  if(S.dl[id]&&S.dl[id].kind==='pages'&&!jump){openPages(id);return}
  if(S.dl[id]&&S.dl[id].kind==='pdf'&&b.kind==='ia'&&!S.dl[id].vols&&S.dl[id].size<1200000){await removeDownload(id);toast('التنزيل السابق كان ناقصاً (الغلاف فقط) — نزّله من جديد')}

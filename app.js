@@ -3140,10 +3140,10 @@ async function pdfRangeSrc(src,LD){const DR=isDrv(src),U=location.origin+PROXY+e
  const out={range:tr,length:tot,fail:null,last:Date.now()};
  tr.requestDataRange=(b,e)=>{get(b,Math.min(e,tot)-1).then(ab=>{got+=ab.byteLength;out.last=Date.now();if(LD)LD.set(Math.min(96,8+got/Math.min(tot,8e6)*88));tr.onDataRange(b,new Uint8Array(ab))}).catch(()=>{if(out.fail)out.fail()})};
  return out}
-/* إذا Google رفض ننزّل الملف (حصة التنزيل)، نفتحه بعارض Drive الرسمي داخل مداد، وزر يرجع لقارئ مداد */
+/* إذا Google رفض ننزّل الملف (حصة التنزيل)، نفتحه بعارض Drive الرسمي داخل مداد، وشريط بس لاختيار الجزء */
 function drvView(id,vk,src,rv){const g=(src.match(/[?&]id=([\w-]{15,})/)||src.match(/\/d\/([\w-]{15,})/)||[])[1],rk=(src.match(/#rk=([\w-]+)/)||[])[1];if(!g||!R||R.id!==id)return false;
- $('#frame').innerHTML=`<div class="drv"><div class="drvb"><span>انفتح بعارض Google</span>${rv?`<select id="drvv" aria-label="اختر الجزء">${rv.map((v,k)=>`<option value="${k}" ${k===vk?'selected':''}>${esc(v.l)}</option>`).join('')}</select>`:''}<button id="drvr">جرّب قارئ مداد</button></div><iframe src="https://drive.google.com/file/d/${g}/preview${rk?'?resourcekey='+rk:''}" title="الكتاب" allow="fullscreen" allowfullscreen></iframe></div>`;
- $('#drvr').onclick=()=>{DRQ=0;openPDF(id,vk,src)};const v=$('#drvv');if(v)v.onchange=()=>openPDF(id,+v.value,rv[+v.value].u);return true}
+ $('#frame').innerHTML=`<div class="drv">${rv?`<div class="drvb"><select id="drvv" aria-label="اختر الجزء">${rv.map((v,k)=>`<option value="${k}" ${k===vk?'selected':''}>${esc(v.l)}</option>`).join('')}</select></div>`:''}<iframe src="https://drive.google.com/file/d/${g}/preview${rk?'?resourcekey='+rk:''}" title="الكتاب" allow="fullscreen" allowfullscreen></iframe></div>`;
+ const v=$('#drvv');if(v)v.onchange=()=>openPDF(id,+v.value,rv[+v.value].u);return true}
 async function openPDF(id,vk,src){
  const b=S.books[id]||getB(id);const vols=src?null:(S.dl[id]||{}).vols,rv=src&&b&&b.rvols&&b.rvols.length>1&&b.rvols.some(v=>v.u===src)?b.rvols:null;if(vk==null&&S.lib[id]&&S.lib[id].pdfv!=null)vk=S.lib[id].pdfv;if(vk==null&&vols&&vols.length>1&&vols[0].l==='الغلاف')vk=1;vk=+vk||0;const blob=src?null:await IDB.get(vk?`pdf:${id}:${vk}`:'pdf:'+id).catch(()=>null);if(!blob&&!src){toast('ملف PDF غير موجود');return}
  closeSheet();R={id,b,pdf:true,parts:[],pages:null};ensureEntry(b);

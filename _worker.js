@@ -479,7 +479,8 @@ async function gnbApi(request, url, env) {
     const up = p.match(new RegExp(`^upload/(${ID})$`));
     if (up && request.method === 'POST') {
       const name = decodeURIComponent(request.headers.get('x-name') || 'كتاب').slice(0, 200), src = url.searchParams.get('u');
-      if (src && url.searchParams.get('link')) { if (!/^https:\/\//.test(src) || BLOCK.some(x => src.toLowerCase().includes(x))) return J({ error: 'link' }, 400); return pass(await fetch(`${GNB}/v1/notebooks/${up[1]}/sources`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: name, web_content: { url: src } }) })) }
+      const drv = /^https:\/\/drive\.(usercontent\.)?google\.com\//i.test(src || ''); /* رابط Drive كمصدر ويب يوصّل رسالة الرفض بدل الكتاب */
+      if (src && url.searchParams.get('link')) { if (drv || !/^https:\/\//.test(src) || BLOCK.some(x => src.toLowerCase().includes(x))) return J({ error: 'link' }, 400); return pass(await fetch(`${GNB}/v1/notebooks/${up[1]}/sources`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: name, web_content: { url: src } }) })) }
       let body = request.body, len = +(request.headers.get('content-length') || 0), type = 'text/markdown';
       if (src) { /* كتاب مصوّر: الملف ينتقل من المصدر لنوت بوك مباشرة بدون ما ينزل بالتلفون */
         const f = await gGrab(src, url.origin); if (!f) return J({ error: 'file', message: 'المصدر ما سلّم ملف PDF.' }, 422);
@@ -489,7 +490,7 @@ async function gnbApi(request, url, env) {
       if (len > 200 * 1048576) return J({ error: 'big', message: 'حجم الكتاب أكبر من ٢٠٠ ميغا، ونوت بوك ما يقبله.' }, 413);
       /* إذا الرفع المباشر ما ضبط، نعطي نوت بوك رابط الملف ويجيبه هو */
       const txt = type === 'text/markdown' && len <= 1e6 ? new TextDecoder().decode(body) : '';
-      const viaUrl = async bad => { if (!(txt || /^https:/.test(src || '')) || [401, 403, 404, 429].includes(bad.status)) return bad; const w = await fetch(`${GNB}/v1/notebooks/${up[1]}/sources`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: name, ...(txt ? { mime_type: 'text/markdown', text_content: { content: txt } } : { web_content: { url: src } }) }) }); return w.ok ? pass(w) : bad };
+      const viaUrl = async bad => { if (drv || !(txt || /^https:/.test(src || '')) || [401, 403, 404, 429].includes(bad.status)) return bad; const w = await fetch(`${GNB}/v1/notebooks/${up[1]}/sources`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ display_name: name, ...(txt ? { mime_type: 'text/markdown', text_content: { content: txt } } : { web_content: { url: src } }) }) }); return w.ok ? pass(w) : bad };
       if (body && body.then) body.catch(() => { }); /* نفتح الرفع بنفس وقت التنزيل */
       const st = await fetch(`${GNB}/upload/v1/notebooks/${up[1]}/sources:upload`, { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json', 'X-Goog-Upload-Protocol': 'resumable', 'X-Goog-Upload-Command': 'start', 'X-Goog-Upload-Header-Content-Type': type, ...(len ? { 'X-Goog-Upload-Header-Content-Length': String(len) } : {}) }, body: JSON.stringify({ source: { displayName: name } }) });
       const to = st.headers.get('x-goog-upload-url'); if (!st.ok) return viaUrl(await pass(st));
@@ -762,7 +763,7 @@ async function alfekerApi(url) {
       const t = hwT((h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1]);
       const dls = [...new Set([...h.matchAll(/href=["']([^"']*\?fk_dl=\d+(?:&#0?38;|&amp;|&)i=\d+)["'][^>]*?(?:title=["']([^"']*)["'])?/g)].map(m => m[1].replace(/&#0?38;|&amp;/g, '&') + '|' + (m[2] || '')))].map(x => { const [u, l] = x.split('|'); return { u: u.startsWith('http') ? u : AF + u, l } });
       const d = decEnt(((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/) || [])[1] || '')).slice(0, 300);
-      const og = (h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']*\/uploads\/pictures\/[^"']+)/) || [])[1]; return J({ ok: true, id, t, d, cover: og ? og.replace('/.thumb/', '/') : afImg(h.slice(Math.max(0, h.search(/<h1/) - 6000))), dls }, 604800);
+      const og = (h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']*\/uploads\/pictures\/[^"']+)/) || [])[1]; const rd = decEnt((h.match(/data-fk-read=["']([^"']+)/) || [])[1] || ''); return J({ ok: true, id, t, d, rd: /^https:\/\/drive\.google\.com\//.test(rd) ? rd : '', cover: og ? og.replace('/.thumb/', '/') : afImg(h.slice(Math.max(0, h.search(/<h1/) - 6000))), dls }, 604800);
     }
     const SP = v => v.split('/').filter(Boolean).map(encodeURIComponent).join('/'), top = (url.searchParams.get('top') || '').slice(0, 300), wr = (url.searchParams.get('wr') || '').slice(0, 300);
     const pg = [url.searchParams.get('sort') === 'title' ? 'sort=title' : '', page > 1 ? 'pg=' + page : ''].filter(Boolean).join('&'); const path = top ? `/topic/${SP(top)}/${pg ? '?' + pg : ''}` : wr ? `/writer/${SP(wr)}/${pg ? '?' + pg : ''}` : q ? `/?s=${encodeURIComponent(q)}${pg ? '&' + pg : ''}` : sec ? `/section/${sec.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/${pg ? '?' + pg : ''}` : `/books/${pg ? '?' + pg : ''}`;

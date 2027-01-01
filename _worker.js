@@ -44,7 +44,7 @@ async function onRequestGet({ request, ctx, env }) {
     if (DRV) for (let k = 0; k < 2 && (!r.ok || /html/i.test(r.headers.get('content-type') || '')); k++) { try { await r.body.cancel() } catch (e) {} await new Promise(z => setTimeout(z, 500 * (k + 1))); r = await pull() }
     if (DRV && (!r.ok || /html/i.test(r.headers.get('content-type') || ''))) { const t = (await r.text()).slice(0, 4000); return new Response(JSON.stringify({ error: 'drive', quota: /quota/i.test(t), status: r.status }), { status: 503, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } }) }
     if (dk && r.status === 206) { const cr = r.headers.get('content-range') || '', m = cr.match(/bytes (\d+)-(\d+)/), n = m ? m[2] - m[1] + 1 : 0;
-      if (n > 0 && n <= 2200000) { const ab = await r.arrayBuffer(), h = { ...CORS, 'content-type': 'application/pdf', 'content-length': String(ab.byteLength), 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=604800, no-transform', 'access-control-expose-headers': 'content-length, content-range, accept-ranges' };
+      if (n > 0 && n <= 8400000) { const ab = await r.arrayBuffer(), h = { ...CORS, 'content-type': 'application/pdf', 'content-length': String(ab.byteLength), 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=604800, no-transform', 'access-control-expose-headers': 'content-length, content-range, accept-ranges' };
         try { const w = caches.default.put(dk, new Response(ab.slice(0), { headers: { ...h, 'x-cr': cr } })); if (ctx && ctx.waitUntil) ctx.waitUntil(w.catch(() => {})); else await w } catch (e) {}
         return new Response(ab, { status: 206, headers: { ...h, 'content-range': cr } }) } }
   } catch (e) { return err('fetch failed: ' + (e && e.message), 502); }

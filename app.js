@@ -201,10 +201,40 @@ function afExtCard(id,b,P){closeSheet();R={id,b,pdf:true,parts:[],pages:null};en
  const host=(P.parts.find(p=>p.ext)||{}).ext||'موقع خارجي';
  $('#frame').innerHTML=`<div class="swcard">${cover(b)}<h3>${esc(b.t)}</h3><p class="mut">ملفات هذا الكتاب مرفوعة على <bdi dir="ltr">${esc(host)}</bdi>، وهذا الموقع يمنع فتحها داخل التطبيق. نزّل الملف من المتصفح، بعدين ارفعه هنا من زر «رفع PDF» وتقرأه بمداد حتى بدون نت.</p>${P.parts.map((p,k)=>p.u?`<button class="btn full" data-afrd="${k}"><i class="ph-fill ph-book-open"></i> اقرأ ${p.l} داخل التطبيق</button>`:`<a class="btn full" href="${esc(p.src)}" target="_blank" rel="noopener"><i class="ph-bold ph-download-simple"></i> تنزيل ${p.l} ↗</a>`).join('')}<button class="btn full" id="afup" style="background:none;border:1px solid currentColor"><i class="ph-bold ph-file-arrow-up"></i> رفع PDF من جهازي</button></div>`;
  $('#frame').querySelectorAll('[data-afrd]').forEach(x=>x.onclick=()=>openPDF(id,null,P.parts[+x.dataset.afrd].u));const up=$('#afup');if(up)up.onclick=()=>pickPdf()}
-async function afDlParts(id,b,P){if(busy[id])return;remember(b);busy[id]=1;const n=P.parts.length,vols=[];let tot=0;if(document.querySelector('#sheet.on'))openBook(id,1);
- try{for(let k=0;k<n;k++){const blob=await fetchProg(P.parts[k].u,(g,t)=>showProg(id,Math.min(99,(k+(t?g/t:.5))/n*100),`${P.parts[k].l} · ${fmtSize(g)}`));await IDB.set(k?`pdf:${id}:${k}`:'pdf:'+id,blob);vols.push({l:P.parts[k].l,size:blob.size});tot+=blob.size}
-  S.dl[id]={kind:'pdf',at:Date.now(),size:tot,vols};save();showProg(id,100,'اكتمل ✓');toast(`حُمّلت ${ar(n)} أجزاء إلى مكتبتك ✓`)}catch(e){console.warn(e);toast('تعذّر تحميل الكتاب، جرّب مرة ثانية')}
- delete busy[id];setTimeout(()=>hideProg(id),900);if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render()}
+/* تحميل كتب شبكة الفكر من Google Drive: الملف ينزل قطع كبيرة وكل قطعة تنحفظ بالجهاز. إذا Google وقف الملف نأجله ونكمل من وين وصلنا أول ما يسمح */
+const DCH=8388608,drvId=u=>(u.match(/[?&]id=([\w-]{15,})/)||u.match(/\/d\/([\w-]{15,})/)||[])[1]||'',drvPg=u=>{const k=(u.match(/#rk=([\w-]+)/)||[])[1];return `https://drive.google.com/file/d/${drvId(u)}/view${k?'?resourcekey='+k:''}`};
+const shOn=id=>!!document.querySelector('#sheet.on')&&[...document.querySelectorAll('#sheet [data-fav]')].some(x=>x.dataset.fav===id);
+async function drvWipe(ps){for(const p of ps||[]){const k=`dk:${drvId(p.u)}:`,z=await IDB.get(k+'m').catch(()=>0);for(let a=0;a<(z||1);a+=DCH)IDB.del(k+a).catch(()=>{});IDB.del(k+'m').catch(()=>{})}}
+async function drvFile(u,job,onp){const K=`dk:${drvId(u)}:`;let z=await IDB.get(K+'m').catch(()=>0)||0,whole=null;const live={},tell=()=>{job.f=0;onp(Object.values(live).reduce((a,x)=>a+x,0),z)};
+ const pull=async a=>{const c=await IDB.get(K+a).catch(()=>null);if(c){live[a]=c.size;tell();return c}
+  const ac=new AbortController();(job.acs=job.acs||new Set()).add(ac);let tm=setTimeout(()=>ac.abort(),60000);live[a]=0;
+  try{const r=await fetch(PROXY+encodeURIComponent(u),{headers:{Range:`bytes=${a}-${a+DCH-1}`},signal:ac.signal});
+   if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error==='drive'?'drive':'net')}
+   if(r.status===206)z=+((r.headers.get('content-range')||'').split('/')[1])||z;else if(a)throw new Error('net');
+   const L=[];if(r.body&&r.body.getReader){const rd=r.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;L.push(value);live[a]+=value.length;clearTimeout(tm);tm=setTimeout(()=>ac.abort(),60000);tell()}}else{L.push(await r.arrayBuffer());live[a]=L[0].byteLength;tell()}
+   const bl=new Blob(L,{type:'application/pdf'});if(r.status===200){whole=bl;z=bl.size;return bl}
+   if(!z||bl.size!==Math.min(DCH,z-a))throw new Error('net');
+   try{await IDB.set(K+a,bl);await IDB.set(K+'m',z)}catch(e){throw new Error('quota')}return bl}
+  catch(e){live[a]=0;throw e}finally{clearTimeout(tm);job.acs.delete(ac)}};
+ const get=a=>jbTill(job,()=>pull(a)),out=[await get(0)];if(whole)return whole;
+ const Q=[];for(let a=DCH;a<z;a+=DCH)Q.push(a);let bad=null;
+ await Promise.all([0,1].map(async()=>{while(Q.length&&!bad){const a=Q.shift();try{out[a/DCH]=await get(a)}catch(e){bad=bad||e}}}));if(bad)throw bad;
+ return new Blob(out,{type:'application/pdf'})}
+async function afDl(id,b,ps,auto){if(busy[id])return;remember(b);busy[id]=1;const old=jbLs()[id]||{},job=jbNew(id,'drv'),n=ps.length,rec={k:'drv',b:getB(id),ps,at:old.at||Date.now(),w:old.w||0,v:old.v||{},g:old.g||0,z:old.z||0};job.get=0;jbPut(id,rec);
+ let show=!auto,moved=0;const sp=(p,l)=>{if(show)showProg(id,p,l)};if(show){$('#toast').classList.remove('on');if(shOn(id))openBook(id,1);sp(1,'جارٍ التحضير…')}
+ try{for(let k=0;k<n;k++){if(rec.v[k])continue;let bl=null;
+   for(let t=0;;t++){try{bl=await drvFile(ps[k].u,job,(g,z)=>{if(!show&&g>(rec.g||0)+1e5){show=true}if(g>rec.g)moved=1;rec.g=g;rec.z=z;sp(Math.max(1,Math.min(99,(k+(z?g/z:0))/n*100)),(n>1?ps[k].l+'، ':'')+(z?`${fmtSize(g)} من ${fmtSize(z)}`:fmtSize(g)))});break}
+    catch(e){if(e.message!=='drive'||auto||t>1)throw e;const w=[12,35][t];for(let q=w;q>0;q--){sp(job.pct,`Google رافض هسة، يعيد بعد ${ar(q)} ث`);await nap(1000,job)}}}
+   if(bl.size<1000)throw new Error('net');try{await IDB.set(k?`pdf:${id}:${k}`:'pdf:'+id,bl)}catch(e){throw new Error('quota')}
+   await drvWipe([ps[k]]);rec.v[k]=bl.size;rec.g=rec.z=0;jbPut(id,rec)}
+  const V=ps.map((p,k)=>({l:p.l,size:rec.v[k]}));jbEnd(job,1);S.dl[id]={kind:'pdf',at:Date.now(),size:V.reduce((a,v)=>a+v.size,0),vols:n>1?V:undefined};save();showProg(id,100,'اكتمل ✓');setTimeout(()=>hideProg(id),900);toast(n>1?`حُمّلت ${ar(n)} أجزاء إلى مكتبتك ✓`:`حُمّل «${String(b.t).slice(0,30)}» إلى مكتبتك ✓`)}
+ catch(e){hideProg(id);jbEnd(job,1);if(e.message==='stop'){drvWipe(ps)}else if(e.message==='quota'){drvWipe(ps);toast('ما بقت مساحة كافية بالجهاز',3500)}
+  else{const dr=e.message==='drive';rec.w=moved?0:rec.w;rec.why=dr?'drive':'net';rec.q=Date.now()+(dr?[10,20,40,60,120][Math.min(4,rec.w)]*6e4:45000);rec.w++;jbPut(id,rec);if(!auto)toast(dr?'Google موقف هذا الملف مؤقتاً، يتحمل وحده أول ما يسمح':'انقطع الاتصال، يكمل وحده',3500);
+   if(dr&&b.src==='af')t2Find(b,true).then(t=>{if(t&&!busy[id]&&shOn(id))openBook(id,1)}).catch(()=>{})}}
+ delete busy[id];if(shOn(id))openBook(id,1);if(tab==='library'&&!auto)render()}
+/* بطاقة التحميل المؤجل */
+function dqH(id,b){const x=jbLs()[id];if(!x||x.k!=='drv')return '';const t=b.t2&&getB(b.t2),pr=x.z?`وصل ${fmtSize(x.g)} من ${fmtSize(x.z)} و`:'';
+ return `<div class="dwq" role="status"><p><i class="ph-bold ph-clock-clockwise"></i><span>${x.why==='net'?'انقطع الاتصال':'Google موقف تنزيل هذا الملف مؤقتاً'}. ${pr}يكمل وحده من تفتح التطبيق.</span></p><div class="kt2">${t?`<button class="btn" data-dl="${esc(t.id)}"><i class="ph-bold ph-download-simple"></i> حمّل النسخة الثانية</button>`:''}<button class="btn ${t?'alt':''}" data-dl="${esc(id)}"><i class="ph-bold ph-arrow-clockwise"></i> جرّب هسة</button>${x.why==='net'?'':`<a class="btn alt" href="${esc(drvPg((x.ps.find((p,k)=>!(x.v||{})[k])||x.ps[0]).u))}" target="_blank" rel="noopener"><i class="ph-bold ph-arrow-square-out"></i> نزّله من Drive</a>`}<button class="btn alt" data-jbq="${esc(id)}"><i class="ph-bold ph-x"></i> إلغاء</button></div></div>`}
 async function afResolve(b){if(b._afu)return b._afu;let dl=b.afdl;if(!dl){const d=await getJSON(`/api/alfeker?id=${b.key}`,20000);dl=((d.dls||[])[0]||{}).u?.match(/fk_dl=(\d+)/)?.[1]||''}if(!dl)throw new Error('nodl');const r=await getJSON(`/api/alfeker?v=3&dl=${dl}`,20000);if(!r.u)throw new Error('nodl');b._afu=r.u;return r.u}
 A.libiq={async search(q,o){const pg=o.page||1,c=await lqLoad();
  if(!q){while(c.cur<pg*40&&!c.end)await lqBlock();const l=Object.values(c.b).filter(x=>x.id>(pg-1)*40&&x.id<=pg*40).map(lqBook);l.more=!c.end;return l}
@@ -2900,6 +2930,7 @@ function openBook(id,keep){
  ${b.src==='kt'||b.src==='nr'?ktActs(b):`<div class="acts"><button class="btn full" data-read="${esc(id)}"><i class="ph-fill ph-book-open-text"></i>${e&&e.s==='reading'?'تابع القراءة':e&&e.s==='done'?'اقرأ مرة أخرى':'ابدأ القراءة'}</button><button class="btn alt" data-act="close" aria-label="إغلاق"><i class="ph-bold ph-x"></i></button></div>`}${b.src==='af'?`<div id="aft2" data-b="${esc(id)}">${b.t2&&getB(b.t2)?t2H(getB(b.t2)):''}</div>`:''}
  <div class="stseg">${sb('want','أريد قراءته','bookmark-simple')}${sb('reading','أقرأها','book-open')}${sb('done','قرأتها','check-circle')}</div><div class="shelf sh2"><button class="chip ${S.fav[id]?'on fav':''}" data-fav="${esc(id)}"><i class="ph-${S.fav[id]?'fill':'bold'} ph-heart"></i> ${S.fav[id]?'بالمفضلة':'المفضلة'}</button><button class="chip" data-tolist="${esc(id)}"><i class="ph-bold ph-list-plus"></i> ${(()=>{const n=S.lists.filter(l=>l.books.includes(id)).length;return n?`بـ${ar(n)} قائمة`:'أضف لقائمة'})()}</button>${(()=>{const n=b.src==='kt'||b.src==='nr'?(b.tw?getB(b.tw):null):b;if(!n)return '';return `<button class="chip" data-sbadd="${esc(n.id)}"><i class="ph-bold ph-notebook"></i> أضف كمصدر</button>${gnbCfg()&&GC===null||n.kind==='audio'||n.media==='audio'?'':`<button class="chip" data-gone="${esc(n.id)}">${G_LOGO} أرسل لنوت بوك</button>`}`})()}</div>
  ${(()=>{const d=S.dl[id],txt=isTxtKind(b),canPdf=(b.kind==='gb'&&b.pdf)||(b.kind==='ia'&&b.media!=='audio')||b.kind==='aco'||b.kind==='comic'||(b.kind==='link'&&(/pdf/i.test((b.ltype||'')+(b.link||''))||b.src==='af'||b.src==='who'));if(!txt&&!canPdf){const w=noDlWhy(b);return w?`<p class="mut" style="font-size:13px;margin:12px 0 0;line-height:1.7"><i class="ph-duotone ph-info"></i> ${w}</p>`:''}
+  if(!busy[id]&&!d){const w=dqH(id,b);if(w)return w}
   return `<div class="dlrow">${busy[id]?`<span class="mut" style="flex:1"><span style="display:flex;justify-content:space-between"><span id="dlt-${cssId(id)}">${esc((dlProg[id]||{}).label||'جارٍ التحميل…')}</span><b>${ar(Math.round((dlProg[id]||{}).pct||0))}٪</b></span><div class="prog"><b id="dlp-${cssId(id)}" style="width:${(dlProg[id]||{}).pct||3}%"></b></div></span>`:
   d?`${d.kind==='pages'?`<button class="btn" data-pgo="${esc(id)}"><i class="ph-fill ph-book-open-text"></i> اقرأ بدون نت</button><button class="btn alt" data-${d.pdf?'pdfs':'pgpdf'}="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> حفظ PDF</button>`:''}${d.kind==='text'?`<span class="tag" style="align-self:center"><i class="ph-fill ph-check-circle"></i> محفوظ بدون نت</span>`:''}${(d.kind==='pdf'||d.pdf)&&d.kind!=='pages'?`<button class="btn" data-pdfo="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> فتح PDF</button><button class="btn alt" data-pdfs="${esc(id)}"><i class="ph-bold ph-share-network"></i> حفظ/مشاركة</button>`:''}${txt?`<button class="btn alt" data-pdfx="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> ${d.pdf?'تحديث PDF':'إنشاء PDF بملاحظاتي'}</button>`:''}<button class="btn alt" data-dlx="${esc(id)}" aria-label="حذف التحميل"><i class="ph-bold ph-trash"></i></button>`:
   txt?`<button class="btn" data-pdfx="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> تحميل PDF</button><button class="btn alt" data-dl="${esc(id)}"><i class="ph-bold ph-download-simple"></i> حفظ النص بدون نت</button>`:`<button class="btn" data-dl="${esc(id)}"><i class="ph-bold ph-file-pdf"></i> ${b.kind==='ia'?'تحميل PDF / بدون نت':'تحميل PDF'}</button>`}</div>`})()}
@@ -3052,15 +3083,15 @@ function jbNew(id,k){const o=jbLs()[id],job=JB[id]={id,k,stop:0,i:-1,f:0,get:1,p
  job.iv=setInterval(()=>{const s=Math.ceil((abGate-Date.now())/1000),b=getB(id);if(job.get&&!job.stop&&s>0&&b&&b.kind==='ab')showProg(id,job.pct,`المصدر يطلب استراحة، يكمل وحده بعد ${ar(s)} ث`)},1000);jbWake();return job}
 /* done: خلص أو انلغى. غيرها نخليها محفوظة حتى ترجع تكمل */
 function jbEnd(job,done){clearInterval(job.iv);delete JB[job.id];const o=jbLs()[job.id];if(done||!o||(o.n||0)>=8)jbPut(job.id);else jbPut(job.id,{...o,n:(o.n||0)+1});if(!Object.keys(JB).length&&jbWl){jbWl.release().catch(()=>{});jbWl=null}}
-const jbPerm=e=>/^(stop|empty|quota)$/.test(e&&e.message)||/quota/i.test(e&&e.name||'');
+const jbPerm=e=>/^(stop|empty|quota|drive)$/.test(e&&e.message)||/quota/i.test(e&&e.name||'');
 async function jbTill(job,fn){for(;;){try{return await fn()}catch(e){if(job.stop)throw new Error('stop');if(jbPerm(e))throw e;
  if(!navigator.onLine){showProg(job.id,job.pct,'ماكو نت، يكمل وحده من يرجع');while(!navigator.onLine)await nap(1000,job);job.f=0;continue}
  if(++job.f>10)throw new Error('net');showProg(job.id,job.pct,'الاتصال ضعيف، يعيد المحاولة…');await nap(Math.min(20,2*job.f)*1000,job,1)}}}
 const jbParts=(b,job,onp)=>{const f=(i,n)=>{if(job.stop)throw new Error('stop');if(i>job.i){job.i=i;job.f=0}onp(job.i,Math.max(n,job.i))};f.job=job;return jbTill(job,()=>bookParts(b,f)).finally(()=>{job.get=0})};
 const jbMsg=(e,t)=>e.message==='quota'||/quota/i.test(e.name||'')?'ما بقت مساحة كافية بالجهاز':e.message==='empty'?'هذا الكتاب ما بيه نص بالمصدر':e.message==='net'?'المصدر ما يستجيب هسة، التحميل محفوظ ويكمل وحده':t;
-function jbResume(){if(document.hidden||!navigator.onLine)return;jbKick++;jbWake();const L=jbLs();Object.keys(L).forEach(id=>{if(JB[id]||busy[id])return;if(!getB(id)&&L[id].b)MEM[id]=L[id].b;if(!getB(id)||!isTxtKind(getB(id))){jbPut(id);return}if(L[id].k==='pdf')exportPDF(id);else downloadBook(id)})}
+function jbResume(){if(document.hidden||!navigator.onLine)return;jbKick++;jbWake();const L=jbLs();Object.keys(L).forEach(id=>{if(JB[id]||busy[id])return;if(!getB(id)&&L[id].b)MEM[id]=L[id].b;if(L[id].k==='drv'){if(Date.now()-L[id].at>14*864e5){drvWipe(L[id].ps);jbPut(id)}else if(!(L[id].q>Date.now()))afDl(id,getB(id),L[id].ps,1);return}if(!getB(id)||!isTxtKind(getB(id))){jbPut(id);return}if(L[id].k==='pdf')exportPDF(id);else downloadBook(id)})}
 addEventListener('online',()=>setTimeout(jbResume,800));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(jbResume,600)});setInterval(jbResume,60000);setTimeout(jbResume,5000);
-document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-jbx]');if(!x)return;e.stopPropagation();e.preventDefault();const job=JB[x.dataset.jbx];if(job){job.stop=1;jbPut(job.id);hideProg(job.id);toast('انلغى التحميل، والصفحات الي وصلت تبقى محفوظة')}},true);
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-jbx],[data-jbq]');if(!x)return;e.stopPropagation();e.preventDefault();if(x.dataset.jbq){const i=x.dataset.jbq,o=jbLs()[i];if(o)drvWipe(o.ps);jbPut(i);toast('انلغى التحميل');if(shOn(i))openBook(i,1);return}const job=JB[x.dataset.jbx];if(job){job.stop=1;(job.acs||new Set()).forEach(a=>a.abort());jbPut(job.id);hideProg(job.id);toast(job.k==='drv'?'انلغى التحميل':'انلغى التحميل، والصفحات الي وصلت تبقى محفوظة')}},true);
 /* تنزيل ملف مع عداد: يجرب مباشرة، وإذا انمنع يمر عبر خادم مداد */
 const volNo=f=>{const t=norm(f).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);let m=t.match(/(?:ج|جزء|الجزء|مجلد|المجلد|vol|part|v)\.?\s*_?(\d{1,3})/i);if(m)return +m[1];
  const W=['الاول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر'];for(let k=0;k<W.length;k++)if(t.includes(W[k]))return k+1;m=t.match(/(\d{1,3})(?!.*\d)/);return m?+m[1]:999};
@@ -3088,11 +3119,11 @@ function showProg(id,pct,label){const jb=JB[id];if(jb){if(jb.stop)return;jb.pct=
  pill.querySelector('small').textContent=label;pill.querySelector('em').textContent=ar(Math.round(pct))+'٪';pill.querySelector('.bar').style.width=pct+'%';pill.classList.add('on')}
 function hideProg(id){delete dlProg[id];if(!Object.keys(dlProg).length){const p=$('#dlpill');if(p)p.classList.remove('on')}}
 async function downloadBook(id){
- const b0=getB(id);if(b0&&b0.src==='af'&&!/drive\.usercontent/.test(b0.link||'')){let P;try{toast('جارٍ تجهيز الكتاب…');P=await afParts(b0)}catch(e){toast('تعذّر تحميل الكتاب');return}
-  if(P.parts.some(p=>!p.u)){afExtCard(id,b0,P);return}if(P.parts.length>1){afDlParts(id,b0,P);return}
-  const bb={...b0,link:P.parts[0].u};MEM[id]=bb;S.books[id]=bb}
+ const b0=getB(id);if(b0&&busy[id])return;const jq=jbLs()[id];if(b0&&jq&&jq.k==='drv'){afDl(id,b0,jq.ps);return}if(b0&&isDrv(b0.link)){afDl(id,b0,[{l:'الكتاب',u:b0.link}]);return}
+ if(b0&&b0.src==='af'){let P=null;toast('جارٍ تجهيز الكتاب…');for(let k=0;k<3&&!P;k++){try{P=await afParts(b0)}catch(e){if(k<2)await nap(1500*(k+1))}}if(!P){toast('موقع شبكة الفكر ما استجاب، جرّب بعد شوية',3500);return}
+  if(P.parts.some(p=>!p.u)){afExtCard(id,b0,P);return}afDl(id,b0,P.parts.map(p=>({l:p.l,u:p.u})));return}
  const b=getB(id);if(!b||busy[id])return;remember(b);busy[id]=1;const job=isTxtKind(b)?jbNew(id,'dl'):null;const pr=(p,l)=>showProg(id,p,l||'جارٍ التحميل…');
- if(document.querySelector('#sheet.on'))openBook(id,1);pr(1,'جارٍ التحضير…');
+ if(shOn(id))openBook(id,1);pr(1,'جارٍ التحضير…');
  const fileProg=(got,tot)=>pr(tot?Math.min(99,got/tot*100):Math.min(95,got/1048576*4),tot?`${fmtSize(got)} من ${fmtSize(tot)}`:fmtSize(got));
  try{
   if(isTxtKind(b)){const pgs=b.kind==='ab'||b.kind==='tr';const parts=await jbParts(b,job,(i,n)=>pr(Math.min(99,i/n*100),pgs?`صفحة ${ar(i)} من ${ar(n)}`:`الجزء ${ar(Math.min(i+1,n))} من ${ar(n)}`));jbEnd(job,1);S.dl[id]={kind:'text',at:Date.now(),parts:parts.length,size:JSON.stringify(parts).length};toast('حُفظ الكتاب للقراءة بدون إنترنت ✓')}
@@ -3126,17 +3157,17 @@ async function downloadBook(id){
   else throw new Error('na');
   pr(100,'اكتمل ✓');save();
  }catch(e){hideProg(id);if(job&&JB[id])jbEnd(job,jbPerm(e));if(e.message==='stop');else if(job)toast(jbMsg(e,'تعذّر التحميل، يعيد المحاولة وحده'),3500);else toast(e.message==='nopdf'?'هذا الكتاب ما عنده ملف PDF بالمصدر':e.message==='big'?'ملف PDF أكبر من ٦٠ م.ب، افتحه من المصدر':e.message==='na'?'التحميل غير متاح لهذا المصدر':'تعذّر التحميل، حاول مرة ثانية')}
- delete busy[id];setTimeout(()=>hideProg(id),900);if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render();
+ delete busy[id];setTimeout(()=>hideProg(id),900);if(shOn(id))openBook(id,1);if(tab==='library')render();
 }
 const cssId=id=>id.replace(/[^a-z0-9]/gi,'_');
-async function removeDownload(id){const d=S.dl[id];if(!d)return;if(d.vols)for(let k=1;k<d.vols.length;k++)await IDB.del(`pdf:${id}:${k}`).catch(()=>{});if(d.kind==='pages'){for(let i=0;i<d.n;i++)await IDB.del(`pg:${id}:${i}`).catch(()=>{})}if(d.kind==='pdf'||d.pdf)await IDB.del('pdf:'+id).catch(()=>{});delete S.dl[id];{const ub=S.books[id];if(ub&&ub.kind==='upload'){delete S.books[id];delete S.lib[id];delete S.fav[id];S.hist=S.hist.filter(h=>h.id!==id);closeSheet();save();toast('حُذف الكتاب');if(tab==='library')render();return}}save();toast('حُذف التحميل');if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render()}
+async function removeDownload(id){const d=S.dl[id];if(!d)return;if(d.vols)for(let k=1;k<d.vols.length;k++)await IDB.del(`pdf:${id}:${k}`).catch(()=>{});if(d.kind==='pages'){for(let i=0;i<d.n;i++)await IDB.del(`pg:${id}:${i}`).catch(()=>{})}if(d.kind==='pdf'||d.pdf)await IDB.del('pdf:'+id).catch(()=>{});delete S.dl[id];{const ub=S.books[id];if(ub&&ub.kind==='upload'){delete S.books[id];delete S.lib[id];delete S.fav[id];S.hist=S.hist.filter(h=>h.id!==id);closeSheet();save();toast('حُذف الكتاب');if(tab==='library')render();return}}save();toast('حُذف التحميل');if(shOn(id))openBook(id,1);if(tab==='library')render()}
 
 /* ---------- تصدير PDF مع تظليلاتك وملاحظاتك وتعديلاتك ---------- */
 const HLC={y:'rgba(245,215,110,.55)',g:'rgba(143,209,158,.5)',b:'rgba(140,196,240,.5)',p:'rgba(243,163,196,.5)'};
 async function exportPDF(id){
  const b=getB(id);if(!b||busy[id])return;remember(b);busy[id]=1;const job=jbNew(id,'pdf');
  const pr=p=>showProg(id,p,'إنشاء PDF…');
- if(document.querySelector('#sheet.on'))openBook(id,1);
+ if(shOn(id))openBook(id,1);
  try{
   pr(1);
   const parts=await jbParts(b,job,(i,n)=>showProg(id,Math.min(60,i/n*60),b.kind==='tr'||b.kind==='ab'?`يجيب الصفحات ${ar(i)} من ${ar(n)}`:'جلب النص…'));
@@ -3183,7 +3214,7 @@ async function exportPDF(id){
   S.dl[id]={...(S.dl[id]||{kind:'text'}),pdf:true,pdfAt:Date.now(),pdfSize:vols.reduce((a,v)=>a+v.size,0),pdfPages:pno+1,vols:vols.length>1?vols:undefined};save();pr(100);jbEnd(job,1);
   toast(vols.length>1?`تم إنشاء PDF بـ${ar(vols.length)} أجزاء وحفظه بمكتبتك ✓`:'تم إنشاء PDF وحفظه بمكتبتك ✓');setTimeout(()=>hideProg(id),900);
  }catch(e){console.warn(e);hideProg(id);if(JB[id])jbEnd(job,jbPerm(e));if(e.message!=='stop')toast(jbMsg(e,'تعذّر إنشاء PDF، يعيد المحاولة وحده'),3500)}
- delete busy[id];if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render();
+ delete busy[id];if(shOn(id))openBook(id,1);if(tab==='library')render();
 }
 
 /* ---------- عارض PDF داخل التطبيق (pdf.js) ---------- */
@@ -3398,7 +3429,7 @@ async function pagesToPDF(id){
    showProg(id,(i+1)/d.n*100,`تجهيز PDF: صفحة ${ar(i+1)} من ${ar(d.n)}`);if(i%10===0)await new Promise(r=>setTimeout(r))}
   const blob=pdf.output('blob');await IDB.set('pdf:'+id,blob);d.pdf=true;d.pdfSize=blob.size;save();hideProg(id);delete busy[id];await sharePDF(id);
  }catch(e){hideProg(id);delete busy[id];toast('تعذّر إنشاء PDF')}
- if(document.querySelector('#sheet.on'))openBook(id,1);if(tab==='library')render();
+ if(shOn(id))openBook(id,1);if(tab==='library')render();
 }
 async function sharePDF(id){
  const blob=await IDB.get('pdf:'+id).catch(()=>null);if(!blob)return;const b=S.books[id]||{t:'book'};const name=(b.t||'book').replace(/[\\/:*?"<>|]/g,'').slice(0,60)+'.pdf';

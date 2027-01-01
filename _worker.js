@@ -5,7 +5,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-header
 let RAW = false;
 const err = (msg, status) => RAW ? new Response(`ERR ${status} ${msg}`, { status: 200, headers: { ...CORS, 'content-type': 'text/plain' } }) : new Response(JSON.stringify({ error: msg }), { status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8' } });
 
-async function onRequestGet({ request }) {
+async function onRequestGet({ request, ctx }) {
   RAW = new URL(request.url).searchParams.get('raw') === '1';
   const sp = new URL(request.url).searchParams;
   let raw = sp.get('url');
@@ -21,17 +21,28 @@ async function onRequestGet({ request }) {
     try { const h = await fetch(target.href, { method: 'HEAD', redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0' } });
       return new Response(`HTTP ${h.status}\nfinal-url: ${h.url}\ncontent-type: ${h.headers.get('content-type')}\ncontent-length: ${h.headers.get('content-length')}\naccept-ranges: ${h.headers.get('accept-ranges')}\nacao: ${h.headers.get('access-control-allow-origin')}\n`, { headers: { ...CORS, 'content-type': 'text/plain' } });
     } catch (e) { return err('head failed ' + e.message, 502); } }
+  /* ملفات Google Drive: كل قطعة تنحسب على حصة التنزيل، فنحفظ القطع بالذاكرة القريبة ونعيد المحاولة إذا انرفض الطلب */
+  const DRV = /(^|\.)drive\.(usercontent\.)?google\.com$/.test(target.hostname), rng = request.headers.get('range') || '';
+  const dk = DRV && /^bytes=\d+-\d+$/.test(rng) ? new Request(new URL(request.url).origin + '/__drv/' + encodeURIComponent(target.searchParams.get('id') || target.pathname) + '/' + rng.slice(6)) : null;
+  if (dk) { try { const c = await caches.default.match(dk); if (c) { const h = new Headers(c.headers); h.set('content-range', h.get('x-cr')); h.delete('x-cr'); return new Response(c.body, { status: 206, headers: h }) } } catch (e) {} }
   let r;
-  try {
-    r = await fetch(target.href, {
+  const pull = () => fetch(target.href, {
       redirect: 'follow',
       headers: {
         'user-agent': 'MidadReader/1.0 (+https://midad-51j.pages.dev)',
         'accept': 'application/opds+json, application/atom+xml, application/json, application/xml, text/xml, text/html, text/plain;q=0.9, */*;q=0.3',
         ...(request.headers.get('range') ? { range: request.headers.get('range') } : {})
       },
-      cf: request.headers.get('range') ? {} : { cacheTtl: 3600, cacheEverything: true }
+      cf: rng || DRV ? {} : { cacheTtl: 3600, cacheEverything: true }
     });
+  try {
+    r = await pull();
+    if (DRV) for (let k = 0; k < 2 && (!r.ok || /html/i.test(r.headers.get('content-type') || '')); k++) { try { await r.body.cancel() } catch (e) {} await new Promise(z => setTimeout(z, 500 * (k + 1))); r = await pull() }
+    if (DRV && (!r.ok || /html/i.test(r.headers.get('content-type') || ''))) { const t = (await r.text()).slice(0, 4000); return new Response(JSON.stringify({ error: 'drive', quota: /quota/i.test(t), status: r.status }), { status: 503, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } }) }
+    if (dk && r.status === 206) { const cr = r.headers.get('content-range') || '', m = cr.match(/bytes (\d+)-(\d+)/), n = m ? m[2] - m[1] + 1 : 0;
+      if (n > 0 && n <= 2200000) { const ab = await r.arrayBuffer(), h = { ...CORS, 'content-type': 'application/pdf', 'content-length': String(ab.byteLength), 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=604800, no-transform', 'access-control-expose-headers': 'content-length, content-range, accept-ranges' };
+        try { const w = caches.default.put(dk, new Response(ab.slice(0), { headers: { ...h, 'x-cr': cr } })); if (ctx && ctx.waitUntil) ctx.waitUntil(w.catch(() => {})); else await w } catch (e) {}
+        return new Response(ab, { status: 206, headers: { ...h, 'content-range': cr } }) } }
   } catch (e) { return err('fetch failed: ' + (e && e.message), 502); }
 
   if (BLOCK.some(b => r.url.toLowerCase().includes(b))) return err('blocked source', 403);
@@ -736,11 +747,11 @@ async function alfekerApi(url) {
       return J({ ok: true, at: Date.now(), n, sec, top, wr, new: afList(c).slice(0, 24) }, wr.length && c ? 21600 : 600);
     }
     const dl = url.searchParams.get('dl');
-    if (dl) { if (!/^\d{1,7}$/.test(dl)) return err('bad dl', 400); let gid = '', ext = '';
+    if (dl) { if (!/^\d{1,7}$/.test(dl)) return err('bad dl', 400); let gid = '', ext = '', rk = '';
       const one = url.searchParams.get('i'); if (one != null && !/^\d{1,2}$/.test(one)) return err('bad i', 400);
       /* بدون i: نجرّب الرابطين (للكتب ذات الجزء الواحد). مع i: الجزء المطلوب فقط (الكتب متعدّدة الأجزاء) */
-      for (const i of one != null ? [+one] : [1, 0]) { if (gid) break; try { const r = await fetch(`${AF}/?fk_dl=${dl}&i=${i}`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0' } }); const loc = r.headers.get('location') || ''; gid = (loc.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]{20,})/) || [])[1] || ''; if (!gid && /^https?:/.test(loc) && !ext) ext = (new URL(loc).hostname.replace(/^www\./, '')) } catch (e) {} }
-      return J({ ok: !!gid, u: gid ? `https://drive.usercontent.google.com/download?id=${gid}&export=download&confirm=t` : '', ext: gid ? '' : ext }, gid ? 2592000 : 3600) }
+      for (const i of one != null ? [+one] : [1, 0]) { if (gid) break; try { const r = await fetch(`${AF}/?fk_dl=${dl}&i=${i}`, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 MidadReader/1.0' } }); const loc = r.headers.get('location') || ''; gid = (loc.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]{20,})/) || [])[1] || ''; if (gid) rk = (loc.match(/resourcekey=([\w-]+)/) || [])[1] || ''; if (!gid && /^https?:/.test(loc) && !ext) ext = (new URL(loc).hostname.replace(/^www\./, '')) } catch (e) {} }
+      return J({ ok: !!gid, u: gid ? `https://drive.usercontent.google.com/download?id=${gid}&export=download&confirm=t${rk ? '#rk=' + rk : ''}` : '', ext: gid ? '' : ext }, gid ? 2592000 : 3600) }
     if (id) {
       if (!/^\d{1,7}$/.test(id)) return err('bad id', 400);
       const h = await afGet(`/b/${id}/`, 604800);
@@ -1100,7 +1111,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.replace(/\/$/, '') === '/api/fetch') {
       if (request.method === 'OPTIONS') return onRequestOptions();
-      if (request.method === 'GET') return onRequestGet({ request });
+      if (request.method === 'GET') return onRequestGet({ request, ctx });
       return new Response('method not allowed', { status: 405 });
     }
     if (url.pathname.replace(/\/$/, '') === '/api/libiq') return libiq(request);

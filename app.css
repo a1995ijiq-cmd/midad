@@ -2360,6 +2360,7 @@ body.sbpk #view [data-open]{position:relative;outline:2px solid transparent;outl
 @media(max-width:350px){.nrhero h1{font-size:29px}}
 @media(prefers-reduced-motion:reduce){.nrry path,.nrc button::before{animation:none}}
 .drv{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff}.drv iframe{position:static;flex:1;width:100%;height:auto;min-height:0;border:0}.drvb{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 16px;font-size:15.5px;color:var(--rink);background:var(--rbg);border-bottom:1px solid var(--rline)}.drvb span{flex:1;min-width:0}.drvb button,.drvb select{flex:none;min-height:44px;padding:0 14px;border-radius:12px;font-size:15.5px;font-weight:700;color:var(--rink);background:color-mix(in srgb,var(--rink) 12%,transparent)}.drvb select{max-width:38%}
+.t2p{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;max-width:440px;margin:auto;padding:24px;text-align:center;color:#2b2420}.t2p b{font:700 23px/1.7 eKalem,Amiri,serif}.t2p p{margin:0 0 8px;font-size:17px;line-height:1.9;color:#5a4f47}.t2p .btn{width:100%;min-height:54px}
 /* ===== تناسق التابلت والآيباد (عمودي وأفقي) ===== */
 @media (min-width:700px){
  .qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}

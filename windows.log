@@ -1,0 +1,20 @@
+Processing config: /etc/nsisconf.nsh
+Processing script file: "midad.nsi" (UTF8)
+
+Processed 1 file, writing output (x86-unicode):
+
+Output: "Midad-Windows.exe"
+Install: 3 pages (192 bytes), 1 section (1 required) (4120 bytes), 399 instructions (11172 bytes), 183 strings (5606 bytes), 1 language table (266 bytes).
+Uninstall: 2 pages (192 bytes), 1 section (4120 bytes), 55 instructions (1540 bytes), 95 strings (2302 bytes), 1 language table (250 bytes).
+Datablock optimizer saved 26498 bytes (~4.9%).
+
+Using lzma (compress whole) compression.
+
+EXE header size:              224768 / 121344 bytes
+Install code:                          (19772 bytes)
+Install data:                          (174112 bytes)
+Uninstall code+data:                   (110900 bytes)
+Compressed data:              128523 / 304784 bytes
+CRC (0x1F4DF808):                  4 / 4 bytes
+
+Total size:                   353295 / 426132 bytes (82.9%)

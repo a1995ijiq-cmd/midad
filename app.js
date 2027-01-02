@@ -3409,11 +3409,12 @@ function iaPdfList(ref,files){let f=files.filter(x=>/\.pdf$/i.test(x.name||''));
  f.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
  return f.slice(0,200).map((x,i)=>({l:f.length>1?`الجزء ${ar(i+1)}`:'الكتاب',n:x.name.replace(/^.*\//,'').replace(/\.pdf$/i,''),u:`https://archive.org/download/${enc(ref)}/${x.name.split('/').map(encodeURIComponent).join('/')}`}))}
 /* حجم خط المصحف (منفصل عن خط الكتب): أزرار + تكبير بإصبعين، مع تثبيت الآية الظاهرة بمكانها */
-function qfsCur(){const p=document.querySelector('#qview .qp');return S.set.qfs||(p?Math.round(parseFloat(getComputedStyle(p).fontSize)):28)}
+const qSp2=()=>!!document.querySelector('#qview.qpm #qbook.sp2');
+function qfsCur(){const p=document.querySelector('#qview .qp');return (qSp2()?S.set.qfw:S.set.qfs)||(p?Math.round(parseFloat(getComputedStyle(p).fontSize)):28)}
 function qfsLabel(){const l=$('#qfsv');if(l)l.innerHTML=`${ar(qfsCur())}<small> px</small>`}
 function qfsSet(px,keep){const v=$('#qview');if(!v)return;px=px?Math.max(16,Math.min(72,Math.round(px))):0;
  const vr=v.getBoundingClientRect();let anc=null,off=0;for(const a of v.querySelectorAll('.qa')){const r=a.getBoundingClientRect();if(r.bottom>vr.top+70){anc=a;off=r.top-vr.top;break}}
- if(px)v.style.setProperty('--qfs',px+'px');else v.style.removeProperty('--qfs');
+ if(qSp2()){const k=S.set.qfw;S.set.qfw=px||undefined;qFit();S.set.qfw=k;if(keep){if(px)S.set.qfw=px;else delete S.set.qfw;save();qfsLabel();return}}else{if(px)v.style.setProperty('--qfs',px+'px');else v.style.removeProperty('--qfs');}
  if(anc)v.scrollTop+=anc.getBoundingClientRect().top-vr.top-off;
  if(keep){if(px)S.set.qfs=px;else delete S.set.qfs;save()}qfsLabel()}
 function qfsPinch(v){if(v._qpin)return;v._qpin=1;let d0=0,s0=0,last=0;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -3583,10 +3584,10 @@ async function quranSurah(ch,target,fol){
   const frameH=`<div class="qframe"><span class="qfc"></span><span class="qfm">${c.revelation_place==='makkah'?'مكية':'مدنية'}</span><h3>${QSV[c.id-1]?'سُورَةُ '+QSV[c.id-1]:'سورة '+esc(c.name_arabic)}</h3><span class="qfm">${qd(c.verses_count)} آية</span><span class="qfc r"></span></div>${bism}`;
   const ayH=x=>{const n=+x.verse_key.split(':')[1];QAT[x.verse_key]=x.text_uthmani;return `<span class="qa${target===n?' on':''}" data-qa="${n}" data-k="${x.verse_key}">${qWordSpans(x.text_uthmani)} <i class="qnum">﴿${qd(n)}﴾</i></span>`};
   const endH=`<div class="qend">${QSTAR}<span>نهاية سورة ${esc(c.name_arabic)}</span>${QSTAR}</div><div class="qnav">${ch>1?`<button class="qnb" data-qch="${ch-1}"><i class="ph-bold ph-caret-right"></i><span><small>السورة السابقة</small><b>${esc(QS[ch-2].name_arabic)}</b></span></button>`:'<span></span>'}${ch<114?`<button class="qnb nx" data-qch="${ch+1}"><span><small>السورة التالية</small><b>${esc(QS[ch].name_arabic)}</b></span><i class="ph-bold ph-caret-left"></i></button>`:''}</div>`;
-  const pm=!!(meta&&vs.length&&vs.every(x=>meta[x.verse_key]));v.classList.toggle('qpm',pm);
+  const pm=!!(meta&&vs.length&&vs.every(x=>meta[x.verse_key]));v.classList.toggle('qpm',pm);v.classList.remove('qsp');
   if(pm){const grp=[];vs.forEach(x=>{const m=meta[x.verse_key],l=grp[grp.length-1];if(l&&l.p===m.p)l.v.push(x);else grp.push({p:m.p,m,v:[x]})});
    v.querySelector('.qtext').innerHTML=`<div class="qbook" id="qbook">${grp.map((g,gi)=>`<section class="qpg" data-pg="${g.p}"><div class="qpgw"><div class="qpgin"><div class="qpgc">${gi===0?frameH:''}<p class="qp">${g.v.map(ayH).join(' ')}</p>${gi===grp.length-1?endH:''}</div></div><footer class="qpf"><span>الجزء ${qd(g.m.j)}</span><b>${qd(g.p)}</b><span>${qRub(g.m.r)}</span></footer></div></section>`).join('')}</div>`;
-   const bk=$('#qbook');bk._cur=bk.firstElementChild;bk.addEventListener('scroll',()=>{if(qLegit())bk._u=1;qBookFx();clearTimeout(bk._pt);bk._pt=setTimeout(qSettle,450)},{passive:true});if(window.ResizeObserver){const w0=bk.clientWidth;bk._w=w0;new ResizeObserver(()=>{const w=bk.clientWidth;if(w===bk._w)return;bk._w=w;if(w){bk._rz=Date.now();qBookBack()}}).observe(bk)};bk.querySelectorAll('.qpgin').forEach(x=>x.addEventListener('scroll',()=>{clearTimeout(bk._pt);bk._pt=setTimeout(qSavePos,450)},{passive:true}));qBookFx()}
+   const bk=$('#qbook');bk._cur=bk.firstElementChild;bk.addEventListener('scroll',()=>{if(qLegit())bk._u=1;qBookFx();clearTimeout(bk._pt);bk._pt=setTimeout(qSettle,450)},{passive:true});if(window.ResizeObserver){const w0=bk.clientWidth;bk._w=w0;new ResizeObserver(()=>{const w=bk.clientWidth,h=bk.clientHeight;if(w===bk._w&&(h===bk._h||!bk.classList.contains('sp2')))return;bk._h=h;if(w){bk._rz=Date.now();qSpread();qBookBack()}bk._w=w}).observe(bk)};bk.querySelectorAll('.qpgin').forEach(x=>x.addEventListener('scroll',()=>{clearTimeout(bk._pt);bk._pt=setTimeout(qSavePos,450)},{passive:true}));qPair(bk);qSpread();qBookFx()}
   else{/* السور الطويلة تنقسم مقاطع، والمتصفح يرسم بس المقاطع القريبة من الشاشة */const K=vs.length>40?24:1e9,ck=[];for(let i=0;i<vs.length;i+=K)ck.push(vs.slice(i,i+K));
    v.querySelector('.qtext').innerHTML=`${frameH}${ck.map(g=>`<p class="qp${ck.length>1?' qck':''}">${g.map(ayH).join(' ')}</p>`).join('')}
   ${endH}`}
@@ -3603,12 +3604,28 @@ async function qMeta(ch){const ck='q:vm:'+ch;const c=await IDB.get(ck).catch(()=
   (j.verses||[]).forEach(v=>{m[v.verse_key]={p:v.page_number,j:v.juz_number,r:v.rub_el_hizb_number}});pg=(j.pagination||{}).next_page||0}
  if(!Object.keys(m).length)throw new Error('meta');IDB.set(ck,m).catch(()=>{});return m}
 const qRub=r=>{if(!r)return '';const h=Math.ceil(r/4),q=(r-1)%4;return (q?['','١/٤ ','١/٢ ','٣/٤ '][q]:'')+'الحزب '+qd(h)};
-function qBookFx(){const bk=$('#qbook');if(!bk||bk._raf)return;bk._raf=requestAnimationFrame(()=>{bk._raf=0;const br=bk.getBoundingClientRect(),w=br.width||1;
+function qBookFx(){const bk=$('#qbook');if(!bk||bk._raf)return;bk._raf=requestAnimationFrame(()=>{bk._raf=0;const br=bk.getBoundingClientRect(),w=br.width||1;qArrows();if(bk.classList.contains('sp2'))return;
  bk.querySelectorAll('.qpg').forEach(pg=>{const r=pg.getBoundingClientRect(),d=(r.left-br.left)/w;const wr=pg.firstElementChild;if(Math.abs(d)>1.05){if(wr._t){wr.style.transform='';wr.style.setProperty('--sh',0);wr._t=0}return}
   wr._t=1;wr.style.transformOrigin=d>0?'0% 50%':'100% 50%';wr.style.transform=`rotateY(${(d*-14).toFixed(2)}deg)`;wr.style.setProperty('--sh',Math.min(.5,Math.abs(d)*.6).toFixed(3))})})}
-function qBookCur(){const bk=$('#qbook');if(!bk)return null;const br=bk.getBoundingClientRect();let best=null,bd=1e9;bk.querySelectorAll('.qpg').forEach(pg=>{const d=Math.abs(pg.getBoundingClientRect().left-br.left);if(d<bd){bd=d;best=pg}});return best}
-function qBookShow(el,smooth){const bk=$('#qbook'),pg=el&&el.closest('.qpg');if(!bk||!pg)return false;qProgT=Date.now();bk._cur=pg;bk._u=1;const br=bk.getBoundingClientRect(),pr=pg.getBoundingClientRect();
- if(Math.abs(pr.left-br.left)>4)bk.scrollTo({left:bk.scrollLeft+(pr.left-br.left),behavior:smooth?'smooth':'auto'});
+/* الشاشة العريضة: مصحف مفتوح بصفحتين. الفردية يمين والزوجية يسار مثل المصحف المطبوع، والصفحة الوحيدة تتوسط */
+function qPair(bk){const L=[...bk.children];for(let i=0;i<L.length;i++){const a=+L[i].dataset.pg,n=L[i+1];if(a%2&&n&&+n.dataset.pg===a+1){L[i].classList.add('sr');n.classList.add('sl');i++}else L[i].classList.add('so')}}
+const qHead=pg=>{const bk=pg&&pg.parentElement;return bk&&bk.classList.contains('sp2')&&pg.classList.contains('sl')?pg.previousElementSibling:pg};
+function qSpread(){const bk=$('#qbook'),v=$('#qview');if(!bk||!bk.clientWidth)return;const w=bk.clientWidth,h=bk.clientHeight,on=w>=900&&h>=400&&w>h*1.2;
+ if(bk.classList.contains('sp2')!==on){bk.classList.toggle('sp2',on);v.classList.toggle('qsp',on);if(on)bk.querySelectorAll('.qpgw').forEach(x=>{x.style.transform='';x.style.setProperty('--sh',0);x._t=0})}
+ if(on)qFit();else bk.style.removeProperty('--qfs');qArrows()}
+/* حجم الخط يتحدد حتى الصفحة تبين كاملة بدون تمرير، إلا إذا القارئ اختار حجم بنفسه */
+function qFit(){const bk=$('#qbook');if(!bk||!bk.classList.contains('sp2'))return;if(S.set.qfw){bk.style.setProperty('--qfs',S.set.qfw+'px');return}
+ const L=[...bk.children];let big=L[0],n=0;L.forEach(p=>{const k=p.querySelector('.qp').textContent.length;if(k>n){n=k;big=p}});const T=[...new Set([big,L[0]])];T.forEach(p=>p.style.contentVisibility='visible');
+ const ok=f=>{bk.style.setProperty('--qfs',f+'px');return T.every(p=>{const i=p.querySelector('.qpgin');return i.scrollHeight<=i.clientHeight+1})};
+ let a=19,b=38;while(a<b){const m=Math.ceil((a+b)/2);if(ok(m))a=m;else b=m-1}bk.style.setProperty('--qfs',a+'px');T.forEach(p=>p.style.contentVisibility='');qfsLabel()}
+function qTurn(d){const bk=$('#qbook');if(!bk)return;const cur=qBookCur(),L=[...bk.children];let i=L.indexOf(cur)+d;if(bk.classList.contains('sp2')){if(d>0&&cur.classList.contains('sr'))i++;if(i>=0&&L[i])i=L.indexOf(qHead(L[i]))}
+ if(!L[i]){if(d>0&&S.quran.ch<114)openQuranCh(S.quran.ch+1);return}qTouchT=Date.now();L[i].querySelector('.qpgin').scrollTop=0;qBookShow(L[i].querySelector('.qpgw'),true)}
+function qArrows(){const bk=$('#qbook'),t=bk&&bk.parentElement;if(!t)return;if(!t.querySelector('.qar'))t.insertAdjacentHTML('beforeend','<button class="qar pv" data-qar="-1" aria-label="الصفحة السابقة"><i class="ph-bold ph-caret-right"></i></button><button class="qar nx" data-qar="1" aria-label="الصفحة التالية"><i class="ph-bold ph-caret-left"></i></button>');const c=qBookCur();t.querySelector('.qar.pv').disabled=c===bk.firstElementChild}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-qar]');if(!b)return;e.stopPropagation();qTurn(+b.dataset.qar)},true);
+if(document.fonts)document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{const b=$('#qbook');if(b&&b.classList.contains('sp2')){qFit();if(!b._u&&Date.now()-qTouchT>1500)qBookBack()}});
+function qBookCur(){const bk=$('#qbook');if(!bk)return null;const br=bk.getBoundingClientRect();let best=null,bd=1e9;bk.querySelectorAll('.qpg').forEach(pg=>{const d=Math.abs(pg.getBoundingClientRect().right-br.right);if(d<bd){bd=d;best=pg}});return best}
+function qBookShow(el,smooth){const bk=$('#qbook'),pg=el&&el.closest('.qpg');if(!bk||!pg)return false;const hd=qHead(pg);qProgT=Date.now();bk._cur=hd;bk._u=1;const br=bk.getBoundingClientRect(),pr=hd.getBoundingClientRect();
+ if(Math.abs(pr.right-br.right)>4)bk.scrollTo({left:bk.scrollLeft+(pr.right-br.right),behavior:smooth?'smooth':'auto'});
  const inn=pg.querySelector('.qpgin');if(inn){const ir=inn.getBoundingClientRect(),er=el.getBoundingClientRect();if(er.top<ir.top+20||er.bottom>ir.bottom-20)inn.scrollTo({top:inn.scrollTop+(er.top-ir.top)-ir.height*.3,behavior:smooth?'smooth':'auto'})}return true}
 /* ===== صفحتك ما تتحرك إلا بيدك =====
  القارئ يقلب الصفحة بس إذا انت واگف على صفحته. إذا قلبت لمكان ثاني يبقى يقرأ وصفحتك ثابتة، ومن ترجع لصفحته يرجع يتابع.
@@ -3616,11 +3633,11 @@ function qBookShow(el,smooth){const bk=$('#qbook'),pg=el&&el.closest('.qpg');if(
 let qAE=null,qFree=false,qTouchT=0,qProgT=0;
 const qLegit=()=>Date.now()-Math.max(qTouchT,qProgT)<1500;
 const qPC=()=>{const a=$('#qaudio');return QMODE==='v'&&QV&&QV[0]?+QV[0].k.split(':')[0]:+((a&&a.dataset.k)||'').split(':')[0]||S.quran.ch};
-function qVis(el){const v=$('#qview');if(!el||!v||!v.contains(el))return false;if(v.classList.contains('qpm'))return el.closest('.qpg')===qBookCur();const r=el.getBoundingClientRect(),b=v.getBoundingClientRect();return r.bottom>b.top+60&&r.top<b.bottom}
+function qVis(el){const v=$('#qview');if(!el||!v||!v.contains(el))return false;if(v.classList.contains('qpm'))return qHead(el.closest('.qpg'))===qBookCur();const r=el.getBoundingClientRect(),b=v.getBoundingClientRect();return r.bottom>b.top+60&&r.top<b.bottom}
 function qTo(el){if(!el||!el.isConnected)return;qProgT=Date.now();if(qBookShow(el,false))return;const v=$('#qview');if(v)v._an=el;el.scrollIntoView({block:'center'})}
-function qBookBack(){const bk=$('#qbook');if(!bk||!bk._cur||!bk.clientWidth)return;const d=bk._cur.getBoundingClientRect().left-bk.getBoundingClientRect().left;if(Math.abs(d)>4){qProgT=Date.now();bk.scrollTo({left:bk.scrollLeft+d,behavior:'auto'})}}
+function qBookBack(){const bk=$('#qbook');if(!bk||!bk._cur||!bk.clientWidth)return;bk._cur=qHead(bk._cur);const d=bk._cur.getBoundingClientRect().right-bk.getBoundingClientRect().right;if(Math.abs(d)>4){qProgT=Date.now();bk.scrollTo({left:bk.scrollLeft+d,behavior:'auto'})}}
 function qSettle(){const v=$('#qview');if(!v||!v.clientWidth||!v.querySelector('.qp'))return;const bk=$('#qbook');
- if(bk){const cur=qBookCur(),was=bk._cur;if(!cur)return;if(cur!==was&&was&&!bk._u){const k=[...bk.children],far=Math.abs(k.indexOf(cur)-k.indexOf(was))>1;if(far||Date.now()-(bk._rz||0)<1500){qBookBack();return}}bk._u=0;bk._cur=cur}
+ if(bk){const cur=qBookCur(),was=bk._cur;if(!cur)return;if(cur!==was&&was&&!bk._u){const k=[...bk.children],far=Math.abs(k.indexOf(cur)-k.indexOf(was))>(bk.classList.contains('sp2')?2:1);if(far||Date.now()-(bk._rz||0)<1500){qBookBack();return}}bk._u=0;bk._cur=cur}
  else{const a=v._an;if(a&&a.isConnected&&!v._u){const r=a.getBoundingClientRect(),b=v.getBoundingClientRect();if(r.bottom<b.top-b.height||r.top>b.bottom+b.height){qTo(a);return}}v._u=0;const h=qHere();if(h)v._an=h}
  const q=v.querySelector('.qa.qon');if(qVis(q))qAE=q;
  qSavePos()}
@@ -5062,7 +5079,7 @@ $('#page').onclick=e=>{
  v.addEventListener('touchend',()=>{if(!on)return;on=false;if(dy>130){ind.classList.add('spinning');shelfCache={};render();setTimeout(()=>{ind.classList.remove('spinning');ind.style.transform='';ind.style.opacity=''},900);buzz()}else{ind.style.transform='';ind.style.opacity=''}},{passive:true});}
 /* البطاقة الرئيسية تتقلب وحدها كل ٦ ثواني */
 setInterval(()=>{const f=$('#feat');if(!f||tab!=='home'||(matchMedia('(hover:hover) and (pointer:fine)').matches&&f.matches(':hover'))||document.hidden)return;const n=f.children.length;if(n<2)return;const i=Math.round(Math.abs(f.scrollLeft)/f.clientWidth);const nx=(i+1)%n;const fr=f.getBoundingClientRect(),vr=$('#view').getBoundingClientRect();if(fr.bottom<vr.top+40||fr.top>vr.bottom-40)return;const c=f.children[nx].getBoundingClientRect();f.scrollBy({left:c.left-fr.left-(fr.width-c.width)/2,behavior:'smooth'})},6000);
-document.addEventListener('keydown',e=>{if(!$('#reader').classList.contains('on'))return;if(e.key==='ArrowLeft')turn(1);else if(e.key==='ArrowRight')turn(-1);else if(e.key==='Escape')closeReader()});
+document.addEventListener('keydown',e=>{if(!$('#reader').classList.contains('on'))return;if(/^Arrow(Left|Right)$/.test(e.key)&&$('#qview.qpm #qbook')){if(!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!$('#sheet.on')&&!document.querySelector('.pnl.on')){e.preventDefault();qTurn(e.key==='ArrowLeft'?1:-1)}return}if(e.key==='ArrowLeft')turn(1);else if(e.key==='ArrowRight')turn(-1);else if(e.key==='Escape')closeReader()});
 {const nv0=$('#nav');if(window.ResizeObserver){const ro=new ResizeObserver(()=>movePill());ro.observe(nv0);nv0.querySelectorAll('button').forEach(b=>ro.observe(b))}nv0.addEventListener('transitionend',movePill)}
 /* الشريط يصغر عند النزول ويكبر عند الصعود — بالتحويل فقط (transform) حتى ما يعيد ترتيب الصفحة ويبقى المؤشر بمكانه */
 {let lastY=0,scT=0;const v=$('#view'),nv=$('#nav');v.addEventListener('scroll',()=>{const y=v.scrollTop;if(!scT)nv.classList.add('scr');clearTimeout(scT);scT=setTimeout(()=>{scT=0;nv.classList.remove('scr')},180);const cur=nv.classList.contains('mini');let m=cur;if(y>lastY+6&&y>90)m=true;else if(y<lastY-6||y<40)m=false;if(m!==cur)nv.classList.toggle('mini',m);lastY=y},{passive:true})}

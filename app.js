@@ -5089,8 +5089,8 @@ setTimeout(()=>{const sp=$('#splash');sp.classList.add('off');setTimeout(()=>sp.
 /* منع تكبير واجهة التطبيق كلها بالقرص (يسبب ثقل وإعادة تشغيل على الآيفون)؛ التكبير متاح داخل عارض الصفحات */
 document.addEventListener('gesturestart',e=>{if(!e.target.closest||!e.target.closest('.pdfv'))e.preventDefault()},{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!(e.target.closest&&e.target.closest('.pdfv')))e.preventDefault()},{passive:false});
-/* استعادة القراءة: إذا أُغلق التطبيق فجأة (نفاد ذاكرة) وهو داخل كتاب، نرجعه لنفس الكتاب */
-setTimeout(()=>{const qo=S.qOpen;if(qo&&qo.ch&&Date.now()-qo.at<3*36e5&&!R&&!$('#reader.on')){const a=(S.quran.pos||{})[qo.ch];openQuran(qo.ch,a>1?a:undefined).then(()=>toast('رجعناك لمكان قراءتك')).catch(()=>{});return}const lo=S.lastOpen;if(lo&&Date.now()-lo.at<30*60*1000&&getB(lo.id)){S.lastOpen=null;save();openReader(lo.id).then(()=>toast('رجعناك لمكان قراءتك')).catch(()=>{})}},700);
+/* كل فتح للتطبيق يبدأ من الرئيسية. مكان القراءة محفوظ، ويرجع له من يفتح السورة أو الكتاب بنفسه */
+if(S.qOpen||S.lastOpen){delete S.qOpen;S.lastOpen=null;save()}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
  const hadCtl=!!navigator.serviceWorker.controller;let reloading=false,pendingReload=false;
  const doReload=()=>{if(reloading)return;const qa=$('#qaudio');if((qa&&(!qa.paused||qWantPlay||(isReal(qa)&&qa._pt&&Date.now()-qa._pt<15*6e4)))||(MFDA&&!MFDA.paused)){pendingReload=true;return}if($('#reader.on')||Object.keys(dlProg||{}).length){pendingReload=true;window.__pendingSW=!Object.keys(dlProg||{}).length;return}reloading=true;location.reload()};

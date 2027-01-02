@@ -187,7 +187,13 @@ A.wb={async search(q,o){const j=await getJSON(`/api/wikibooks?q=${enc(q||'')}&pa
 /* منظمة الصحة العالمية: منشورات عربية مفتوحة، ملفات PDF تُقرأ داخل مداد */
 A.who={async search(q,o){const j=await getJSON(`/api/who?q=${enc(q||'')}&page=${o.page||1}`,30000);const l=(j.books||[]).map(x=>mkB({src:'who',key:x.id,t:x.t,a:x.a,lang:'ar',kind:'link',link:x.pdf,ltype:'pdf',cover:x.cover||'',year:x.y||'',d:x.d||'',hdl:x.h||''}));l.more=!!j.more;if(j.total)l.total=j.total;return l}};
 A.nr={async search(){const l=[];l.more=false;return l}};
-A.kt={async search(q,o){const pg=o.page||1;if(q){if(!KX)return [];const R=ktFind(q),L=R.main,l=L.slice((pg-1)*24,pg*24).map(x=>ktBook(x.r[0]));l.more=L.length>pg*24;l.total=L.length;return l}const j=await getJSON('/api/ktobati?k=best&page='+pg,30000);const l=(j.rows||[]).map(ktRow);l.more=!!j.more;return l}};
+/* الغلاف والمؤلف لنتائج كتوباتي بالبحث العام: يوصلون بعد العناوين ويتبدلون بمكانهم */
+async function ktFill(l,tk){const L=l.filter(b=>!(b.cover&&b.a)).map(b=>b.key);for(let i=0;i<L.length;i+=3){if(tk!==stoken)return;try{const j=await getJSON('/api/ktobati?bs='+enc(L.slice(i,i+3).join('|')),30000);if(tk!==stoken)return;(j.rows||[]).forEach(x=>{const n=ktRow(x),o=results.find(b=>b.id===n.id);if(o&&o!==n){o.a=n.a;o.cover=n.cover;o._sk=''}document.querySelectorAll('#res [data-open]').forEach(e=>{if(e.dataset.open===n.id)e.outerHTML=card(n,null)})})}catch(e){}}}
+const rkey=b=>(b.src==='kt'?'kt|':'')+dkey(b);
+A.kt={async search(q,o){const pg=o.page||1;if(q){/* البحث العام ينتظر فهرس العناوين حتى لو القارئ ما دخل القسم قبل */if(!KX){if(!o.full)return [];await ktLoadX();if(!KX)throw new Error('net')}
+ const R=ktFind(q),L=R.main,l=L.slice((pg-1)*24,pg*24).map(x=>ktBook(x.r[0]));l.more=L.length>pg*24;l.total=L.length;
+ if(o.full&&R.au.length&&L.length<6){/* البحث اسم مؤلف: نجيب كتبه */try{const j=await getJSON('/api/ktobati?k=au&v='+enc(R.au[0].k)+'&page='+pg,30000),h=new Set(l.map(b=>b.id));(j.rows||[]).map(x=>ktBook(x[0],x[1],x[2]||R.au[0].n,x[3])).forEach(b=>{if(!h.has(b.id))l.push(b)});l.more=l.more||!!j.more}catch(e){}}
+ if(o.full&&pg===1)ktFill(l.slice(0,18),stoken);return l}const j=await getJSON('/api/ktobati?k=best&page='+pg,30000);const l=(j.rows||[]).map(ktRow);l.more=!!j.more;return l}};
 /* شبكة الفكر: نتائج البحث والأقسام من الموقع، والقراءة PDF داخل مداد عبر رابط Google Drive المرفق بكل كتاب */
 A.ab={async search(q,o){const pg=o.page||1,X=await ahReady();if(!X){ahLoad();const l=[];l.more=false;return l}const L=ahFind(q||''),l=L.slice((pg-1)*24,pg*24).map(ahBook);l.more=L.length>pg*24;l.total=L.length;return l}};
 A.af={async search(q,o){if(q&&!o.sec){const X=await fcReady();if(X&&X.done){const R=fcFind(q),pg=o.page||1,L=[...R.main,...R.near],l=L.slice((pg-1)*24,pg*24).map(x=>fcBook(x.r)).map(afCv);l.more=L.length>pg*24;l.total=L.length;return l}}const j=await getJSON(`/api/alfeker?${o.sec?'sec='+enc(o.sec):'q='+enc(q||'')}&page=${o.page||1}&v=2`,30000);const l=(j.books||[]).filter(x=>x.t).map(x=>mkB({src:'af',key:x.id,t:x.t,a:x.a||'',lang:'ar',kind:'link',link:`https://alfeker.net/b/${x.id}/`,ltype:'pdf',afdl:x.dl||'',cover:x.cover||''})).map(afCv);l.more=!!j.more;return l}};
@@ -318,7 +324,7 @@ let seenCards=new Set();
 let showWeak=false;
 function searchAll(query,opt={}){secCat=null;clearInterval(sxT);seenCards=new Set();showWeak=false;roundN=-1;autoMore=true;autoRounds=0;resList=null;
  const ar=opt.ar||fLang==='ar';
- const jobs=opt.jobs||enabled().map(s=>({src:s.id,q:query,o:{ar,ts:s.id==='ia'}}));
+ const jobs=opt.jobs||enabled().map(s=>({src:s.id,q:query,o:{ar,ts:s.id==='ia',...(s.id==='kt'?{full:1}:{})}}));
  curJobs=jobs.filter(j=>S.src.some(s=>s.id===j.src&&s.on)).map(j=>({...j,page:0,more:true}));
  curTitle=opt.title||'';curSec=opt.sec||null;
  const tk=++stoken;results=opt.sec&&opt.sec.k==='nahj'?njPins():[];rstat={};
@@ -333,7 +339,7 @@ function loadMore(tk=stoken,manual){
  curJobs.filter(j=>j.more&&!j.busy).forEach(j=>{
   j.busy=true;j.page++;scount[j.src]=scount[j.src]||0;upd(j.src);
   runJob(j,j.page).then(list=>{if(tk!==stoken)return;j.busy=false;j.more=!!list.more&&list.length>0;
-    const seen=new Set(results.map(dkey));if(list.total&&j.page===1)j.total=list.total;list.forEach(b=>{const k=dkey(b);if(!seen.has(k)&&fits(curSec,b,j)){seen.add(k);b._bk=Math.ceil(j.page/1);results.push(b);scount[j.src]++}});upd(j.src);drawResults()})
+    const seen=new Set(results.map(rkey));if(list.total&&j.page===1)j.total=list.total;list.forEach(b=>{const k=rkey(b);if(!seen.has(k)&&fits(curSec,b,j)){seen.add(k);b._bk=Math.ceil(j.page/1);results.push(b);scount[j.src]++}});upd(j.src);drawResults()})
    .catch(()=>{if(tk!==stoken)return;j.busy=false;j.more=false;sfail[j.src]=1;upd(j.src);drawResults()});
  });
  drawResults();
@@ -2741,7 +2747,8 @@ async function ktMk(names,onp){const V=new Map(),put=(w,raw,i)=>{const x=fcSt(w)
  for(let i=0;i<names.length;i++){fcN(names[i].replace(/-/g,' ')).split(' ').forEach(w=>w&&put(w,w,i));if(i%2500===2499){onp&&onp(i/names.length);await new Promise(z=>setTimeout(z,0))}}
  return {V,L:[...V.values()],AU:[],n:names.length,g:i=>({r:[names[i]],st:fcN(names[i].replace(/-/g,' ')).replace(/^(?:كتاب|روايه|قصه|ديوان) (?=\S)/,'').split(' ').map(fcSt),sa:['']})}}
 const ktPr=(p,t)=>{ktXP=p;const e=$('#ktpr');if(e){e.firstElementChild.style.width=Math.max(3,p)+'%';e.nextElementSibling.textContent=t||`يجهّز عناوين المكتبة أول مرة، ${ar(Math.round(p))}٪`}};
-async function ktLoadX(){if(KX||ktXB)return;ktXB=1;ktXP=0;try{let d=await IDB.get('ktx:v1').catch(()=>null);const dec=t=>t.split('\n').map(x=>{try{return decodeURIComponent(x)}catch(e){return ''}}).filter(Boolean);
+let ktXw=null;const ktLoadX=()=>KX?Promise.resolve():ktXw||(ktXw=ktLoadX0().finally(()=>{ktXw=null}));
+async function ktLoadX0(){if(KX||ktXB)return;ktXB=1;ktXP=0;try{let d=await IDB.get('ktx:v1').catch(()=>null);const dec=t=>t.split('\n').map(x=>{try{return decodeURIComponent(x)}catch(e){return ''}}).filter(Boolean);
  const pull=async onp=>{const [nb,na]=(await Promise.all(['books','authors'].map(k=>getJSON('/api/ktobati?sm='+k,45000)))).map(x=>{if(!x.ok||!x.n)throw new Error('net');return x.n});const Q=[...Array.from({length:nb},(_,i)=>['books',i+1]),...Array.from({length:na},(_,i)=>['authors',i+1])],o={books:[],authors:[]},N=Q.length;let dn=0;
   await Promise.all([0,1,2].map(async()=>{while(Q.length){const [k,p]=Q.shift();for(let z=0;;z++){try{const r=await fetch(`/api/ktobati?sm=${k}&p=${p}`),t=await r.text();if(!r.ok||t[0]==='{'||!t)throw 0;o[k][p-1]=dec(t).join('\n');break}catch(e){if(z>2)throw new Error('net');await new Promise(y=>setTimeout(y,1500*(z+1)))}}dn++;onp&&onp(dn/N)}}));
   const x={at:Date.now(),b:[...new Set(o.books.join('\n').split('\n'))].join('\n'),a:[...new Set(o.authors.join('\n').split('\n'))].join('\n')};IDB.set('ktx:v1',x).catch(()=>{});return x};

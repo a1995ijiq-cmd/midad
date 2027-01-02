@@ -1,0 +1,21 @@
+مداد.lnk | exists
+Administrative Tools.lnk | exists
+File Explorer.lnk | exists
+مداد.lnk | exists
+
+DisplayName     : مداد
+DisplayVersion  : 1.0.0
+Publisher       : Midad
+DisplayIcon     : C:\Users\runneradmin\AppData\Local\Programs\Midad\midad.ico
+UninstallString : "C:\Users\runneradmin\AppData\Local\Programs\Midad\uninstall.exe"
+NoModify        : 1
+NoRepair        : 1
+PSPath          : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Midad
+PSParentPath    : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall
+PSChildName     : Midad
+PSDrive         : HKCU
+PSProvider      : Microsoft.PowerShell.Core\Registry
+
+
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --app=https://midad-51j.pages.dev/
+after uninstall: False False

@@ -1,0 +1,36 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Midad
+V2 Signer: certificate SHA-256 digest: 12f3347cbbfb4e6dcc008ba5e99f3e5053602c0b5216b38d12523b9b10283db7
+V2 Signer: certificate SHA-1 digest: 76ff2d4f48ab9e12f896eb2e9e0fefd20769c591
+V2 Signer: certificate MD5 digest: a863642bb7d59dde7fe53f451f974d4d
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: aa0b42ada4662e0d45eaf0e555a094d5183e9159ea8cfa3e600823a7369576dd
+V2 Signer: public key SHA-1 digest: 8ce4cf3f980c86a24fe0c47e144e00f3a96acef6
+V2 Signer: public key MD5 digest: e04f7a41c2af0307796fc18deca03151
+Verification successful
+package: name='io.github.a1995ijiq.midad' versionCode='1' versionName='1.0.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'24'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='io.github.a1995ijiq.midad.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'مداد'
+application-label-af:'مداد'
+application-label-am:'مداد'
+application-label-ar:'مداد'
+application-label-as:'مداد'
+application-label-az:'مداد'

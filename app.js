@@ -425,7 +425,6 @@ const SECTIONS=[
  {k:'audio',g:'عام',t:'كتب صوتية',ic:'headphones',c:'#6b4fa0',d:'استمع لروائع الأدب بأصوات القرّاء',jobs:[LV(''),IA_A('كتاب مسموع'),IA_A('كتب صوتية'),LV('poetry'),LV('history'),IA_A('أدعية'),IA_A('زيارة'),IA_A('محاضرات'),IA_A('قصص صوتية'),IA_A('دعاء كميل'),IA_A('زيارة عاشوراء'),IA_A('رواية مسموعة'),IA_A('قصص الأطفال')]},
  {k:'hindawi',g:'الأدب واللغة',t:'مكتبة هنداوي',ic:'books',c:'#b4442b',d:'أكثر من ٣٣٠٠ كتاب عربي مجاني ومرخّص: أدب حديث وكلاسيكي، فكر، تاريخ، علوم، وترجمات عالمية',arOnly:1,jobs:[HWC('all')]},
  ...(NR_ON?[{k:'noor',g:'الأدب واللغة',t:'مكتبة نور',ic:'sun',c:'#0e4f57',d:'مئات آلاف العناوين العربية بـ ٨ مجالات، والنسخ المفتوحة تنقرئ داخل مداد',jobs:[{src:'nr',q:'',o:{},tr:1}]}]:[]),
- {k:'shgf',g:'الأدب واللغة',t:'مكتبة شغف',ic:'fire',c:'#9a3412',d:'أقسام مكتبة شغف وبحثها، والقراءة بموقعها، وكتب من نفس القسم داخل مداد',nohome:1,jobs:[]},
  {k:'ktb',g:'الأدب واللغة',t:'كتوباتي',ic:'books',c:'#6d2140',d:'أكثر من ٨٠ ألف كتاب ورواية بكل المجالات، بالأقسام والموضوعات والمؤلفين',jobs:[{src:'kt',q:'',o:{},tr:1}]},
  {k:'poetry',g:'الأدب واللغة',t:'الشعر',ic:'feather',c:'#3b2157',d:'دواوين ومعلقات وقصائد من الجاهلية حتى العصر الحديث',jobs:[HWC('poetry'),W('intitle:ديوان'),W('معلقة'),W('قصيدة'),T('ديوان'),T('شرح المعلقات'),I('ديوان'),I('شعر'),I('الشعر العربي'),GB('ديوان',1),OS('arabic_poetry'),OS('poetry'),G('','poetry'),AC('ديوان'),AC('شعر'),AC('قصيدة'),T('شرح ديوان'),I('الشعر الشعبي'),I('الشعر الحر'),OS('arabic_poetry_collections'),{src:'loc',q:'ديوان',o:{}}]},
  {k:'heritage',g:'الأدب واللغة',t:'الأدب',ic:'scroll',c:'#8a5a12',d:'أمهات كتب الأدب العربي والنثر والمقامات',jobs:[HWC('literature'),HWC('literary.criticism'),W('intitle:كتاب'),W('أدب'),T('الأدب'),T('المقامات'),T('الأغاني'),I('الأدب العربي'),I('أدب'),I('مقامات'),GB('أدب عربي',1),OS('arabic_literature'),O('classic literature'),AC('أدب'),AC('المقامات'),AC('رسائل'),T('العقد الفريد'),T('البيان والتبيين'),I('النقد الأدبي'),OS('literary_criticism'),{src:'loc',q:'أدب',o:{}}]},
@@ -1278,8 +1277,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;try
 document.addEventListener('click',e=>{const b=e.target.closest('[data-af]');if(!b)return;const k=b.dataset.af;S.set.af=k;save();window.applyAF(k);document.querySelectorAll('.afo').forEach(x=>x.classList.toggle('on',x.dataset.af===k));buzz&&buzz();toast('تغيّر خط التطبيق إلى «'+window.AF_LIST[k][0]+'»')});
 
 /* أقسام الرئيسية: الأقسام اللي يفتح منها المستخدم كتباً أكثر تطلع أولاً كـ«مقترح لك» */
-function homeSecs(){const hit=S.secHit||{};const top=Object.entries(hit).filter(([k,n])=>n>=2&&SECTIONS.some(x=>x.k===k&&!x.nohome)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k);
- return [...top.map(k=>({...SECTIONS.find(x=>x.k===k),sug:1})),...SECTIONS.filter(x=>!top.includes(x.k)&&!x.nohome)]}
+function homeSecs(){const hit=S.secHit||{};const top=Object.entries(hit).filter(([k,n])=>n>=2&&SECTIONS.some(x=>x.k===k)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k);
+ return [...top.map(k=>({...SECTIONS.find(x=>x.k===k),sug:1})),...SECTIONS.filter(x=>!top.includes(x.k))]}
 function localRail(kind){const ids=kind==='want'?Object.entries(S.lib).filter(([id,e])=>(e.want||e.s==='want')&&S.books[id]).sort((a,b)=>(b[1].last||0)-(a[1].last||0)).map(([id])=>id):Object.entries(S.fav).filter(([id])=>S.books[id]).sort((a,b)=>b[1]-a[1]).map(([id])=>id);
  if(!ids.length)return '';const T=kind==='want'?['bookmark-simple','قائمة القراءة','want']:['heart','المفضلة','fav'];
  return `<section><h2><span><i class="ph-duotone ph-${T[0]}" style="color:var(--gold)"></i> ${T[1]} <small class="mut" style="font-weight:500;font-size:13px">${ar(ids.length)}</small></span><button data-golib="${T[2]}">عرض الكل<i class="ph-bold ph-caret-left"></i></button></h2><div class="rail">${ids.slice(0,12).map(id=>card(S.books[id])).join('')}</div></section>`}
@@ -2887,46 +2886,15 @@ document.addEventListener('click',e=>{if(tab!=='noor')return;const b=e.target.cl
  if(d.open){if(nrL&&nrL.k==='q')fcSv(nrL.v,'nrh')}else if(d.nrbk)nrBack();else if(d.nro)nrOpen(d.nro,d.v,d.t);else if(d.nrre)nrLoad();
  else if(d.nrg!=null){nrGi=+d.nrg;document.querySelectorAll('.nrg button').forEach((x,i)=>x.setAttribute('aria-selected',i===nrGi));const c=$('#nrc');c.innerHTML=nrCs();b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}
  else if(d.fcx){S.nrh=[];save();b.parentElement.remove()}else if(d.fcq!=null){nrQ=d.fcq;nrOpen('q',nrQ,nrQ)}});
-/* ===== مكتبة شغف (shaqhaf.com): الموقع ما يسمح بالقراءة الآلية، فما نجيب منه شي. الأقسام والبحث تنفتح عندهم، وكتب نفس القسم من مصادرنا تنقرأ داخل مداد ===== */
-const SH_G=[
- ['الأدب','#9a3412',[['الروايات','book-open-text','hw:novels'],['الشعر العربي','feather','hw:poetry'],['شعر عالمي مترجم','globe-hemisphere-east','q:شعر مترجم'],['قصص قصيرة','book-bookmark','q:قصص'],['مسرح','magic-wand','hw:plays'],['أدب الرحلات','airplane-tilt','hw:travel.literature'],['الأدب الساخر','sparkle','q:ساخر'],['النقد الأدبي','magnifying-glass','hw:literary.criticism'],['نثر ومراسلات','scroll','q:رسائل'],['اللغة واللسانيات','translate','hw:linguistics']]],
- ['الفكر','#3b2f7a',[['فلسفة','lightbulb','hw:philosophy'],['فكر سياسي','bank','hw:politics'],['فكر ديني','book-open','hw:religions'],['علم الاجتماع','users-three','hw:social.sciences'],['ثقافة عامة','question','q:ثقافة'],['كتب قانون','scales','q:القانون']]],
- ['التاريخ','#1f4e5f',[['تاريخ قديم','compass','q:تاريخ قديم'],['تاريخ حديث ومعاصر','globe-hemisphere-east','hw:history'],['سير وتراجم','users-three','hw:biographies'],['مذكرات','pen-nib','q:مذكرات'],['تاريخ حضارات','bank','q:حضارة'],['الجغرافيا والبيئة','leaf','hw:geography']]],
- ['الذات','#8a2f55',[['علم النفس','brain','hw:psychology'],['تنمية الذات','chart-line-up','q:النجاح'],['الصوفية والروحانيات','heart','q:التصوف'],['فن الكتابة','pen-nib','q:الكتابة']]],
- ['العلوم والفنون','#2f5a43',[['علوم','atom','hw:science'],['الكون والفلك','planet','q:الفلك'],['اقتصاد','chart-line-up','hw:economics'],['تكنولوجيا','lightbulb','hw:technology'],['فنون ورسم','palette','hw:arts'],['موسيقى','sparkle','q:الموسيقى']]]];
-const shTx='https://shaqhaf.com/books',shGo=t=>'https://www.google.com/search?q='+enc('site:shaqhaf.com '+t);
-let shG=0,shL=null,shQ='',shFrom='home',shY=0,shT=0,shN=0;
-const openShgf=()=>{shFrom=tab==='shgf'?shFrom:tab;tabY[tab]=$('#view').scrollTop;tab='shgf';shL=null;shQ='';$('#view').scrollTop=0;render()};
-const shBack=()=>{const V=$('#view');if(shL){shL=null;shQ='';shN++;render();V.scrollTop=shY;return}const t=shFrom==='shgf'?'home':shFrom;tab=t;render();V.scrollTop=tabY[t]||0};
-const shSr=()=>`<label class="njsr"><i class="ph-bold ph-magnifying-glass"></i><input id="shq" type="search" value="${esc(shQ)}" placeholder="اسم كتاب أو مؤلف" enterkeyhint="search" autocomplete="off"></label>`;
-const shOut=(t,l)=>`<a class="shgo" href="${esc(shGo(t))}" target="_blank" rel="noopener"><i class="ph-duotone ph-fire"></i><span>${l}</span><i class="ph-bold ph-arrow-square-out"></i></a>`;
-function shIn(){const L=shL;if(!L)return '';return `${shOut(L.v,L.k==='q'?`دوّر «${esc(L.v.slice(0,40))}» بمكتبة شغف`:`${esc(L.v)} بمكتبة شغف`)}<h2>تنقرأ داخل مداد</h2>${L.i.length?`<div class="grid fkg">${L.i.map(id=>getB(id)).filter(Boolean).map(b=>card(b)).join('')}</div>`:L.b?`<div class="grid fkg">${skel(6)}</div>`:`<p class="mut">${L.e?'ما وصلنا للمصادر، تأكد من النت.':'ما لگينا كتب مطابقة بمصادرنا.'}</p>`}${L.b&&L.i.length?'<p class="mut"><span class="spin">◌</span></p>':''}${!L.b&&(L.e||!L.end)?`<button class="btn alt full" data-shm="1">${L.e?'إعادة المحاولة':'المزيد'}</button>`:''}`}
-const shUp=()=>{const e=$('#shin');if(e&&tab==='shgf')e.innerHTML=shIn()};
-async function shLoad(){const L=shL;if(!L||L.b||L.end)return;L.b=1;L.e=0;shUp();const p=L.p+1,h=new Set(L.i),ks=new Set(L.i.map(id=>dkey(getB(id)||{}))),add=l=>{l.forEach(b=>{const k=dkey(b);if(!h.has(b.id)&&!ks.has(k)&&b.media!=='audio'){h.add(b.id);ks.add(k);MEM[b.id]=b;L.i.push(b.id)}})};
- try{const hc=L.s&&L.s.startsWith('hw:')?L.s.slice(3):'',q=hc?'':(L.s||'').slice(2)||L.v;
-  if(hc){const l=await A.hw.search('',{page:p,cat:hc});add(l);L.end=!l.more||!l.length}
-  else{let ok=0,more=0,all=[];await Promise.all((L.k==='q'?['hw','wiki','cm','tr','aco','ab']:['hw','wiki','cm']).filter(x=>BUILTIN[x]&&S.src.some(z=>z.id===x&&z.on)).map(x=>Promise.race([A[x].search(q,{page:p,ar:true}),new Promise((_,j)=>setTimeout(()=>j(0),15000))]).then(l=>{ok++;if(l.more&&l.length)more++;all.push(...l)}).catch(()=>{})));
-   if(!ok)throw 0;rankRes(all,q);add(all.filter(b=>!b._weak&&b.lang==='ar'));L.end=!more||p>4}
-  L.p=p}catch(e){L.e=1}
- L.b=0;if(shL===L)shUp()}
-function shOpen(k,v,s){const V=$('#view');if(!shL)shY=V.scrollTop;shL={k,v,s:s||'',p:0,i:[],b:0,e:0,end:false};render();V.scrollTop=0;shLoad()}
-const shTl=g=>SH_G[g][2].map((x,i)=>`<button data-shc="${g}.${i}"><i class="ph-duotone ph-${x[1]}"></i><b>${x[0]}</b></button>`).join('');
-function shgf(){if(shL){const L=shL,g=L.k==='c'?SH_G.find(x=>x[2].some(y=>y[0]===L.v)):null;return mgTop('مكتبة شغف','data-shb="1"')+(L.k==='q'?shSr():`<div class="fkhd"><h1>${esc(L.v)}</h1><p>${g?g[0]:''}</p></div>`)+`<div id="shin" style="--c:${g?g[1]:'#9a3412'}">${shIn()}</div>`}
- return mgTop('الأدب واللغة','data-shb="1"')+`<header class="shhero"><svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#ffd9a8" stroke-width="1.4">${Array.from({length:9},(_,i)=>`<path opacity="${(.5-i*.045).toFixed(2)}" d="M${96-i*7} 232C${40-i*9} ${150-i*12} ${100-i*2} ${120-i*14} ${92+i*1} ${52-i*9}C${150+i*8} ${96-i*10} ${160+i*9} ${160-i*8} ${118+i*8} 232"/>`).join('')}</g></svg><div><h1>شغف</h1><p>أقسام وبحث، والقراءة بموقع المكتبة</p><a href="${shTx}" target="_blank" rel="noopener">كل كتب شغف <i class="ph-bold ph-arrow-square-out"></i></a></div></header>${shSr()}<div class="shtb" role="tablist">${SH_G.map((x,i)=>`<button role="tab" aria-selected="${i===shG}" data-shg="${i}" style="--c:${x[1]}">${x[0]}</button>`).join('')}</div><div class="shpg" id="shpg">${SH_G.map((x,i)=>`<div class="shtl" style="--c:${x[1]}">${shTl(i)}</div>`).join('')}</div><p class="mut njcr">المصدر: <a href="https://shaqhaf.com/" target="_blank" rel="noopener">مكتبة شغف، shaqhaf.com</a></p>`}
-const shMark=()=>{document.querySelectorAll('.shtb button').forEach((b,i)=>{const on=i===shG;b.setAttribute('aria-selected',on);if(on){const p=b.parentElement;p.scrollTo({left:b.offsetLeft-(p.clientWidth-b.offsetWidth)/2,behavior:'smooth'})}})};
-const shFitH=()=>{const p=$('#shpg');if(p&&p.children[shG])p.style.height=p.children[shG].offsetHeight+'px'};
-function shHook(){const p=$('#shpg');if(p){const w=p.clientWidth;p.scrollTo({left:-shG*w,behavior:'instant'});shFitH();let t;p.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>{const i=Math.max(0,Math.min(SH_G.length-1,Math.round(Math.abs(p.scrollLeft)/(p.clientWidth||1))));if(i!==shG){shG=i;shMark();shFitH()}},70)},{passive:true});if(window.ResizeObserver){let w0=w;new ResizeObserver(()=>{if(p.clientWidth===w0||!p.clientWidth)return;w0=p.clientWidth;p.scrollTo({left:-shG*w0,behavior:'instant'});shFitH()}).observe(p)}}
- const i=$('#shq');if(i){const go=()=>{const v=i.value.trim();clearTimeout(shT);if(v.length<2||(shL&&shL.v===v))return;shOpen('q',v);const n=$('#shq');if(n){n.focus({preventScroll:true});n.setSelectionRange(n.value.length,n.value.length)}};i.oninput=()=>{shQ=i.value;clearTimeout(shT);shT=setTimeout(go,650)};i.onkeydown=e=>{if(e.key==='Enter'){go();$('#shq').blur()}}}}
-document.addEventListener('click',e=>{if(tab!=='shgf')return;const b=e.target.closest('[data-shb],[data-shg],[data-shc],[data-shm]');if(!b)return;const d=b.dataset;if(d.shb)shBack();else if(d.shm)shLoad();else if(d.shg!=null){shG=+d.shg;shMark();shFitH();const p=$('#shpg');p.scrollTo({left:-shG*p.clientWidth,behavior:'smooth'})}else{const [g,i]=d.shc.split('.'),x=SH_G[g][2][i];shOpen('c',x[0],x[2])}});
-const KEEP={shgf:()=>[shG,S.set.theme,shL&&[shL.k,shL.v,shL.i.length,shL.b,shL.e]].join('|'),noor:()=>nrKey(),ktb:()=>ktKey(),fikr:()=>fkKey(),ahl:()=>ahKey(),explore:()=>[q,curTitle,curSec&&curSec.k,results.length,JSON.stringify(rstat),fLang,fSrc,fSort,fOpen,resN,Object.keys(S.empty||{}).length].join('|'),home:()=>homeKey(),nahj:()=>Object.keys(S.empty||{}).length+'|'+S.set.theme,minhaj:()=>mhB+'|'+mhG+'|'+!!MHT[mhB]+'|'+JSON.stringify(S.mh||{}),mafatih:()=>mfPart+'|'+mfSec+'|'+mfSub+'|'+mfDay+'|'+mfMo+'.'+mfMd+'|'+JSON.stringify(S.mf||{})+'|'+mfStamp()};
+const KEEP={noor:()=>nrKey(),ktb:()=>ktKey(),fikr:()=>fkKey(),ahl:()=>ahKey(),explore:()=>[q,curTitle,curSec&&curSec.k,results.length,JSON.stringify(rstat),fLang,fSrc,fSort,fOpen,resN,Object.keys(S.empty||{}).length].join('|'),home:()=>homeKey(),nahj:()=>Object.keys(S.empty||{}).length+'|'+S.set.theme,minhaj:()=>mhB+'|'+mhG+'|'+!!MHT[mhB]+'|'+JSON.stringify(S.mh||{}),mafatih:()=>mfPart+'|'+mfSec+'|'+mfSub+'|'+mfDay+'|'+mfMo+'.'+mfMd+'|'+JSON.stringify(S.mf||{})+'|'+mfStamp()};
 function render(){
  const v0=$('#view');let restored=false;
  if(KEEP[lastTab]&&tab!==lastTab&&v0.firstChild){const f=document.createDocumentFragment();while(v0.firstChild)f.appendChild(v0.firstChild);tabStore[lastTab]={f,key:KEEP[lastTab]()}}
  if(KEEP[tab]&&lastTab!==tab&&tabStore[tab]&&tabStore[tab].key===KEEP[tab]()){v0.textContent='';v0.appendChild(tabStore[tab].f);restored=true}
  if(KEEP[tab])delete tabStore[tab];
  wasRestored=restored;
- if(!restored)v0.innerHTML=({home,explore,library,sources,profile,nahj,mafatih,minhaj,notes,abraj,srcbook,waeli,fikr,ahl,ktb,noor,shgf})[tab]();
- const navTab=['nahj','mafatih','minhaj','notes','abraj','waeli','fikr','ahl','ktb','noor','shgf'].includes(tab)?'home':tab==='srcbook'?'library':tab;
+ if(!restored)v0.innerHTML=({home,explore,library,sources,profile,nahj,mafatih,minhaj,notes,abraj,srcbook,waeli,fikr,ahl,ktb,noor})[tab]();
+ const navTab=['nahj','mafatih','minhaj','notes','abraj','waeli','fikr','ahl','ktb','noor'].includes(tab)?'home':tab==='srcbook'?'library':tab;
  document.querySelectorAll('.nav button[data-tab]').forEach(b=>{const on=b.dataset.tab===navTab;b.classList.toggle('on',on);b.firstElementChild.className=(on?'ph-fill ph-':'ph ph-')+b.dataset.ic});countUp();requestAnimationFrame(movePill);
  if(lastTab!==tab){const v=$('#view');try{if(window.__va)window.__va.cancel()}catch(e){}window.__va=v.animate([{opacity:.4},{opacity:1}],{duration:160,easing:'cubic-bezier(.2,.8,.2,1)'});lastTab=tab}
  if(tab==='home'){if(restored){document.querySelectorAll('[data-shelf-k]').forEach(e=>{const k=e.dataset.shelfK,r=document.getElementById('sh-'+k);if(shelfCache[k]&&r&&!r.classList.contains('rail'))fillShelf(SECTIONS.find(x=>x.k===k))})}else observeShelves()}
@@ -2936,7 +2904,6 @@ function render(){
  if(tab==='fikr'&&!restored)fkHook();
  if(tab==='ahl'&&!restored)ahHook();
  if(tab==='ktb'&&!restored)ktHook();
- if(tab==='shgf'&&!restored)shHook();
  if(tab==='noor'&&!restored)nrHook();
  if(tab==='mafatih'&&!restored)mfHook();
  if(tab==='minhaj'&&!restored)mhHook();
@@ -4937,7 +4904,6 @@ document.addEventListener('click',async ev=>{
  if(d.sec==='fikr'){openFikr();return}
  if(d.sec==='ahl'){openAhl();return}
  if(d.sec==='ktb'){openKtb();return}
- if(d.sec==='shgf'){openShgf();return}
  if(d.sec==='noor'&&NR_ON){openNoor();return}
  if(d.njf){njF=d.njf;njOpen='';const y=$('#view').scrollTop;render();$('#view').scrollTop=y;return}
  if(d.njo){const c=t.closest('.njc');const was=c.classList.contains('open');document.querySelectorAll('.njc.open').forEach(x=>{x.classList.remove('open');x.querySelector('.njh').setAttribute('aria-expanded','false')});if(!was){c.classList.add('open');t.setAttribute('aria-expanded','true')||0;njOpen=d.njo;setTimeout(()=>c.scrollIntoView({behavior:'smooth',block:'nearest'}),280)}else njOpen='';buzz();return}
